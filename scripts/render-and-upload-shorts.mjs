@@ -124,6 +124,14 @@ async function findExistingUploadedVideoId(accessToken, jobId) {
   return null;
 }
 
+function sanitizeYoutubeText(text) {
+  return String(text || '')
+    .replace(/->/g, '→')
+    .replace(/<-/g, '←')
+    .replace(/</g, '［')
+    .replace(/>/g, '］');
+}
+
 async function uploadMp4ToYoutube(accessToken, mp4Path, payload) {
   const existingVideoId = await findExistingUploadedVideoId(
     accessToken,
@@ -145,13 +153,17 @@ async function uploadMp4ToYoutube(accessToken, mp4Path, payload) {
   }
 
   const marker = `\n\n[HACTTO_JOB:${payload.id}]`;
-  const description = baseDesc.includes(marker.trim())
+  const rawDescription = baseDesc.includes(marker.trim())
     ? baseDesc
     : `${baseDesc}${marker}`;
+  const description = sanitizeYoutubeText(rawDescription).slice(0, 4900);
+  const cleanTitle = sanitizeYoutubeText(
+    payload.title || '핵또 AI 로또 쇼츠 #Shorts',
+  ).slice(0, 100);
 
   const metadata = {
     snippet: {
-      title: (payload.title || '핵또 AI 로또 쇼츠 #Shorts').slice(0, 100),
+      title: cleanTitle,
       description,
       tags: Array.isArray(payload.tags)
         ? payload.tags
