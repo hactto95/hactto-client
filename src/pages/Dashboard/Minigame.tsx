@@ -5,7 +5,13 @@ import { useAuth, authFetch } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../utils';
 import { LottoBall, LottoBalls } from '../../components/LottoBall';
 import { SEO } from '../../components/SEO';
-import { drawQuizSet, type QuizQuestion } from '../../data/minigameQuizData';
+import {
+  drawQuizSet,
+  markQuizQuestionSeen,
+  QUIZ_THEMES,
+  type QuizQuestion,
+  type QuizTheme,
+} from '../../data/minigameQuizData';
 
 export type MinigameType = 'QUIZ' | 'MEMORY' | 'DETECTIVE' | 'CATCHER';
 
@@ -31,7 +37,7 @@ const MINIGAME_LIST: MinigameMeta[] = [
     difficulty: '난이도 보통',
     playTime: '약 25초',
     description:
-      '세계 로또의 숨겨진 기원부터 대한민국 로또 6/45 진기록, 추첨기의 과학적 비밀까지! 흥미진진한 로또 상식을 맞춰보세요.',
+      '세계·한국 로또의 역사부터 추첨기의 과학, 숫자 0의 탄생과 신비까지! 5가지 테마의 흥미진진한 로또·숫자 상식을 맞춰보세요.',
     ruleSummary: '랜덤 3문제 중 2문제 이상 정답 시 클리어',
     accentClass: 'from-primary-cyan/20 via-primary-cyan/5 to-transparent',
     icon: (
@@ -303,6 +309,7 @@ export function Minigame() {
   // =========================================================================
   // 1. 로또 지식 퀴즈 (QUIZ) 상태
   // =========================================================================
+  const [selectedQuizTheme, setSelectedQuizTheme] = useState<QuizTheme>('ALL');
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([]);
   const [quizIndex, setQuizIndex] = useState<number>(0);
   const [quizScore, setQuizScore] = useState<number>(0);
@@ -589,13 +596,18 @@ export function Minigame() {
 
   // 게임 시작 / 재도전 초기화
   const startGame = useCallback(
-    (gameType: MinigameType) => {
+    (gameType: MinigameType, customTheme?: QuizTheme) => {
       setGameResult(null);
       setActiveGame(gameType);
       fetchStartTicket(gameType);
 
       if (gameType === 'QUIZ') {
-        const picked = drawQuizSet(3, ballStatsList);
+        const targetTheme = customTheme ?? selectedQuizTheme;
+        if (customTheme) {
+          setSelectedQuizTheme(customTheme);
+        }
+        const recentIds = quizQuestions.map((q) => q.id);
+        const picked = drawQuizSet(3, ballStatsList, targetTheme, recentIds);
         setQuizQuestions(picked);
         setQuizIndex(0);
         setQuizScore(0);
@@ -648,7 +660,31 @@ export function Minigame() {
         setCatcherBalls(spawnCatcherWave(targets, []));
       }
     },
-    [ballStatsList, fetchStartTicket, spawnCatcherWave],
+    [
+      ballStatsList,
+      fetchStartTicket,
+      quizQuestions,
+      selectedQuizTheme,
+      spawnCatcherWave,
+    ],
+  );
+
+  // 인게임 중 테마만 전환 (기존 activeTicket 유지, 티켓 API 중복 호출 방지)
+  const handleQuizThemeChange = useCallback(
+    (nextTheme: QuizTheme) => {
+      setSelectedQuizTheme(nextTheme);
+      if (activeGame === 'QUIZ') {
+        const recentIds = quizQuestions.map((q) => q.id);
+        const picked = drawQuizSet(3, ballStatsList, nextTheme, recentIds);
+        setGameResult(null);
+        setQuizQuestions(picked);
+        setQuizIndex(0);
+        setQuizScore(0);
+        setQuizInput('');
+        setQuizFeedback(null);
+      }
+    },
+    [activeGame, ballStatsList, quizQuestions],
   );
 
   // 메모리 매치 3.5초 암기 타이머
@@ -850,13 +886,36 @@ export function Minigame() {
     const trimmed = submittedRaw.trim();
     if (!trimmed) return;
 
+    const stripUnit = (val: string) =>
+      val
+        .replace(/[\s,]/g, '')
+        .toLowerCase()
+        .replace(
+          /(년도|년|명|억원|억|만원|만|원|번|회차|회|개|세트|가지|%|g|그램)$/i,
+          '',
+        );
+
     const normalizedUser = trimmed.replace(/[\s,]/g, '').toLowerCase();
-    const validCandidates = [
+    const strippedUser = stripUnit(trimmed);
+
+    const rawCandidates = [
       currentQ.answer,
       ...(currentQ.acceptedAnswers || []),
-    ].map((ans) => ans.replace(/[\s,]/g, '').toLowerCase());
+    ];
+    const validCandidates = rawCandidates.map((ans) =>
+      ans.replace(/[\s,]/g, '').toLowerCase(),
+    );
+    const strippedCandidates = rawCandidates
+      .map((ans) => stripUnit(ans))
+      .filter((s) => s.length > 0);
 
-    const isCorrect = validCandidates.includes(normalizedUser);
+    const isCorrect =
+      validCandidates.includes(normalizedUser) ||
+      (strippedUser.length > 0 && strippedCandidates.includes(strippedUser));
+
+    // 실제로 정답을 제출한 문항만 seenIds에 커밋 (Commit-on-Answer)
+    markQuizQuestionSeen(currentQ.id);
+
     if (isCorrect) {
       setQuizScore((prev) => prev + 1);
     }
@@ -1332,6 +1391,43 @@ export function Minigame() {
                   <p className="text-sm leading-relaxed text-muted">
                     {game.description}
                   </p>
+
+                  {/* 로또 지식 퀴즈 전용 컴팩트 5대 테마 선택 바 */}
+                  {game.id === 'QUIZ' && (
+                    <div className="rounded-2xl border border-glass-border bg-surface/60 p-3">
+                      <div className="mb-2 flex items-center justify-between gap-2 text-[0.72rem]">
+                        <span className="font-extrabold text-main">
+                          출제 테마 선택
+                        </span>
+                        <span className="font-semibold text-primary-cyan">
+                          {
+                            QUIZ_THEMES.find((t) => t.id === selectedQuizTheme)
+                              ?.label
+                          }
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {QUIZ_THEMES.map((theme) => {
+                          const isSelected = selectedQuizTheme === theme.id;
+                          return (
+                            <button
+                              key={theme.id}
+                              type="button"
+                              onClick={() => setSelectedQuizTheme(theme.id)}
+                              title={theme.description}
+                              className={`cursor-pointer rounded-xl border px-2.5 py-1 text-[0.72rem] font-extrabold transition-all ${
+                                isSelected
+                                  ? 'border-primary-cyan bg-primary-cyan text-white shadow-2xs'
+                                  : 'border-glass-border bg-card text-muted hover:border-primary-cyan/40 hover:text-main'
+                              }`}
+                            >
+                              {theme.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 하단 메타 정보 & 도전 버튼 */}
@@ -1425,21 +1521,48 @@ export function Minigame() {
               1. 로또 지식 퀴즈 (QUIZ)
              ----------------------------------------------------------------- */}
           {activeGame === 'QUIZ' && quizQuestions[quizIndex] && !gameResult && (
-            <div className="mx-auto flex max-w-2xl flex-col gap-6">
+            <div className="mx-auto flex max-w-2xl flex-col gap-5">
+              {/* 상단 단일 행 가로 스크롤 5대 테마 스위처 바 */}
+              <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-glass-border bg-surface/80 p-2 whitespace-nowrap">
+                <span className="px-2 text-[0.72rem] font-extrabold text-dim">
+                  테마:
+                </span>
+                {QUIZ_THEMES.map((theme) => {
+                  const isSelected = selectedQuizTheme === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isSelected) {
+                          handleQuizThemeChange(theme.id);
+                        }
+                      }}
+                      title={theme.description}
+                      className={`shrink-0 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-extrabold transition-all ${
+                        isSelected
+                          ? 'border-primary-cyan bg-primary-cyan text-white shadow-2xs'
+                          : 'border-glass-border bg-card text-muted hover:border-primary-cyan/40 hover:text-main'
+                      }`}
+                    >
+                      <span>{theme.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* 진행률 바 */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded-lg bg-primary-cyan/15 px-2.5 py-1 text-xs font-extrabold text-primary-cyan">
                     문제 {quizIndex + 1} / {quizQuestions.length}
                   </span>
                   <span className="rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted">
                     {quizQuestions[quizIndex].categoryLabel} · 난이도{' '}
-                    {quizQuestions[quizIndex].difficulty}
-                  </span>
-                  <span className="rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-xs font-semibold text-main">
+                    {quizQuestions[quizIndex].difficulty} ·{' '}
                     {quizQuestions[quizIndex].type === 'FILL_BLANK'
                       ? '빈칸 채우기'
-                      : '객관식 4지선다'}
+                      : '4지선다'}
                   </span>
                 </div>
                 <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
