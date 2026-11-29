@@ -11,6 +11,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Layout } from './components/Layout';
 import { SystemAnalyzing } from './pages/SystemAnalyzing';
+import { ServerMaintenance } from './pages/ServerMaintenance';
 import { BlockedPage } from './pages/BlockedPage';
 import { Home } from './pages/Dashboard/Home';
 import { Search } from './pages/Dashboard/Search';
@@ -46,6 +47,8 @@ function AppContent() {
     setAlert,
     isSystemAnalyzing,
     isBlockedUser,
+    isServerDown,
+    recoveryKey,
   } = useApp();
 
   // Global hotkey listener for Admin Auth modal
@@ -68,6 +71,22 @@ function AppContent() {
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [showAdminModal, setAdminError, setAlert, setShowAdminModal]);
+
+  if (isServerDown) {
+    return (
+      <>
+        <ServerMaintenance />
+        <AdminAuthModal
+          isOpen={showAdminModal}
+          onClose={() => {
+            setShowAdminModal(false);
+            setAdminError('');
+            setAlert(null);
+          }}
+        />
+      </>
+    );
+  }
 
   if (loading) {
     return (
@@ -115,7 +134,7 @@ function AppContent() {
       {/* Subtle Modern Aurora Mesh Background */}
       <div className="bg-ambient" />
 
-      <Routes>
+      <Routes key={recoveryKey}>
         <Route path="/" element={<Navigate to="/home" replace />} />
 
         {/* Auth routes */}
