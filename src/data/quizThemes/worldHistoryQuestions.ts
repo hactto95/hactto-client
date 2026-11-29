@@ -33,7 +33,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또의 고대·중세 기원',
     difficulty: '보통',
     question:
-      '어원학적으로 이탈리아어 [Lotto]는 행운·운명·몫을 뜻하는 프랑크어(게르만어)에서 왔으며, 영어 단어 [ㅁㅁㅁ(제비뽑기/운)]와 같은 뿌리를 공유한다.',
+      '어원학적으로 이탈리아어 [Lotto]는 행운·운명·몫을 뜻하는 프랑크어(게르만어)에서 왔으며, 제비뽑기나 운명을 뜻하는 영어 단어 [ㅁㅁㅁ]와 같은 뿌리를 공유한다.',
     options: ['Lot', 'Luck', 'Dice', 'Win'],
     answer: 'Lot',
     acceptedAnswers: ['Lot', 'lot', 'Lottery', 'lottery'],
@@ -527,7 +527,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또의 고대·중세 기원',
     difficulty: '쉬움',
     question:
-      '고대 중국의 천자문 80글자 복권이 서양으로 전해져 오늘날 1부터 80까지의 숫자 중 당첨 번호를 맞히는 게임으로 발전한 복권의 이름은 [ㅁㅁ(Keno)]이다.',
+      '고대 중국의 천자문 80글자 복권이 서양으로 전해져 오늘날 1부터 80까지의 숫자 중 당첨 번호를 맞히는 게임으로 발전한 복권의 이름은 [ㅁㅁ]이다.',
     options: ['키노', '빙고', '파워볼', '룰렛'],
     answer: '키노',
     acceptedAnswers: ['키노', 'Keno', 'keno'],
@@ -679,7 +679,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또의 고대·중세 기원',
     difficulty: '보통',
     question:
-      '고대 로마의 아우구스투스 황제가 주최한 유료 복권은 오늘날의 기부 복권처럼 모아진 판매 수익금을 주로 [ㅁㅁ 시내의 공공건물 보수 및 재건]에 사용했다.',
+      '고대 아우구스투스 황제가 주최한 유료 복권은 오늘날의 기부 복권처럼 모아진 판매 수익금을 주로 [ㅁㅁ 시내의 공공건물 보수 및 재건]에 사용했다.',
     options: ['로마', '아테네', '알렉산드리아', '카르타고'],
     answer: '로마',
     acceptedAnswers: ['로마', 'Roma', 'Rome'],
@@ -736,7 +736,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또의 고대·중세 기원',
     difficulty: '매니아',
     question:
-      '오늘날 영어에서 비밀 투표나 투표용지를 뜻하는 단어 [ㅁㅁㅁ(Ballot)]은 중세 이탈리아에서 추첨과 투표에 사용하던 작은 공을 뜻하는 이탈리아어 [발로타(Ballotta)]에서 유래했다.',
+      '오늘날 영어에서 비밀 투표나 투표용지를 뜻하는 단어 [ㅁㅁㅁ]은 중세 이탈리아에서 추첨과 투표에 사용하던 작은 공을 뜻하는 이탈리아어 단어에서 유래했다.',
     options: ['Ballot', 'Bullet', 'Wallet', 'Ticket'],
     answer: 'Ballot',
     acceptedAnswers: ['Ballot', 'ballot', '발롯'],
@@ -868,7 +868,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또의 고대·중세 기원',
     difficulty: '보통',
     question:
-      '스페인어로 복권을 뜻하는 [로테리아(Lotería)]와 프랑스어의 [로트리(Loterie)], 영어의 [로터리(Lottery)]는 모두 이탈리아어 [ㅁㅁ(Lotto)]와 같은 어원 뿌리에서 파생된 단어들이다.',
+      '스페인어로 복권을 뜻하는 [로테리아(Lotería)]와 프랑스어의 [로트리(Loterie)], 영어의 [로터리(Lottery)]는 모두 이탈리아어 [ㅁㅁ]와 같은 어원 뿌리에서 파생된 단어들이다.',
     options: ['로또', '카지노', '빙고', '체스'],
     answer: '로또',
     acceptedAnswers: ['로또', 'Lotto', 'lotto'],
@@ -1025,7 +1025,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '르네상스·유럽 왕실 복권사',
     difficulty: '보통',
     question:
-      '16세기 이탈리아 제노바 공화국의 원로원 선거 추첨 방식인 [세미나리오(Seminario)]는 총 ㅁㅁ명의 후보자 중 5명을 무작위로 뽑는 구조였으며, 이것이 오늘날 이탈리아 로또(5/90)의 직계 원형이 되었다.',
+      '16세기 이탈리아 제노바 공화국의 원로원 선거 추첨 방식인 [세미나리오(Seminario)]는 총 ㅁㅁ명의 후보자 중 5명을 무작위로 뽑는 구조였으며, 이것이 오늘날 이탈리아 로또의 직계 원형이 되었다.',
     options: ['45', '50', '75', '90'],
     answer: '90',
     acceptedAnswers: ['90', '90명'],
@@ -1102,7 +1102,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '르네상스·유럽 왕실 복권사',
     difficulty: '매니아',
     question:
-      '이탈리아 로또에서 90개의 숫자 중 1개만 맞히는 것을 엠보(Estratto), 2개를 맞히는 것을 암보(Ambo), 3개를 맞히는 것을 테르노(Terno), 그리고 5개를 모두 맞히는 최고 등수를 [ㅁㅁㅁ(Cinquina)]라고 부른다.',
+      '이탈리아 로또에서 90개의 숫자 중 1개만 맞히는 것을 엠보(Estratto), 2개를 맞히는 것을 암보(Ambo), 3개를 맞히는 것을 테르노(Terno), 그리고 5개를 모두 맞히는 최고 등수를 [ㅁㅁㅁ]라고 부른다.',
     options: ['친퀴나', '콰테르나', '세미나리오', '일디보'],
     answer: '친퀴나',
     acceptedAnswers: ['친퀴나', 'Cinquina', 'cinquina'],
@@ -1138,7 +1138,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '르네상스·유럽 왕실 복권사',
     difficulty: '보통',
     question:
-      '오늘날 영어에서 "빈칸"이나 "꽝(백지)"을 뜻하는 단어 [ㅁㅁㅁ(Blank)]는 16세기 유럽 복권 추첨에서 당첨금이 적히지 않은 하얀 백지 티켓(프랑스어 Blanque)을 뽑은 데서 유래한 표현이다.',
+      '오늘날 영어에서 "빈칸"이나 "꽝(백지)"을 뜻하는 단어 [ㅁㅁㅁ]는 16세기 유럽 복권 추첨에서 당첨금이 적히지 않은 하얀 백지 티켓(프랑스어 Blanque)을 뽑은 데서 유래한 표현이다.',
     options: ['Blank', 'Black', 'Block', 'Blink'],
     answer: 'Blank',
     acceptedAnswers: ['Blank', 'blank', '블랭크'],
@@ -1334,7 +1334,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '르네상스·유럽 왕실 복권사',
     difficulty: '쉬움',
     question:
-      '5×5 격자판에서 불러주는 숫자를 지워 가로·세로·대각선 한 줄을 먼저 완성하면 외치는 유명한 게임 [ㅁㅁ(Bingo)]는 16세기 이탈리아의 로또 게임이 프랑스와 미국으로 전해지며 변형된 것이다.',
+      '5×5 격자판에서 불러주는 숫자를 지워 가로·세로·대각선 한 줄을 먼저 완성하면 외치는 유명한 게임 [ㅁㅁ]는 16세기 이탈리아의 로또 게임이 프랑스와 미국으로 전해지며 변형된 것이다.',
     options: ['빙고', '체스', '포커', '스도쿠'],
     answer: '빙고',
     acceptedAnswers: ['빙고', 'Bingo', 'bingo'],
@@ -1551,7 +1551,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '르네상스·유럽 왕실 복권사',
     difficulty: '보통',
     question:
-      '18세기 파리의 성당 중 볼테르와 카사노바가 관여했던 복권 수익금으로 완공된 대표적인 건축물로는 생술피스 성당과 오늘날 프랑스의 위인들의 묘소로 쓰이는 [ㅁㅁㅁㅁ(Panthéon, 옛 생트주느비에브 성당)]이 있다.',
+      '18세기 파리의 성당 중 볼테르와 카사노바가 관여했던 복권 수익금으로 완공된 대표적인 건축물로는 생술피스 성당과 오늘날 프랑스의 위인들의 묘소로 쓰이는 [ㅁㅁㅁㅁ]이 있다.',
     options: ['팡테옹', '에펠탑', '개선문', '몽마르트르'],
     answer: '팡테옹',
     acceptedAnswers: ['팡테옹', '판테온', 'Pantheon'],
@@ -1633,7 +1633,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '역사 속 인물과 복권 일화',
     difficulty: '매니아',
     question:
-      '1729년 파리 시채권 복권의 허점을 발견해 대문호 볼테르에게 "모든 티켓을 싹쓸이하자"고 제안한 인물은 훗날 적도 탐험과 미터법 기초 측량으로도 이름을 남긴 프랑스 수학자 [라 ㅁㅁㅁ(La Condamine)]이다.',
+      '1729년 파리 시채권 복권의 허점을 발견해 대문호 볼테르에게 "모든 티켓을 싹쓸이하자"고 제안한 인물은 훗날 적도 탐험과 미터법 기초 측량으로도 이름을 남긴 프랑스 수학자 [라 ㅁㅁㅁ]이다.',
     options: ['콩다민', '파스칼', '페르마', '라플라스'],
     answer: '콩다민',
     acceptedAnswers: ['콩다민', '라 콩다민', '라콩다민', 'Condamine'],
@@ -1810,7 +1810,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '역사 속 인물과 복권 일화',
     difficulty: '보통',
     question:
-      '미국 최고 명문 대학인 [ㅁㅁㅁ 대학교(Harvard University)]는 1772년과 1794년, 1806년에 매사추세츠 주의회의 승인을 받아 공식 복권을 발행하고 그 수익금으로 학생 기숙사인 스토튼 홀과 홀워시 홀을 건립했다.',
+      '미국 매사추세츠주 케임브리지에 위치한 최고 명문 사립대학인 [ㅁㅁㅁ 대학교]는 1772년과 1794년, 1806년에 주의회의 승인을 받아 공식 복권을 발행하고 그 수익금으로 학생 기숙사인 스토튼 홀과 홀워시 홀을 건립했다.',
     options: ['하버드', '스탠퍼드', '옥스퍼드', '도쿄'],
     answer: '하버드',
     acceptedAnswers: ['하버드', '하버드대', '하버드대학교', 'Harvard'],
@@ -1950,7 +1950,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '역사 속 인물과 복권 일화',
     difficulty: '보통',
     question:
-      '1974년 세계 최초의 현대식 스크래치 즉석복권을 공동 발명한 컴퓨터 과학자 존 코자(John Koza)는 훗날 인공지능 분야의 핵심 기법인 [유전 ㅁㅁㅁㅁ(Genetic Programming)]의 창시자로도 명성을 떨쳤다.',
+      '1974년 세계 최초의 현대식 스크래치 즉석복권을 공동 발명한 컴퓨터 과학자 존 코자(John Koza)는 훗날 인공지능 분야의 핵심 진화 연산 기법인 [유전 ㅁㅁㅁㅁ]의 창시자로도 명성을 떨쳤다.',
     options: ['프로그래밍', '망원경', '현미경', '배터리'],
     answer: '프로그래밍',
     acceptedAnswers: ['프로그래밍', '알고리즘', 'Programming'],
@@ -2351,7 +2351,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '글로벌 메가 복권의 세계',
     difficulty: '보통',
     question:
-      '미국 파워볼과 쌍벽을 이루는 양대 메가 복권인 [메가밀리언스(Mega Millions)]는 1~70 사이의 흰색 공 5개와, 1~25(또는 24) 사이의 황금색 [ㅁㅁ볼] 1개를 추첨한다.',
+      '미국 파워볼과 쌍벽을 이루는 양대 대형 연합 복권 중 하나는 1~70 사이의 흰색 공 5개와, 1~25(또는 24) 사이의 황금색 보너스 공인 [ㅁㅁ볼] 1개를 추첨한다.',
     options: ['메가', '슈퍼', '스타', '럭키'],
     answer: '메가',
     acceptedAnswers: ['메가', '메가볼', 'Mega', 'Mega Ball'],
@@ -2445,7 +2445,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '글로벌 메가 복권의 세계',
     difficulty: '보통',
     question:
-      '유럽 9개국 연합 복권인 유로밀리언스(EuroMillions)는 1~50번 중 5개의 일반 번호를 고르고, 1~12번 중 2개의 보너스 번호인 [럭키 ㅁㅁ(Lucky Stars)]를 모두 맞혀야 1등에 당첨된다.',
+      '유럽 9개국 연합 복권인 유로밀리언스(EuroMillions)는 1~50번 중 5개의 일반 번호를 고르고, 1~12번 중 2개의 보너스 번호인 [럭키 ㅁㅁ]를 모두 맞혀야 1등에 당첨된다.',
     options: ['스타', '문', '하트', '크라운'],
     answer: '스타',
     acceptedAnswers: ['스타', '스타즈', 'Star', 'Stars'],
@@ -2580,7 +2580,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '글로벌 메가 복권의 세계',
     difficulty: '쉬움',
     question:
-      '영국, 캐나다, 호주, 일본 등에서는 복권 티켓을 살 때 이미 공익기금을 납부한 것으로 보아, 1등에 당첨되어도 당첨금 자체에는 소득세를 한 푼도 부과하지 않는 [ㅁㅁㅁ(Tax-Free)] 제도를 운영하고 있다.',
+      '영국, 캐나다, 호주, 일본 등에서는 복권 티켓을 살 때 이미 공익기금을 납부한 것으로 보아, 1등에 당첨되어도 당첨금 자체에는 소득세를 한 푼도 부과하지 않는 [ㅁㅁㅁ] 제도를 운영하고 있다.',
     options: ['비과세', '누진세', '부가세', '관세'],
     answer: '비과세',
     acceptedAnswers: ['비과세', '면세', '무과세'],
@@ -2721,7 +2721,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '글로벌 메가 복권의 세계',
     difficulty: '보통',
     question:
-      '미국에서 복권을 구매할 때 자신이 직접 번호를 마킹하지 않고 판매점 단말기 컴퓨터가 난수로 번호를 자동 생성해 주도록 요청하는 방식(한국의 "자동 선택")을 영어권에서는 흔히 [퀵 ㅁ(Quick Pick)]이라고 부른다.',
+      '미국에서 복권을 구매할 때 자신이 직접 번호를 마킹하지 않고 판매점 단말기 컴퓨터가 난수로 번호를 자동 생성해 주도록 요청하는 방식(한국의 "자동 선택")을 영어권에서는 흔히 [퀵 ㅁ]이라고 부른다.',
     options: ['픽', '샷', '윈', '런'],
     answer: '픽',
     acceptedAnswers: ['픽', '퀵픽', 'Pick', 'Quick Pick'],
@@ -2861,7 +2861,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '글로벌 메가 복권의 세계',
     difficulty: '보통',
     question:
-      '프랑스 국영 복권(FDJ)에서는 서양에서 불길한 날로 여겨지는 [ㅁㅁ일의 금요일]이 돌아올 때마다 오히려 숫자 13에서 착안한 1,300만 유로 규모의 특별 슈퍼 로또 추첨을 열어 폭발적인 매출을 기록한다.',
+      '프랑스 국영 복권(FDJ)에서는 서양에서 불길한 날로 여겨지는 [ㅁㅁ일의 금요일]이 돌아올 때마다 오히려 그 날짜 숫자에서 착안한 특별 슈퍼 로또 추첨을 열어 폭발적인 매출을 기록한다.',
     options: ['13', '4', '7', '31'],
     answer: '13',
     acceptedAnswers: ['13', '13일'],
@@ -2918,7 +2918,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '글로벌 메가 복권의 세계',
     difficulty: '매니아',
     question:
-      '남미 최대 규모를 자랑하는 브라질의 대표 로또 [메가세나(Mega-Sena)]는 1번부터 ㅁㅁ번까지의 숫자 중 6개를 맞히는 6/60 방식으로 운영된다.',
+      '남미 최대 규모를 자랑하는 브라질의 대표 로또 [메가세나(Mega-Sena)]는 1번부터 ㅁㅁ번까지의 숫자 중 6개를 맞히는 방식으로 운영된다.',
     options: ['45', '49', '60', '90'],
     answer: '60',
     acceptedAnswers: ['60', '60번', '60개'],
@@ -3000,7 +3000,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '세계 각국의 이색 복권 문화',
     difficulty: '보통',
     question:
-      '스페인 성탄절 복권 [엘 고르도(El Gordo)]는 온전한 티켓 한 장(비예테, 200유로)이 비싸기 때문에, 이를 10분의 1 조각(20유로)으로 나눈 분할 티켓인 [ㅁㅁㅁ(Décimo)] 단위로 판매해 이웃과 당첨금을 나누는 문화로 유명하다.',
+      '스페인 성탄절 복권 [엘 고르도(El Gordo)]는 온전한 티켓 한 장(비예테, 200유로)이 비싸기 때문에, 이를 10분의 1 조각(20유로)으로 나눈 분할 티켓인 [ㅁㅁㅁ] 단위로 판매해 이웃과 당첨금을 나누는 문화로 유명하다.',
     options: ['데시모', '페소', '아미고', '타파스'],
     answer: '데시모',
     acceptedAnswers: ['데시모', 'Decimo', 'Décimo', 'decimo'],
@@ -3177,7 +3177,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '세계 각국의 이색 복권 문화',
     difficulty: '보통',
     question:
-      '대만 정부가 1951년부터 도입한 영수증 복권의 정식 명칭은 모든 상점의 영수증 양식과 일련번호 체계를 하나로 통일했다는 뜻의 [통일ㅁㅁ(統一發票)]이다.',
+      '대만 정부가 1951년부터 도입한 영수증 복권의 정식 명칭은 모든 상점의 영수증 양식과 일련번호 체계를 하나로 통일했다는 뜻의 [통일ㅁㅁ]이다.',
     options: ['발표', '복권', '세금', '영수'],
     answer: '발표',
     acceptedAnswers: ['발표', '통일발표'],
@@ -3214,7 +3214,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '세계 각국의 이색 복권 문화',
     difficulty: '매니아',
     question:
-      '영국의 원금 보장형 국채 복권인 프리미엄 본드에서 1957년부터 매달 수백만 명의 당첨 번호를 뽑고 있는 영국 최초의 전자 난수 추첨 컴퓨터의 애칭은 [ㅁㅁ(ERNIE)]이다.',
+      '영국의 원금 보장형 국채 복권인 프리미엄 본드에서 1957년부터 매달 수백만 명의 당첨 번호를 뽑고 있는 영국 최초의 전자 난수 추첨 컴퓨터의 애칭은 [ㅁㅁ]이다.',
     options: ['어니', '버트', '해리', '찰리'],
     answer: '어니',
     acceptedAnswers: ['어니', 'ERNIE', 'Ernie', 'ernie'],
@@ -3333,7 +3333,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '세계 각국의 이색 복권 문화',
     difficulty: '매니아',
     question:
-      '홍콩을 대표하는 6/49 방식의 로또 복권인 마크 식스(Mark Six)는 한자 이름으로 6개의 번호가 화합하여 행운을 이룬다는 뜻의 [ㅁ합채(六合彩)]라고 부른다.',
+      '홍콩을 대표하는 6/49 방식의 로또 복권인 마크 식스(Mark Six)는 한자 이름으로 6개의 번호가 화합하여 행운을 이룬다는 뜻의 [ㅁ합채]라고 부른다.',
     options: ['육', '삼', '칠', '팔'],
     answer: '육',
     acceptedAnswers: ['육', '육합채', '6', '六'],
@@ -3497,7 +3497,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '세계 복권 기네스 & 기적의 실화',
     difficulty: '매니아',
     question:
-      '루마니아 출신의 수학자·경제학자 [스테판 ㅁㅁ(Stefan Mandel)]은 복권의 모든 번호 조합을 통째로 사들이는 투자 펀드 전략으로 루마니아, 호주, 미국 버지니아주 등에서 로또 1등에 총 14번 당첨되었다.',
+      '루마니아 출신의 수학자·경제학자 [스테판 ㅁㅁ]은 복권의 모든 번호 조합을 통째로 사들이는 투자 펀드 전략으로 루마니아, 호주, 미국 버지니아주 등에서 로또 1등에 총 14번 당첨되었다.',
     options: ['만델', '가우스', '오일러', '튜링'],
     answer: '만델',
     acceptedAnswers: ['만델', '스테판 만델', '스테판만델', 'Mandel'],
@@ -3965,7 +3965,7 @@ export const WORLD_HISTORY_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '세계 복권 기네스 & 기적의 실화',
     difficulty: '쉬움',
     question:
-      '미국이나 캐나다에서 로또 티켓을 산 뒤 분실하거나 타인이 주워 당첨금을 가로채는 사고를 막기 위해, 각국 복권국이 구매 즉시 티켓 뒷면의 지정된 칸에 반드시 적어 두라고 권고하는 가장 확실한 소유권 증명 방법은 본인의 친필 [ㅁㅁ(Signature)]이다.',
+      '미국이나 캐나다에서 로또 티켓을 산 뒤 분실하거나 타인이 주워 당첨금을 가로채는 사고를 막기 위해, 각국 복권국이 구매 즉시 티켓 뒷면의 지정된 칸에 반드시 적어 두라고 권고하는 가장 확실한 소유권 증명 방법은 본인의 친필 [ㅁㅁ]이다.',
     options: ['서명', '별명', '혈액형', '키'],
     answer: '서명',
     acceptedAnswers: ['서명', '사인', '이름', 'Signature'],
