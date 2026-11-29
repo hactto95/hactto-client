@@ -5,6 +5,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from 'react';
 import type { ReactNode } from 'react';
 import type { AlertState, SubscriptionStatus, LotteryBallStat } from '../types';
@@ -15,6 +16,26 @@ import { isTokenExpired, refreshAccessToken, useAuth } from './AuthContext';
 const isGoogleBot =
   typeof navigator !== 'undefined' &&
   /googlebot|mediapartners-google|adsbot-google/i.test(navigator.userAgent);
+
+const SERVER_DOWN_STATUS_CODES = new Set([502, 503, 504]);
+const DEFAULT_API_TIMEOUT_MS = 10000;
+const HEALTH_CHECK_TIMEOUT_MS = 5000;
+const HEALTH_CHECK_COOLDOWN_MS = 5000;
+const CONSECUTIVE_FAILURE_THRESHOLD = 3;
+
+const isClientOffline = (): boolean =>
+  typeof navigator !== 'undefined' && navigator.onLine === false;
+
+const shouldBypassDefaultTimeout = (
+  urlString: string,
+  init?: RequestInit,
+): boolean => {
+  if (init?.body instanceof FormData) return true;
+  if (urlString.includes('/shorts') || urlString.includes('/upload')) {
+    return true;
+  }
+  return false;
+};
 
 interface AppContextType {
   loading: boolean;
@@ -69,6 +90,11 @@ interface AppContextType {
   ballStatsList: LotteryBallStat[];
   ballStatsMap: Record<number, LotteryBallStat>;
   refreshBallStats: () => Promise<void>;
+  isServerDown: boolean;
+  setIsServerDown: (val: boolean) => void;
+  isCheckingServer: boolean;
+  recoveryKey: number;
+  retryServerConnection: () => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -119,6 +145,108 @@ export function AppProvider({ children }: { children: ReactNode }) {
     Record<number, LotteryBallStat>
   >({});
 
+  // Server Down / Maintenance detection & auto-recovery states
+  const [isServerDown, setIsServerDown] = useState<boolean>(false);
+  const [isCheckingServer, setIsCheckingServer] = useState<boolean>(false);
+  const [recoveryKey, setRecoveryKey] = useState<number>(0);
+
+  const isServerDownRef = useRef<boolean>(false);
+  const recoveryEpochRef = useRef<number>(0);
+  const consecutiveFailuresRef = useRef<number>(0);
+  const verificationPromiseRef = useRef<Promise<boolean> | null>(null);
+  const lastHealthCheckTimeRef = useRef<number>(0);
+  const lastHealthCheckResultRef = useRef<boolean>(true);
+  const originalFetchRef = useRef<typeof window.fetch | null>(null);
+
+  useEffect(() => {
+    isServerDownRef.current = isServerDown;
+  }, [isServerDown]);
+
+  const markServerDown = useCallback(() => {
+    if (isGoogleBot || isClientOffline()) return;
+    if (!isServerDownRef.current) {
+      isServerDownRef.current = true;
+      setIsServerDown(true);
+      setLoading(false);
+    }
+  }, []);
+
+  const performDirectHealthCheck = useCallback(
+    async (bypassCooldown = false): Promise<boolean> => {
+      if (isGoogleBot) return true;
+      if (isClientOffline()) return false;
+
+      if (verificationPromiseRef.current) {
+        return verificationPromiseRef.current;
+      }
+
+      const now = Date.now();
+      if (
+        !bypassCooldown &&
+        now - lastHealthCheckTimeRef.current < HEALTH_CHECK_COOLDOWN_MS
+      ) {
+        return lastHealthCheckResultRef.current;
+      }
+
+      const fetchFn = originalFetchRef.current || window.fetch.bind(window);
+      const promise = (async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(
+          () => controller.abort(),
+          HEALTH_CHECK_TIMEOUT_MS,
+        );
+        try {
+          const res = await fetchFn(`${API_BASE_URL}/system/status`, {
+            method: 'GET',
+            signal: controller.signal,
+            cache: 'no-store',
+          });
+          clearTimeout(timer);
+
+          if (SERVER_DOWN_STATUS_CODES.has(res.status)) {
+            lastHealthCheckTimeRef.current = Date.now();
+            lastHealthCheckResultRef.current = false;
+            return false;
+          }
+
+          if (res.ok) {
+            try {
+              const data = await res.json();
+              const result = data.data || data;
+              setIsSystemAnalyzing(!!result.inProgress);
+              if (result.inProgress) {
+                setSystemAnalysisProgress({
+                  progress: result.progress || 0,
+                  message: result.message || '',
+                  estimatedCompletionTime: result.estimatedCompletionTime,
+                });
+              } else {
+                setSystemAnalysisProgress(null);
+              }
+            } catch {
+              // Ignore body parse issues if status is 200
+            }
+          }
+
+          lastHealthCheckTimeRef.current = Date.now();
+          lastHealthCheckResultRef.current = true;
+          return true;
+        } catch {
+          clearTimeout(timer);
+          lastHealthCheckTimeRef.current = Date.now();
+          lastHealthCheckResultRef.current = false;
+          return false;
+        } finally {
+          verificationPromiseRef.current = null;
+        }
+      })();
+
+      verificationPromiseRef.current = promise;
+      return promise;
+    },
+    [],
+  );
+
   const refreshBallStats = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/winning-numbers/lottery-balls`);
@@ -158,9 +286,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return url;
   }, []);
 
-  // Global Fetch Interceptor to inject x-visitor-id and x-master-key headers
+  // Global Fetch Interceptor to inject x-visitor-id and x-master-key headers + detect server down
   useEffect(() => {
-    const originalFetch = window.fetch;
+    const originalFetch = window.fetch.bind(window);
+    originalFetchRef.current = originalFetch;
+
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       let urlString = '';
       if (typeof input === 'string') {
@@ -179,6 +309,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return originalFetch(input, init);
       }
 
+      const requestEpoch = recoveryEpochRef.current;
+      const isHealthCheckEndpoint = urlString.includes('/system/status');
+
       const mk = sessionStorage.getItem('mk') || localStorage.getItem('mk');
       let token = localStorage.getItem('accessToken');
       if (
@@ -190,7 +323,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         token = await refreshAccessToken();
       }
 
-      const newInit = { ...init };
+      const newInit: RequestInit = { ...init };
       const headers = new Headers(init?.headers);
 
       if (mk) {
@@ -204,7 +337,99 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       newInit.headers = headers;
 
-      let response = await originalFetch(input, newInit);
+      const callerSignal =
+        init?.signal ||
+        (input && typeof input === 'object' && 'signal' in input
+          ? (input as Request).signal
+          : undefined);
+
+      let didTimeout = false;
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      const timeoutController = new AbortController();
+      let onCallerAbort: (() => void) | null = null;
+
+      if (!shouldBypassDefaultTimeout(urlString, init)) {
+        timeoutId = setTimeout(() => {
+          didTimeout = true;
+          timeoutController.abort();
+        }, DEFAULT_API_TIMEOUT_MS);
+
+        if (callerSignal) {
+          if (callerSignal.aborted) {
+            timeoutController.abort();
+          } else if (typeof AbortSignal.any === 'function') {
+            newInit.signal = AbortSignal.any([
+              callerSignal,
+              timeoutController.signal,
+            ]);
+          } else {
+            onCallerAbort = () => timeoutController.abort();
+            callerSignal.addEventListener('abort', onCallerAbort, {
+              once: true,
+            });
+            newInit.signal = timeoutController.signal;
+          }
+        } else {
+          newInit.signal = timeoutController.signal;
+        }
+      }
+
+      const cleanupTimeout = () => {
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        if (callerSignal && onCallerAbort) {
+          callerSignal.removeEventListener('abort', onCallerAbort);
+        }
+      };
+
+      const handlePotentialServerFailure = async (forceImmediate = false) => {
+        if (isGoogleBot || isClientOffline()) return;
+        if (requestEpoch !== recoveryEpochRef.current) return;
+
+        consecutiveFailuresRef.current += 1;
+
+        if (
+          forceImmediate ||
+          isHealthCheckEndpoint ||
+          urlString.includes('/check-ip') ||
+          consecutiveFailuresRef.current >= CONSECUTIVE_FAILURE_THRESHOLD
+        ) {
+          markServerDown();
+          return;
+        }
+
+        const isAlive = await performDirectHealthCheck(false);
+        if (!isAlive && requestEpoch === recoveryEpochRef.current) {
+          markServerDown();
+        }
+      };
+
+      let response: Response;
+      try {
+        response = await originalFetch(input, newInit);
+      } catch (err) {
+        cleanupTimeout();
+
+        // Ignore caller-initiated aborts (e.g. component unmount / navigation)
+        if (callerSignal?.aborted && !didTimeout) {
+          throw err;
+        }
+
+        await handlePotentialServerFailure(false);
+        throw err;
+      }
+
+      cleanupTimeout();
+
+      if (SERVER_DOWN_STATUS_CODES.has(response.status)) {
+        await handlePotentialServerFailure(false);
+        return response;
+      }
+
+      // Healthy response from backend resets consecutive failure counter
+      consecutiveFailuresRef.current = 0;
 
       if (
         response.status === 401 &&
@@ -245,7 +470,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       window.fetch = originalFetch;
     };
-  }, []);
+  }, [markServerDown, performDirectHealthCheck]);
 
   const checkIpStatus = useCallback(
     async (silent = false) => {
@@ -341,14 +566,82 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAllowed(true);
         setPending(false);
         setClientIp('알 수 없음');
-        const error = err as Error;
-        showAlert('error', error.message || '서버 연결에 실패했습니다.');
+        if (!isServerDownRef.current) {
+          const error = err as Error;
+          showAlert('error', error.message || '서버 연결에 실패했습니다.');
+        }
       } finally {
         setLoading(false);
       }
     },
     [showAlert],
   );
+
+  const retryServerConnection = useCallback(async (): Promise<boolean> => {
+    if (isClientOffline()) return false;
+    setIsCheckingServer(true);
+    const startTime = Date.now();
+    try {
+      const isAlive = await performDirectHealthCheck(true);
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 600) {
+        await new Promise((resolve) => setTimeout(resolve, 600 - elapsed));
+      }
+
+      if (isAlive) {
+        recoveryEpochRef.current += 1;
+        consecutiveFailuresRef.current = 0;
+        isServerDownRef.current = false;
+        setIsServerDown(false);
+        setRecoveryKey((prev) => prev + 1);
+        void checkIpStatus(true);
+        void refreshBallStats();
+        void fetchAndCacheAlgorithms();
+        return true;
+      }
+      return false;
+    } finally {
+      setIsCheckingServer(false);
+    }
+  }, [checkIpStatus, performDirectHealthCheck, refreshBallStats]);
+
+  // Background jittered auto-recovery polling while isServerDown === true
+  useEffect(() => {
+    if (!isServerDown) return;
+
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let isCancelled = false;
+
+    const scheduleNextPoll = () => {
+      if (isCancelled) return;
+      const jitteredDelay = 10000 + Math.floor(Math.random() * 5000);
+      timerId = setTimeout(async () => {
+        if (isCancelled) return;
+        if (typeof document === 'undefined' || !document.hidden) {
+          const recovered = await retryServerConnection();
+          if (recovered || isCancelled) return;
+        }
+        scheduleNextPoll();
+      }, jitteredDelay);
+    };
+
+    scheduleNextPoll();
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void retryServerConnection();
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      isCancelled = true;
+      if (timerId) clearTimeout(timerId);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [isServerDown, retryServerConnection]);
 
   // Register/Verify Master Key
   const handleMasterKeySubmit = useCallback(
@@ -501,8 +794,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         transports: ['websocket'], // Force websocket
       });
 
+      socket.on('connect', () => {
+        if (isServerDownRef.current) {
+          void retryServerConnection();
+        }
+      });
+
       socket.on('system-status', (data) => {
         try {
+          if (isServerDownRef.current) {
+            void retryServerConnection();
+          }
           setIsSystemAnalyzing(!!data.inProgress);
           if (data.inProgress) {
             setSystemAnalysisProgress({
@@ -520,6 +822,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       socket.on('connect_error', (err) => {
         console.error('시스템 상태 WebSocket 연결 에러:', err);
+        if (!isServerDownRef.current && !isClientOffline()) {
+          void performDirectHealthCheck(false).then((isAlive) => {
+            if (!isAlive) {
+              markServerDown();
+            }
+          });
+        }
+      });
+
+      socket.on('disconnect', (reason) => {
+        if (
+          reason !== 'io client disconnect' &&
+          !isServerDownRef.current &&
+          !isClientOffline()
+        ) {
+          void performDirectHealthCheck(false).then((isAlive) => {
+            if (!isAlive) {
+              markServerDown();
+            }
+          });
+        }
       });
     };
 
@@ -536,7 +859,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (socket) socket.disconnect();
       window.removeEventListener('focus', handleFocus);
     };
-  }, [isBlockedUser]);
+  }, [
+    isBlockedUser,
+    markServerDown,
+    performDirectHealthCheck,
+    retryServerConnection,
+  ]);
 
   return (
     <AppContext.Provider
@@ -585,6 +913,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ballStatsList,
         ballStatsMap,
         refreshBallStats,
+        isServerDown,
+        setIsServerDown,
+        isCheckingServer,
+        recoveryKey,
+        retryServerConnection,
       }}
     >
       {children}
