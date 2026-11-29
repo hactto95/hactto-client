@@ -33,6 +33,7 @@ interface Post {
   originalFileName?: string | null;
   lottoRank?: number;
   lottoRound?: number;
+  viewCount?: number;
   createdAt: string;
   user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
   _count?: { likes: number; comments: number };
@@ -85,7 +86,7 @@ export function Board() {
   const [category, setCategory] = useState<'FREE' | 'KNOWHOW' | 'WINNING'>(
     'FREE',
   );
-  const [sort, setSort] = useState<'latest' | 'likes'>('latest');
+  const [sort, setSort] = useState<'latest' | 'likes' | 'views'>('latest');
   const [rankFilter, setRankFilter] = useState<string>('');
   const [roundFilter, setRoundFilter] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -263,6 +264,13 @@ export function Board() {
       if (res.ok) {
         const data = await res.json();
         setActivePost(data.data);
+        if (data.data && typeof data.data.viewCount === 'number') {
+          setPosts((prev) =>
+            prev.map((p) =>
+              p.id === id ? { ...p, viewCount: data.data.viewCount } : p,
+            ),
+          );
+        }
       }
     } catch (err) {
       console.error(err);
@@ -1361,6 +1369,17 @@ export function Board() {
               >
                 좋아요순
               </button>
+              <span className="text-glass-border-strong text-xs">|</span>
+              <button
+                onClick={() => setSort('views')}
+                className={`bg-transparent border-none text-[0.82rem] cursor-pointer transition-colors ${
+                  sort === 'views'
+                    ? 'text-primary-cyan font-bold'
+                    : 'text-dim font-normal hover:text-main'
+                }`}
+              >
+                조회순
+              </button>
             </div>
 
             {(roundFilter || rankFilter || activeSearchQuery) && (
@@ -1728,6 +1747,26 @@ export function Board() {
                 <span>|</span>
                 <span>
                   {new Date(activePost.createdAt).toLocaleDateString()}
+                </span>
+                <span>|</span>
+                <span
+                  className="flex items-center gap-1 text-dim"
+                  title="조회수"
+                >
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  {(activePost.viewCount ?? 0).toLocaleString()}
                 </span>
                 <span>|</span>
                 <span className="flex items-center gap-1 text-primary-cyan">
@@ -2466,7 +2505,26 @@ export function Board() {
                         <span>
                           {new Date(post.createdAt).toLocaleDateString()}
                         </span>
-                        <span className="flex items-center gap-0.5 ml-auto text-primary-cyan">
+                        <span
+                          className="flex items-center gap-0.5 ml-auto text-dim"
+                          title="조회수"
+                        >
+                          <svg
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                          </svg>
+                          {(post.viewCount ?? 0).toLocaleString()}
+                        </span>
+                        <span className="flex items-center gap-0.5 text-primary-cyan">
                           <svg
                             width="12"
                             height="12"
