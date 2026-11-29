@@ -38,12 +38,13 @@ export const HacttoShortsComposition: React.FC<{
 /**
  * AdminPage.tsx 에 내장되는 실시간 9:16 숏츠 프리뷰 플레이어 (@remotion/player 호환)
  * - 서버 MP4 렌더링 대기 시간(0초) 없이 브라우저에서 즉시 1080x1920 컴포지션과 TTS 음성을 동기화 재생
- * - 자막/나레이션 수정 시 0.1초 만에 화면에 즉시 반영
+ * - 좌측 씬 카드 클릭 시 seekSignal을 통해 해당 씬의 startFrame으로 즉시 이동 (Scene Seek)
  */
 export const HacttoShortsPlayer: React.FC<{
   manifest: ShortsManifest;
   scale?: number;
-}> = ({ manifest, scale = 0.32 }) => {
+  seekSignal?: { frame: number; seq: number } | null;
+}> = ({ manifest, scale = 0.32, seekSignal }) => {
   const [frame, setFrame] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -52,6 +53,20 @@ export const HacttoShortsPlayer: React.FC<{
 
   const fps = manifest.fps || 30;
   const totalFrames = Math.max(manifest.totalFrames || 900, 150);
+
+  // 가드레일 4: 좌측 편집기에서 특정 씬 클릭 시 해당 프레임으로 즉시 Seek 및 기존 오디오 정지
+  useEffect(() => {
+    if (!seekSignal) return;
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    activeSceneIdRef.current = null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsPlaying(false);
+    setFrame(
+      Math.max(0, Math.min(seekSignal.frame, Math.max(totalFrames - 1, 0))),
+    );
+  }, [seekSignal, totalFrames]);
 
   // Playback frame loop (30fps deterministic step)
   useEffect(() => {
@@ -113,17 +128,24 @@ export const HacttoShortsPlayer: React.FC<{
 
       if (src) {
         const audio = new Audio(src);
+        const offsetSec = Math.max(0, (frame - currentScene.startFrame) / fps);
+        if (offsetSec > 0.1) {
+          audio.currentTime = offsetSec;
+        }
         audioRef.current = audio;
         audio.play().catch(() => {});
       }
     }
-  }, [frame, isPlaying, isMuted, manifest.scenes]);
+  }, [frame, isPlaying, isMuted, manifest.scenes, fps]);
 
   const currentSeconds = (frame / fps).toFixed(1);
   const totalSeconds = (totalFrames / fps).toFixed(1);
+  const activeScene = manifest.scenes.find(
+    (s) => frame >= s.startFrame && frame < s.startFrame + s.durationInFrames,
+  );
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-3 w-full">
       {/* 9:16 Viewport Container */}
       <div
         style={{
@@ -149,16 +171,16 @@ export const HacttoShortsPlayer: React.FC<{
         </div>
       </div>
 
-      {/* Player Controls */}
+      {/* Player Controls — 가드레일 4: whitespace-nowrap & shrink-0 으로 버튼 텍스트 개행 원천 방지 */}
       <div className="w-full max-w-[360px] bg-slate-900/90 border border-slate-700/70 rounded-xl p-3 flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5 flex-nowrap">
           <button
             type="button"
             onClick={() => {
               activeSceneIdRef.current = null;
               setIsPlaying((p) => !p);
             }}
-            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition whitespace-nowrap shrink-0 cursor-pointer border-none"
           >
             {isPlaying ? '일시정지' : '프리뷰 재생'}
           </button>
@@ -168,17 +190,24 @@ export const HacttoShortsPlayer: React.FC<{
             onClick={() => {
               setIsPlaying(false);
               activeSceneIdRef.current = null;
-              setFrame(Math.max(0, totalFrames - 150));
+              const outroScene = manifest.scenes.find(
+                (s) => s.type === 'OUTRO',
+              );
+              setFrame(
+                outroScene
+                  ? outroScene.startFrame
+                  : Math.max(0, totalFrames - 150),
+              );
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition"
+            className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition whitespace-nowrap shrink-0 cursor-pointer"
           >
-            마지막 5초 홍보 아웃트로 보기
+            5초 홍보 아웃트로
           </button>
 
           <button
             type="button"
             onClick={() => setIsMuted((m) => !m)}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold hover:bg-slate-700 transition"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600/60 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition whitespace-nowrap shrink-0 cursor-pointer"
           >
             {isMuted ? '음소거 해제' : '음소거'}
           </button>
@@ -188,8 +217,8 @@ export const HacttoShortsPlayer: React.FC<{
           <input
             type="range"
             min={0}
-            max={totalFrames - 1}
-            value={frame}
+            max={Math.max(totalFrames - 1, 1)}
+            value={Math.min(frame, Math.max(totalFrames - 1, 0))}
             onChange={(e) => {
               setIsPlaying(false);
               activeSceneIdRef.current = null;
@@ -197,10 +226,24 @@ export const HacttoShortsPlayer: React.FC<{
             }}
             className="flex-1 accent-indigo-500 cursor-pointer"
           />
-          <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
-            {currentSeconds}s / {totalSeconds}s
+          <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
+            {currentSeconds}s / {totalSeconds}s ({frame}f)
           </span>
         </div>
+
+        {activeScene && (
+          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5 border-t border-slate-800/80">
+            <span className="truncate">
+              현재 씬:{' '}
+              <strong className="text-indigo-300">{activeScene.id}</strong> (
+              {activeScene.type})
+            </span>
+            <span className="font-mono whitespace-nowrap shrink-0">
+              {activeScene.startFrame}f ~{' '}
+              {activeScene.startFrame + activeScene.durationInFrames}f
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
