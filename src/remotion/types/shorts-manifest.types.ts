@@ -14,6 +14,9 @@ export interface ShortsSceneManifest {
   subtitle: string;
   audioBase64?: string;
   audioUrl?: string;
+  speechDurationMs?: number;
+  speechDurationFrames?: number;
+  postSpeechHoldMs?: number;
   durationMs: number;
   durationInFrames: number;
   startFrame: number;
