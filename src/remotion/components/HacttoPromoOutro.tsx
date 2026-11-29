@@ -18,14 +18,16 @@ export const HacttoPromoOutro: React.FC<{
   const { fps } = useVideoConfig();
 
   const logoScale = spring({ frame, fps, durationInFrames: 18 });
-  const searchBarWidth = interpolate(frame, [10, 35], [260, 860], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
+  const searchBarScale = spring({
+    frame,
+    fps,
+    delay: 6,
+    durationInFrames: 18,
   });
 
   const domainText = 'hactto.com';
   const typedLength = Math.floor(
-    interpolate(frame, [18, 48], [0, domainText.length], {
+    interpolate(frame, [14, 44], [0, domainText.length], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     }),
@@ -95,6 +97,7 @@ export const HacttoPromoOutro: React.FC<{
             fontWeight: 800,
             letterSpacing: '0.08em',
             marginBottom: 32,
+            whiteSpace: 'nowrap',
           }}
         >
           AI LOTTO ANALYTICS PLATFORM
@@ -111,6 +114,7 @@ export const HacttoPromoOutro: React.FC<{
             WebkitTextFillColor: 'transparent',
             textShadow: '0 16px 40px rgba(99,102,241,0.45)',
             lineHeight: 1.05,
+            whiteSpace: 'nowrap',
           }}
         >
           HACTTO
@@ -121,6 +125,7 @@ export const HacttoPromoOutro: React.FC<{
             fontWeight: 700,
             color: '#e2e8f0',
             marginTop: 18,
+            whiteSpace: 'nowrap',
           }}
         >
           데이터로 분석하는 스마트한 로또,{' '}
@@ -180,56 +185,98 @@ export const HacttoPromoOutro: React.FC<{
           })}
         </div>
 
-        {/* 검색창 타이핑 애니메이션 (hactto.com) */}
+        {/* 검색창 타이핑 애니메이션 (hactto.com) — 가드레일 5: 고정 폭 + nowrap + flexShrink: 0으로 줄바꿈/깨짐 원천 차단 */}
         <div
           style={{
-            width: searchBarWidth,
-            height: 130,
+            width: '100%',
+            maxWidth: 920,
+            height: 128,
             borderRadius: 999,
-            background: 'rgba(15, 23, 42, 0.92)',
+            background: 'rgba(15, 23, 42, 0.94)',
             border: '4px solid #38bdf8',
             boxShadow:
               '0 0 50px rgba(56, 189, 248, 0.4), inset 0 0 24px rgba(56, 189, 248, 0.18)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0 44px',
+            gap: 24,
+            padding: '0 36px',
+            overflow: 'hidden',
+            transform: `scale(${searchBarScale})`,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-            <span style={{ fontSize: 48, color: '#38bdf8', fontWeight: 900 }}>
-              SEARCH
-            </span>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 22,
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+            }}
+          >
             <span
               style={{
-                fontSize: 64,
+                padding: '10px 22px',
+                borderRadius: 999,
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '2px solid rgba(56, 189, 248, 0.45)',
+                fontSize: 28,
+                color: '#38bdf8',
                 fontWeight: 900,
-                color: '#ffffff',
-                letterSpacing: '0.02em',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                letterSpacing: '0.04em',
               }}
             >
-              {typedDomain}
+              SEARCH
+            </span>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 56,
+                  fontWeight: 900,
+                  color: '#ffffff',
+                  letterSpacing: '0.01em',
+                  lineHeight: 1,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {typedDomain}
+              </span>
               <span
                 style={{
                   display: 'inline-block',
                   width: 6,
-                  height: 58,
+                  height: 52,
                   background: '#facc15',
                   marginLeft: 8,
-                  verticalAlign: 'middle',
+                  flexShrink: 0,
                   opacity: frame % 16 < 8 ? 1 : 0,
                 }}
               />
-            </span>
+            </div>
           </div>
+
           <div
             style={{
-              padding: '16px 34px',
+              padding: '18px 34px',
               borderRadius: 999,
               background: 'linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)',
-              fontSize: 32,
-              fontWeight: 800,
+              fontSize: 30,
+              fontWeight: 900,
               color: '#ffffff',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              lineHeight: 1,
+              boxShadow: '0 8px 20px rgba(59, 130, 246, 0.4)',
             }}
           >
             바로가기
@@ -267,11 +314,19 @@ export const HacttoPromoOutro: React.FC<{
                   fontWeight: 800,
                   color: '#facc15',
                   marginBottom: 10,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {item.title}
               </div>
-              <div style={{ fontSize: 24, color: '#cbd5e1', fontWeight: 600 }}>
+              <div
+                style={{
+                  fontSize: 24,
+                  color: '#cbd5e1',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {item.desc}
               </div>
             </div>

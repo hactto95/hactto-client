@@ -19,13 +19,36 @@ const TriviaSceneView: React.FC<{
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const trivia = manifest.trivia;
-  const phase = scene.visualData?.phase || 'QUESTION';
+  const phase = String(scene.visualData?.phase || 'QUESTION');
 
   const cardScale = spring({ frame, fps, durationInFrames: 16 });
-  const countdownRemaining = Math.max(
-    1,
-    3 - Math.floor((frame / Math.max(durationInFrames, 1)) * 3),
+
+  // 가드레일 2: 성우 나레이션 종료 직후 마지막 90프레임(3.0초 @ 30fps) 구간에서만
+  // 정확히 30프레임(1.0초) 간격으로 3 -> 2 -> 1 카운트다운 동작
+  const countdownWindowFrames = 90; // 3.0s @ 30fps
+  const countdownStartFrame = Math.max(
+    0,
+    durationInFrames - countdownWindowFrames,
   );
+  const isCountingDown = phase === 'QUESTION' && frame >= countdownStartFrame;
+  const elapsedCountdownFrames = Math.max(0, frame - countdownStartFrame);
+  const countdownRemaining = Math.min(
+    3,
+    Math.max(1, 3 - Math.floor(elapsedCountdownFrames / 30)),
+  );
+  const tickBounceScale = isCountingDown
+    ? spring({
+        frame: elapsedCountdownFrames % 30,
+        fps,
+        durationInFrames: 10,
+      })
+    : 1;
+  const countdownProgressPct = isCountingDown
+    ? Math.min(
+        100,
+        Math.round((elapsedCountdownFrames / countdownWindowFrames) * 100),
+      )
+    : 0;
 
   return (
     <div
@@ -60,6 +83,7 @@ const TriviaSceneView: React.FC<{
             fontSize: 30,
             fontWeight: 800,
             color: '#e0e7ff',
+            whiteSpace: 'nowrap',
           }}
         >
           {trivia?.categoryLabel || '로또 재미있는 상식'}
@@ -73,6 +97,7 @@ const TriviaSceneView: React.FC<{
             fontSize: 28,
             fontWeight: 800,
             color: '#fde047',
+            whiteSpace: 'nowrap',
           }}
         >
           HACTTO 로또 상식 #{manifest.episode}
@@ -103,39 +128,69 @@ const TriviaSceneView: React.FC<{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: 16,
               marginBottom: 24,
+              minHeight: 88,
             }}
           >
             <span
               style={{
                 fontSize: 34,
                 fontWeight: 900,
-                color: '#38bdf8',
+                color:
+                  phase === 'QUESTION'
+                    ? isCountingDown
+                      ? '#fb7185'
+                      : '#38bdf8'
+                    : '#38bdf8',
               }}
             >
               {phase === 'QUESTION'
-                ? 'QUIZ · 3초 안에 맞춰보세요!'
+                ? isCountingDown
+                  ? 'COUNTDOWN · 지금 정답을 골라보세요!'
+                  : 'QUIZ · 문제를 잘 들어보세요!'
                 : '정답 & 핵심 팩트'}
             </span>
-            {phase === 'QUESTION' && (
-              <div
-                style={{
-                  width: 84,
-                  height: 84,
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #f43f5e, #e11d48)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 44,
-                  fontWeight: 900,
-                  color: '#fff',
-                  boxShadow: '0 0 28px rgba(244,63,94,0.6)',
-                }}
-              >
-                {countdownRemaining}
-              </div>
-            )}
+
+            {phase === 'QUESTION' &&
+              (isCountingDown ? (
+                <div
+                  style={{
+                    width: 88,
+                    height: 88,
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #f43f5e, #e11d48)',
+                    border: '3px solid #fecdd3',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 46,
+                    fontWeight: 900,
+                    color: '#fff',
+                    boxShadow: '0 0 32px rgba(244,63,94,0.75)',
+                    transform: `scale(${tickBounceScale})`,
+                    flexShrink: 0,
+                  }}
+                >
+                  {countdownRemaining}
+                </div>
+              ) : (
+                <div
+                  style={{
+                    padding: '12px 24px',
+                    borderRadius: 999,
+                    background: 'rgba(56, 189, 248, 0.16)',
+                    border: '2px solid rgba(56, 189, 248, 0.45)',
+                    fontSize: 24,
+                    fontWeight: 800,
+                    color: '#bae6fd',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  문제 출제 중
+                </div>
+              ))}
           </div>
 
           <div
@@ -149,6 +204,31 @@ const TriviaSceneView: React.FC<{
           >
             {trivia?.question}
           </div>
+
+          {/* 3초 카운트다운 진행 바 (나레이션 종료 후 마지막 90프레임에만 활성화) */}
+          {phase === 'QUESTION' && (
+            <div
+              style={{
+                width: '100%',
+                height: 12,
+                borderRadius: 999,
+                background: 'rgba(15, 23, 42, 0.85)',
+                marginTop: 28,
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  width: `${isCountingDown ? 100 - countdownProgressPct : 100}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: isCountingDown
+                    ? 'linear-gradient(90deg, #f43f5e 0%, #facc15 100%)'
+                    : 'rgba(56, 189, 248, 0.4)',
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* 보기 4지선다 또는 해설 박스 */}
