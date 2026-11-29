@@ -1,4 +1,8 @@
-export type ShortsDayType = 'TUE_TRIVIA' | 'FRI_RECOMMEND' | 'SUN_REVIEW';
+export type ShortsDayType =
+  | 'TUE_TRIVIA'
+  | 'THU_TRIVIA'
+  | 'FRI_RECOMMEND'
+  | 'SUN_REVIEW';
 
 export type ShortsJobStatus =
   | 'READY_FOR_REVIEW'
@@ -25,6 +29,7 @@ export interface ShortsSceneManifest {
 
 export interface ShortsTriviaPayload {
   id: string;
+  category?: string;
   categoryLabel: string;
   difficulty: string;
   question: string;
@@ -32,6 +37,7 @@ export interface ShortsTriviaPayload {
   answer: string;
   funFactTitle: string;
   explanation: string;
+  triviaCycle?: number;
 }
 
 export interface ShortsRecommendedGame {
@@ -105,6 +111,7 @@ export interface YoutubeShortsJobRecord {
   description: string;
   tags: string;
   triviaId?: string | null;
+  triviaCycle?: number | null;
   totalFrames: number;
   githubRunId?: string | null;
   youtubeVideoId?: string | null;

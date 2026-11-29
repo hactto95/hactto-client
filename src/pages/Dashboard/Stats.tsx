@@ -9,6 +9,7 @@ import {
 } from '../../utils';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { BallHoverTooltip } from '../../components/BallHoverTooltip';
+import { CustomSelect } from '../../components/CustomSelect';
 
 export function Stats() {
   const { appendAuth, showAlert } = useApp();
@@ -729,50 +730,34 @@ export function Stats() {
     return (
       <div className="flex flex-col gap-5 animate-[fadeIn_0.3s_ease-out]">
         {/* Selector Dropdown */}
-        <div className="stats-selector-container flex justify-between items-center">
+        <div className="stats-selector-container flex justify-between items-center gap-3">
           <span className="text-[0.9rem] text-main font-bold">
             상세 분석 알고리즘 선택
           </span>
-          <div className="relative inline-flex items-center">
-            <select
-              value={selectedAlgorithm}
-              onChange={(e) => setSelectedAlgorithm(e.target.value)}
-              className="appearance-none bg-modal border border-glass-border hover:border-primary-cyan/40 pl-3.5 pr-8 py-2 rounded-xl text-main font-sans text-xs sm:text-sm font-semibold outline-none cursor-pointer transition-colors shadow-xs"
-            >
-              {Object.entries(groupedLeaderboard).map(([groupName, items]) => (
-                <optgroup
-                  key={groupName}
-                  label={
-                    groupName === 'WEIGHTS'
-                      ? '가중치 분석형'
-                      : groupName === 'FREQUENCY'
-                        ? '빈도 분석형'
-                        : '균형 분석형'
-                  }
-                >
-                  {items.map((item) => (
-                    <option key={item.algorithm} value={item.algorithm}>
-                      {parseAlgorithmName(
-                        algorithmTypes.find((a) => a.type === item.algorithm) ||
-                          item.algorithm,
-                      )}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            <svg
-              className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-dim"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </div>
+          <CustomSelect
+            value={selectedAlgorithm}
+            onChange={(val) => setSelectedAlgorithm(val)}
+            align="right"
+            minWidth={210}
+            buttonClassName="py-2 px-3.5 rounded-xl bg-modal text-xs sm:text-sm shadow-xs"
+            groups={Object.entries(groupedLeaderboard).map(
+              ([groupName, items]) => ({
+                label:
+                  groupName === 'WEIGHTS'
+                    ? '가중치 분석형'
+                    : groupName === 'FREQUENCY'
+                      ? '빈도 분석형'
+                      : '균형 분석형',
+                options: items.map((item) => ({
+                  value: item.algorithm,
+                  label: parseAlgorithmName(
+                    algorithmTypes.find((a) => a.type === item.algorithm) ||
+                      item.algorithm,
+                  ),
+                })),
+              }),
+            )}
+          />
         </div>
 
         {/* Custom SVG Line Chart Container */}

@@ -7,6 +7,7 @@ import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
 import { UserProfileModal } from '../../components/UserProfileModal';
 import { AiBadge } from '../../components/AiBadge';
+import { CustomSelect } from '../../components/CustomSelect';
 
 interface PostComment {
   id: number;
@@ -1402,43 +1403,21 @@ export function Board() {
           >
             {category === 'WINNING' && (
               <>
-                <div className="relative shrink-0">
-                  <select
-                    className="h-10 py-2 pr-8 pl-3 text-[0.88rem] rounded-xl bg-surface border border-glass-border text-main appearance-none cursor-pointer outline-none font-medium hover:border-primary-cyan transition-all"
-                    value={rankFilter}
-                    onChange={(e) => setRankFilter(e.target.value)}
-                  >
-                    <option value="" className="bg-surface-elevated text-main">
-                      등수 전체
-                    </option>
-                    <option value="1" className="bg-surface-elevated text-main">
-                      1등
-                    </option>
-                    <option value="2" className="bg-surface-elevated text-main">
-                      2등
-                    </option>
-                    <option value="3" className="bg-surface-elevated text-main">
-                      3등
-                    </option>
-                    <option value="4" className="bg-surface-elevated text-main">
-                      4등
-                    </option>
-                    <option value="5" className="bg-surface-elevated text-main">
-                      5등
-                    </option>
-                  </select>
-                  <svg
-                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-dim"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </div>
+                <CustomSelect
+                  value={rankFilter}
+                  onChange={(val) => setRankFilter(val)}
+                  className="shrink-0"
+                  minWidth={108}
+                  buttonClassName="h-10 px-3 text-[0.88rem] rounded-xl font-medium"
+                  options={[
+                    { value: '', label: '등수 전체' },
+                    { value: '1', label: '1등' },
+                    { value: '2', label: '2등' },
+                    { value: '3', label: '3등' },
+                    { value: '4', label: '4등' },
+                    { value: '5', label: '5등' },
+                  ]}
+                />
 
                 <div className="relative shrink-0 w-28 sm:w-32">
                   <input
@@ -1452,43 +1431,19 @@ export function Board() {
               </>
             )}
 
-            <div className="relative shrink-0">
-              <select
-                value={searchTarget}
-                onChange={(e) => setSearchTarget(e.target.value)}
-                className="h-10 py-2 pr-8 pl-3 text-[0.88rem] rounded-xl bg-surface border border-glass-border text-primary-cyan outline-none cursor-pointer appearance-none font-bold hover:border-primary-cyan transition-all"
-              >
-                <option value="all" className="bg-surface-elevated text-main">
-                  전체
-                </option>
-                <option value="title" className="bg-surface-elevated text-main">
-                  제목
-                </option>
-                <option
-                  value="content"
-                  className="bg-surface-elevated text-main"
-                >
-                  내용
-                </option>
-                <option
-                  value="author"
-                  className="bg-surface-elevated text-main"
-                >
-                  작성자
-                </option>
-              </select>
-              <svg
-                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-primary-cyan"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </div>
+            <CustomSelect
+              value={searchTarget}
+              onChange={(val) => setSearchTarget(val)}
+              className="shrink-0"
+              minWidth={94}
+              buttonClassName="h-10 px-3 text-[0.88rem] rounded-xl text-primary-cyan font-bold"
+              options={[
+                { value: 'all', label: '전체' },
+                { value: 'title', label: '제목' },
+                { value: 'content', label: '내용' },
+                { value: 'author', label: '작성자' },
+              ]}
+            />
 
             <input
               type="text"

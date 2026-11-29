@@ -22,7 +22,8 @@ export const HacttoShortsComposition: React.FC<{
         durationInFrames: totalFrames,
       }}
     >
-      {manifest.dayType === 'TUE_TRIVIA' && (
+      {(manifest.dayType === 'TUE_TRIVIA' ||
+        manifest.dayType === 'THU_TRIVIA') && (
         <TuesdayTriviaShorts manifest={manifest} />
       )}
       {manifest.dayType === 'FRI_RECOMMEND' && (
@@ -107,6 +108,9 @@ export const HacttoShortsPlayer: React.FC<{
       if (audioRef.current) {
         audioRef.current.pause();
       }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
       return;
     }
 
@@ -121,6 +125,9 @@ export const HacttoShortsPlayer: React.FC<{
       if (audioRef.current) {
         audioRef.current.pause();
       }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
 
       const src = currentScene.audioBase64
         ? `data:audio/mp3;base64,${currentScene.audioBase64}`
@@ -134,6 +141,15 @@ export const HacttoShortsPlayer: React.FC<{
         }
         audioRef.current = audio;
         audio.play().catch(() => {});
+      } else if (
+        currentScene.narration &&
+        typeof window !== 'undefined' &&
+        'speechSynthesis' in window
+      ) {
+        const utterance = new SpeechSynthesisUtterance(currentScene.narration);
+        utterance.lang = 'ko-KR';
+        utterance.rate = 1.08;
+        window.speechSynthesis.speak(utterance);
       }
     }
   }, [frame, isPlaying, isMuted, manifest.scenes, fps]);

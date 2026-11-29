@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
+import { CustomSelect } from '../../components/CustomSelect';
 
 interface Inquiry {
   id: string;
@@ -203,33 +204,20 @@ export function Support() {
               <label className="text-xs font-bold text-muted text-left">
                 문의 유형
               </label>
-              <div className="relative">
-                <select
-                  className="input-glow text-sm h-11 w-full appearance-none pr-9 cursor-pointer"
-                  value={type}
-                  onChange={(e) =>
-                    setType(e.target.value as 'GENERAL' | 'REFUND')
-                  }
-                >
-                  <option value="GENERAL" className="bg-card text-main">
-                    일반 문의
-                  </option>
-                  <option value="REFUND" className="bg-card text-main">
-                    환불 문의 (전체 환불만 가능)
-                  </option>
-                </select>
-                <svg
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-dim"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </div>
+              <CustomSelect
+                value={type}
+                onChange={(val) => setType(val as 'GENERAL' | 'REFUND')}
+                className="w-full"
+                buttonClassName="h-11 px-4 text-sm bg-input rounded-xl"
+                menuClassName="max-w-full w-full"
+                options={[
+                  { value: 'GENERAL', label: '일반 문의' },
+                  {
+                    value: 'REFUND',
+                    label: '환불 문의 (전체 환불만 가능)',
+                  },
+                ]}
+              />
             </div>
 
             {type === 'REFUND' && hasPendingRefund && (

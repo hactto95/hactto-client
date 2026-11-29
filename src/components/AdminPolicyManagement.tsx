@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import DOMPurify from 'dompurify';
 import { API_BASE_URL } from '../utils';
 import { Alert } from './Alert';
+import { CustomSelect } from './CustomSelect';
 import type { AlertState } from '../types';
 
 export const AdminPolicyManagement: React.FC = () => {
@@ -155,68 +156,33 @@ export const AdminPolicyManagement: React.FC = () => {
           <label className="mr-2.5 text-xs font-semibold text-muted">
             정책 종류:
           </label>
-          <div className="relative inline-flex items-center">
-            <select
-              value={policyType}
-              onChange={(e) => setPolicyType(e.target.value)}
-              className="appearance-none bg-surface hover:bg-surface-hover text-main border border-glass-border hover:border-glass-border-strong pl-3 pr-8 py-1.5 rounded-xl text-xs font-semibold cursor-pointer outline-none"
-            >
-              <option value="privacy" className="bg-card text-main">
-                개인정보처리방침
-              </option>
-              <option value="terms" className="bg-card text-main">
-                이용약관
-              </option>
-            </select>
-            <svg
-              className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-dim"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </div>
+          <CustomSelect
+            value={policyType}
+            onChange={(val) => setPolicyType(val)}
+            minWidth={155}
+            options={[
+              { value: 'privacy', label: '개인정보처리방침' },
+              { value: 'terms', label: '이용약관' },
+            ]}
+          />
         </div>
 
         <div className="flex items-center">
           <label className="mr-2.5 text-xs font-semibold text-muted">
             버전 선택:
           </label>
-          <div className="relative inline-flex items-center">
-            <select
-              value={selectedVersionId}
-              onChange={(e) => loadVersion(e.target.value)}
-              className="appearance-none bg-surface hover:bg-surface-hover text-main border border-glass-border hover:border-glass-border-strong pl-3 pr-8 py-1.5 rounded-xl text-xs font-semibold cursor-pointer outline-none"
-            >
-              <option value="new" className="bg-card text-main">
-                -- 새 버전 작성 --
-              </option>
-              {versions.map((v) => (
-                <option
-                  key={v.id}
-                  value={v.id.toString()}
-                  className="bg-card text-main"
-                >
-                  {v.version || `버전 ${v.id}`}
-                </option>
-              ))}
-            </select>
-            <svg
-              className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-dim"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </div>
+          <CustomSelect
+            value={selectedVersionId}
+            onChange={(val) => loadVersion(val)}
+            minWidth={165}
+            options={[
+              { value: 'new', label: '-- 새 버전 작성 --' },
+              ...versions.map((v) => ({
+                value: v.id.toString(),
+                label: v.version || `버전 ${v.id}`,
+              })),
+            ]}
+          />
         </div>
       </div>
 
