@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 
 .env
+
+# One-off scratch / temporary files
+test-badge.js
+transform.js
+tmp/
+*.tmp
