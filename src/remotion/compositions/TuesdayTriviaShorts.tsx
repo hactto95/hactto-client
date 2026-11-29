@@ -12,6 +12,157 @@ import type {
 } from '../types/shorts-manifest.types';
 import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
 
+interface TriviaVisualThemeTokens {
+  backgroundGradient: string;
+  categoryBadgeBg: string;
+  categoryBadgeBorder: string;
+  categoryBadgeText: string;
+  defaultCategoryLabel: string;
+  episodeBadgeBg: string;
+  episodeBadgeBorder: string;
+  episodeBadgeText: string;
+  episodeSeriesTitle: string;
+  phaseAccentColor: string;
+  IdleBadgeBg: string;
+  IdleBadgeBorder: string;
+  IdleBadgeText: string;
+  progressBarIdle: string;
+  answerCardGradient: string;
+  answerCardBorder: string;
+  answerCardTextColor: string;
+  answerCardShadow: string;
+  explanationBgGradient: string;
+  explanationBorderColor: string;
+  explanationShadow: string;
+  explanationTitleColor: string;
+  subtitleBorderColor: string;
+  blankQuestionBg: string;
+  blankQuestionBorder: string;
+  blankQuestionText: string;
+}
+
+/**
+ * 가드레일 6: 화요일(한국/세계 로또 상식) vs 목요일(추첨 과학·확률 / 숫자의 신비) 선언적 비주얼 테마 맵
+ */
+const TRIVIA_THEME_CONFIG: Record<
+  'TUE_TRIVIA' | 'THU_TRIVIA',
+  TriviaVisualThemeTokens
+> = {
+  TUE_TRIVIA: {
+    backgroundGradient:
+      'linear-gradient(165deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)',
+    categoryBadgeBg: 'rgba(99, 102, 241, 0.25)',
+    categoryBadgeBorder: '#818cf8',
+    categoryBadgeText: '#e0e7ff',
+    defaultCategoryLabel: '한국·세계 로또 상식',
+    episodeBadgeBg: 'rgba(250, 204, 21, 0.16)',
+    episodeBadgeBorder: '#facc15',
+    episodeBadgeText: '#fde047',
+    episodeSeriesTitle: 'HACTTO 로또 상식',
+    phaseAccentColor: '#38bdf8',
+    IdleBadgeBg: 'rgba(56, 189, 248, 0.16)',
+    IdleBadgeBorder: 'rgba(56, 189, 248, 0.45)',
+    IdleBadgeText: '#bae6fd',
+    progressBarIdle: 'rgba(56, 189, 248, 0.4)',
+    answerCardGradient: 'linear-gradient(135deg, #facc15 0%, #eab308 100%)',
+    answerCardBorder: '4px solid #fef08a',
+    answerCardTextColor: '#0f172a',
+    answerCardShadow: '0 0 44px rgba(250, 204, 21, 0.55)',
+    explanationBgGradient:
+      'linear-gradient(145deg, rgba(30,27,75,0.92), rgba(15,23,42,0.95))',
+    explanationBorderColor: '#facc15',
+    explanationShadow: '0 0 45px rgba(250, 204, 21, 0.22)',
+    explanationTitleColor: '#facc15',
+    subtitleBorderColor: 'rgba(56, 189, 248, 0.45)',
+    blankQuestionBg: 'rgba(99, 102, 241, 0.28)',
+    blankQuestionBorder: '2px dashed #a5b4fc',
+    blankQuestionText: '#fde047',
+  },
+  THU_TRIVIA: {
+    backgroundGradient:
+      'linear-gradient(165deg, #042f2e 0%, #0f172a 54%, #020617 100%)',
+    categoryBadgeBg: 'rgba(16, 185, 129, 0.22)',
+    categoryBadgeBorder: '#34d399',
+    categoryBadgeText: '#d1fae5',
+    defaultCategoryLabel: '추첨 과학 · 숫자의 신비',
+    episodeBadgeBg: 'rgba(6, 182, 212, 0.18)',
+    episodeBadgeBorder: '#22d3ee',
+    episodeBadgeText: '#a5f3fc',
+    episodeSeriesTitle: 'HACTTO 과학·수학',
+    phaseAccentColor: '#34d399',
+    IdleBadgeBg: 'rgba(16, 185, 129, 0.18)',
+    IdleBadgeBorder: 'rgba(52, 211, 153, 0.5)',
+    IdleBadgeText: '#a7f3d0',
+    progressBarIdle: 'rgba(52, 211, 153, 0.45)',
+    answerCardGradient: 'linear-gradient(135deg, #10b981 0%, #06b6d4 100%)',
+    answerCardBorder: '4px solid #a7f3d0',
+    answerCardTextColor: '#022c22',
+    answerCardShadow: '0 0 44px rgba(16, 185, 129, 0.55)',
+    explanationBgGradient:
+      'linear-gradient(145deg, rgba(6,78,59,0.9), rgba(15,23,42,0.95))',
+    explanationBorderColor: '#34d399',
+    explanationShadow: '0 0 45px rgba(16, 185, 129, 0.25)',
+    explanationTitleColor: '#6ee7b7',
+    subtitleBorderColor: 'rgba(52, 211, 153, 0.5)',
+    blankQuestionBg: 'rgba(16, 185, 129, 0.26)',
+    blankQuestionBorder: '2px dashed #6ee7b7',
+    blankQuestionText: '#a7f3d0',
+  },
+};
+
+/**
+ * 가드레일 5: 질문 텍스트 내 빈칸(ㅁ+)을 파싱하여
+ * - 문제 출제(QUESTION) 구간에서는 눈에 띄는 하이라이트 빈칸 배지([ ? ])로 표시
+ * - 정답 공개(ANSWER/EXPLANATION) 구간에서는 빈칸 자리에 정답([ {answer} ])을 인라인 치환
+ */
+function renderQuestionWithInlineBlanks(
+  questionText: string | undefined,
+  phase: string,
+  answerText: string | undefined,
+  theme: TriviaVisualThemeTokens,
+): React.ReactNode {
+  const raw = String(questionText || '');
+  if (!/ㅁ+/.test(raw)) {
+    return raw;
+  }
+
+  const parts = raw.split(/(ㅁ+)/g);
+  const isRevealed = phase !== 'QUESTION' && Boolean(answerText);
+
+  return parts.map((part, idx) => {
+    if (/^ㅁ+$/.test(part)) {
+      return (
+        <span
+          key={`blank-${idx}`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '4px 18px',
+            margin: '0 6px',
+            borderRadius: 14,
+            background: isRevealed
+              ? theme.answerCardGradient
+              : theme.blankQuestionBg,
+            border: isRevealed
+              ? theme.answerCardBorder
+              : theme.blankQuestionBorder,
+            color: isRevealed
+              ? theme.answerCardTextColor
+              : theme.blankQuestionText,
+            fontWeight: 900,
+            boxShadow: isRevealed ? theme.answerCardShadow : 'none',
+            verticalAlign: 'baseline',
+          }}
+        >
+          {isRevealed ? answerText : ' ? '}
+        </span>
+      );
+    }
+    return <React.Fragment key={`txt-${idx}`}>{part}</React.Fragment>;
+  });
+}
+
 const TriviaSceneView: React.FC<{
   manifest: ShortsManifest;
   scene: ShortsSceneManifest;
@@ -20,6 +171,10 @@ const TriviaSceneView: React.FC<{
   const { fps, durationInFrames } = useVideoConfig();
   const trivia = manifest.trivia;
   const phase = String(scene.visualData?.phase || 'QUESTION');
+
+  const themeKey =
+    manifest.dayType === 'THU_TRIVIA' ? 'THU_TRIVIA' : 'TUE_TRIVIA';
+  const theme = TRIVIA_THEME_CONFIG[themeKey];
 
   const cardScale = spring({ frame, fps, durationInFrames: 16 });
 
@@ -55,8 +210,7 @@ const TriviaSceneView: React.FC<{
       style={{
         width: '100%',
         height: '100%',
-        background:
-          'linear-gradient(165deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)',
+        background: theme.backgroundGradient,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -78,29 +232,29 @@ const TriviaSceneView: React.FC<{
           style={{
             padding: '14px 32px',
             borderRadius: 999,
-            background: 'rgba(99, 102, 241, 0.25)',
-            border: '2px solid #818cf8',
+            background: theme.categoryBadgeBg,
+            border: `2px solid ${theme.categoryBadgeBorder}`,
             fontSize: 30,
             fontWeight: 800,
-            color: '#e0e7ff',
+            color: theme.categoryBadgeText,
             whiteSpace: 'nowrap',
           }}
         >
-          {trivia?.categoryLabel || '로또 재미있는 상식'}
+          {trivia?.categoryLabel || theme.defaultCategoryLabel}
         </div>
         <div
           style={{
             padding: '14px 30px',
             borderRadius: 999,
-            background: 'rgba(250, 204, 21, 0.16)',
-            border: '2px solid #facc15',
+            background: theme.episodeBadgeBg,
+            border: `2px solid ${theme.episodeBadgeBorder}`,
             fontSize: 28,
             fontWeight: 800,
-            color: '#fde047',
+            color: theme.episodeBadgeText,
             whiteSpace: 'nowrap',
           }}
         >
-          HACTTO 로또 상식 #{manifest.episode}
+          {theme.episodeSeriesTitle} #{manifest.episode}
         </div>
       </div>
 
@@ -141,8 +295,8 @@ const TriviaSceneView: React.FC<{
                   phase === 'QUESTION'
                     ? isCountingDown
                       ? '#fb7185'
-                      : '#38bdf8'
-                    : '#38bdf8',
+                      : theme.phaseAccentColor
+                    : theme.phaseAccentColor,
               }}
             >
               {phase === 'QUESTION'
@@ -179,11 +333,11 @@ const TriviaSceneView: React.FC<{
                   style={{
                     padding: '12px 24px',
                     borderRadius: 999,
-                    background: 'rgba(56, 189, 248, 0.16)',
-                    border: '2px solid rgba(56, 189, 248, 0.45)',
+                    background: theme.IdleBadgeBg,
+                    border: `2px solid ${theme.IdleBadgeBorder}`,
                     fontSize: 24,
                     fontWeight: 800,
-                    color: '#bae6fd',
+                    color: theme.IdleBadgeText,
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                   }}
@@ -197,12 +351,17 @@ const TriviaSceneView: React.FC<{
             style={{
               fontSize: 46,
               fontWeight: 800,
-              lineHeight: 1.4,
+              lineHeight: 1.45,
               color: '#f8fafc',
               wordBreak: 'keep-all',
             }}
           >
-            {trivia?.question}
+            {renderQuestionWithInlineBlanks(
+              trivia?.question,
+              phase,
+              trivia?.answer,
+              theme,
+            )}
           </div>
 
           {/* 3초 카운트다운 진행 바 (나레이션 종료 후 마지막 90프레임에만 활성화) */}
@@ -224,7 +383,7 @@ const TriviaSceneView: React.FC<{
                   borderRadius: 999,
                   background: isCountingDown
                     ? 'linear-gradient(90deg, #f43f5e 0%, #facc15 100%)'
-                    : 'rgba(56, 189, 248, 0.4)',
+                    : theme.progressBarIdle,
                 }}
               />
             </div>
@@ -251,18 +410,16 @@ const TriviaSceneView: React.FC<{
                     padding: '34px 28px',
                     borderRadius: 28,
                     background: isAnswer
-                      ? 'linear-gradient(135deg, #facc15 0%, #eab308 100%)'
+                      ? theme.answerCardGradient
                       : 'rgba(15, 23, 42, 0.85)',
                     border: isAnswer
-                      ? '4px solid #fef08a'
+                      ? theme.answerCardBorder
                       : '2px solid rgba(148, 163, 184, 0.35)',
-                    color: isAnswer ? '#0f172a' : '#e2e8f0',
+                    color: isAnswer ? theme.answerCardTextColor : '#e2e8f0',
                     fontSize: 38,
                     fontWeight: 900,
                     textAlign: 'center',
-                    boxShadow: isAnswer
-                      ? '0 0 44px rgba(250, 204, 21, 0.55)'
-                      : 'none',
+                    boxShadow: isAnswer ? theme.answerCardShadow : 'none',
                   }}
                 >
                   {idx + 1}. {opt}
@@ -275,10 +432,9 @@ const TriviaSceneView: React.FC<{
             style={{
               padding: '44px 40px',
               borderRadius: 36,
-              background:
-                'linear-gradient(145deg, rgba(30,27,75,0.92), rgba(15,23,42,0.95))',
-              border: '3px solid #facc15',
-              boxShadow: '0 0 45px rgba(250, 204, 21, 0.22)',
+              background: theme.explanationBgGradient,
+              border: `3px solid ${theme.explanationBorderColor}`,
+              boxShadow: theme.explanationShadow,
               opacity: interpolate(frame, [0, 12], [0, 1], {
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
@@ -289,7 +445,7 @@ const TriviaSceneView: React.FC<{
               style={{
                 fontSize: 38,
                 fontWeight: 900,
-                color: '#facc15',
+                color: theme.explanationTitleColor,
                 marginBottom: 18,
               }}
             >
@@ -316,7 +472,7 @@ const TriviaSceneView: React.FC<{
           padding: '28px 36px',
           borderRadius: 28,
           background: 'rgba(2, 6, 23, 0.88)',
-          border: '2px solid rgba(56, 189, 248, 0.45)',
+          border: `2px solid ${theme.subtitleBorderColor}`,
           fontSize: 36,
           fontWeight: 800,
           color: '#f8fafc',

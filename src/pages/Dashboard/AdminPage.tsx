@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { AdminPolicyManagement } from '../../components/AdminPolicyManagement';
 import { AdminYoutubeShortsTab } from '../../components/AdminYoutubeShortsTab';
+import { CustomSelect } from '../../components/CustomSelect';
 
 export function AdminPage() {
   const navigate = useNavigate();
@@ -1582,8 +1583,8 @@ export function AdminPage() {
 
                   {/* 2. 수동 직접 작성 (Fallback) */}
                   <div className="bg-surface p-4 rounded-[10px] border border-glass-border shrink-0">
-                    <div className="flex justify-between items-center">
-                      <div className="text-left">
+                    <div className="flex justify-between items-center gap-4">
+                      <div className="text-left min-w-0">
                         <h4 className="text-[0.9rem] text-primary-purple m-0 mb-1 flex items-center gap-1.5">
                           <svg
                             width="14"
@@ -1608,7 +1609,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => setShowManualAiForm((prev) => !prev)}
-                        className="btn-neon btn-outline text-[0.76rem] px-3 h-8 whitespace-nowrap w-auto"
+                        className="btn-neon btn-outline text-[0.76rem] px-3.5 h-8 whitespace-nowrap w-auto shrink-0"
                       >
                         {showManualAiForm ? '입력창 접기' : '직접 작성 열기'}
                       </button>
@@ -2639,41 +2640,18 @@ export function AdminPage() {
                     className="flex flex-col gap-4"
                   >
                     <div className="flex gap-2">
-                      <div className="relative shrink-0 w-[130px]">
-                        <select
-                          value={notiTargetType}
-                          onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                            setNotiTargetType(
-                              e.target.value as 'NICKNAME' | 'USER_ID',
-                            )
-                          }
-                          className="input-glow py-2 pl-3 pr-7 bg-input text-main w-full appearance-none cursor-pointer outline-none rounded-xl"
-                        >
-                          <option
-                            value="NICKNAME"
-                            className="bg-surface-elevated text-main"
-                          >
-                            닉네임
-                          </option>
-                          <option
-                            value="USER_ID"
-                            className="bg-surface-elevated text-main"
-                          >
-                            User ID
-                          </option>
-                        </select>
-                        <svg
-                          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-dim"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polyline points="6 9 12 15 18 9" />
-                        </svg>
-                      </div>
+                      <CustomSelect
+                        value={notiTargetType}
+                        onChange={(val) =>
+                          setNotiTargetType(val as 'NICKNAME' | 'USER_ID')
+                        }
+                        className="shrink-0 w-[130px]"
+                        buttonClassName="h-[46px] px-3 bg-input rounded-xl"
+                        options={[
+                          { value: 'NICKNAME', label: '닉네임' },
+                          { value: 'USER_ID', label: 'User ID' },
+                        ]}
+                      />
                       <input
                         type="text"
                         value={notiTarget}

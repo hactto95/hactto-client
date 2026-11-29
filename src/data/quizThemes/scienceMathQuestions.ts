@@ -21,7 +21,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '추첨기 공학·유체역학',
     difficulty: '보통',
     question:
-      '대한민국 로또 6/45 추첨 방송에서 사용하고 있는 프랑스 아카니스(Akanis)사의 공기 혼합 방식 추첨기 모델 이름은 [ㅁㅁㅁ(Venus)]이다.',
+      '대한민국 로또 6/45 추첨 방송에서 사용하고 있는 프랑스 아카니스(Akanis)사의 공기 혼합 방식 추첨기 모델 이름은 [ㅁㅁㅁ]이다.',
     options: ['비너스', '아폴로', '할로겐', '매그넘'],
     answer: '비너스',
     acceptedAnswers: ['비너스', 'Venus', 'venus', '비너스추첨기'],
@@ -476,7 +476,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '번호 패턴과 수리 통계학',
     difficulty: '쉬움',
     question:
-      '1부터 45까지의 로또 번호를 절반(22.5) 기준으로 나눌 때, 1~22번을 [저(Low) 구간], 23~45번을 [ㅁ(High) 구간]이라고 부른다.',
+      '1부터 45까지의 로또 번호를 절반(22.5) 기준으로 나눌 때, 1~22번을 [저(Low) 구간], 23~45번을 [ㅁ 구간]이라고 부른다.',
     options: ['고', '상', '대', '중'],
     answer: '고',
     acceptedAnswers: ['고', '고구간', 'High', 'high'],
@@ -522,7 +522,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '번호 패턴과 수리 통계학',
     difficulty: '보통',
     question:
-      '바로 직전 회차에 나왔던 1등 당첨번호 중 일부가 이번 회차에 또다시 연속해서 출현하는 번호를 [ㅁㅁ수(Carryover Number)]라고 한다.',
+      '바로 직전 회차에 나왔던 1등 당첨번호 중 일부가 이번 회차에 또다시 연속해서 출현하는 번호를 [ㅁㅁ수]라고 한다.',
     options: ['이월', '복귀', '쌍둥이', '반전'],
     answer: '이월',
     acceptedAnswers: ['이월', '이월수'],
@@ -552,7 +552,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '번호 패턴과 수리 통계학',
     difficulty: '보통',
     question:
-      '로또 마킹 용지(슬립) 한 칸(1~45)은 가로 7칸 × 세로 7칸 격자 형태를 띠고 있습니다. 가로 첫 줄(1~7번)에서 오른쪽 끝 숫자는 무엇일까요?',
+      '로또 마킹 용지(슬립) 한 칸(1~45)은 가로 7칸 × 세로 7칸 격자 형태를 띠고 있습니다. 가로 첫 번째 줄에서 가장 오른쪽 끝에 위치한 숫자는 무엇일까요?',
     options: ['7번', '5번', '6번', '10번'],
     answer: '7번',
     funFactTitle: '한국 로또 용지는 달력처럼 가로 7열 구조로 배치되어 있다!',
@@ -783,7 +783,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '추첨기 공학·유체역학',
     difficulty: '매니아',
     question:
-      '공기 혼합식 추첨기에서 바람에 의해 떠오른 공이 공중에 떠 있을 때, 공을 아래로 당기는 [중력]과 위로 밀어 올리는 공기의 [ㅁㅁ(Drag Force)]이 평형을 이룬다.',
+      '공기 혼합식 추첨기에서 바람에 의해 떠오른 공이 공중에 떠 있을 때, 공을 아래로 당기는 [중력]과 위로 밀어 올리는 공기의 [ㅁㅁ]이 평형을 이룬다.',
     options: ['항력', '자력', '핵력', '장력'],
     answer: '항력',
     acceptedAnswers: ['항력', '공기저항력', '유체항력'],
@@ -818,7 +818,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '추첨기 공학·유체역학',
     difficulty: '매니아',
     question:
-      '유체역학에서 유체의 흐름이 잔잔한 층류인지 불규칙한 난류인지를 판별하는 무차원 수를 영국의 물리학자 이름을 따서 [ㅁㅁㅁㅁ 수(Reynolds Number)]라고 한다.',
+      '유체역학에서 유체의 흐름이 잔잔한 층류인지 불규칙한 난류인지를 판별하는 무차원 수를 영국의 물리학자 이름을 따서 [ㅁㅁㅁㅁ 수]라고 한다.',
     options: ['레이놀즈', '마하', '아보가드로', '플랑크'],
     answer: '레이놀즈',
     acceptedAnswers: ['레이놀즈', '레이놀즈수', 'Reynolds'],
@@ -1097,7 +1097,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '추첨기 공학·유체역학',
     difficulty: '보통',
     question:
-      '비너스 추첨기가 보관되어 있는 방송국 전용 보관실은 외부인의 출입을 막기 위해 경찰관과 관계자 입회하에 특수 [ㅁㅁ(Seal)] 스티커와 잠금장치로 잠겨 있다.',
+      '비너스 추첨기가 보관되어 있는 방송국 전용 보관실은 외부인의 출입을 막기 위해 경찰관과 관계자 입회하에 특수 [ㅁㅁ] 스티커와 잠금장치로 잠겨 있다.',
     options: ['봉인', '광고', '형광', '자석'],
     answer: '봉인',
     acceptedAnswers: ['봉인', '봉인스티커'],
@@ -1152,7 +1152,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '추첨기 공학·유체역학',
     difficulty: '보통',
     question:
-      '비너스 추첨기에서 본 번호 1개가 추출된 뒤 다음 번호가 추출될 때까지 걸리는 시간 간격은 보통 약 ㅁ~5초 내외로 설정되어 있다.',
+      '비너스 추첨기에서 본 번호 1개가 추출된 뒤 다음 번호가 추출될 때까지 걸리는 시간 간격은 보통 약 ㅁ초 내외의 일정한 주기로 설정되어 있다.',
     options: ['3', '30', '60', '180'],
     answer: '3',
     acceptedAnswers: ['3', '4', '5', '3초', '4초', '5초'],
@@ -1225,7 +1225,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또 볼 물리·보안 과학',
     difficulty: '보통',
     question:
-      '로또 볼의 표준 지름은 ㅁㅁmm로, 공의 개수(45개)와 숫자가 똑같아 외우기 쉽다.',
+      '대한민국 로또에 사용되는 추첨 볼의 표준 지름은 전체 공의 총개수와 숫자가 똑같은 ㅁㅁmm로 제작된다.',
     options: ['30', '40', '45', '55'],
     answer: '45',
     acceptedAnswers: ['45', '45mm'],
@@ -1399,7 +1399,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또 볼 물리·보안 과학',
     difficulty: '보통',
     question:
-      '로또 판매점 단말기가 슬립지에 수성 사인펜으로 칠해진 마킹 위치를 빛의 반사율 차이로 읽어내는 광학 판독 기술을 [ㅁㅁㅁ(Optical Mark Reader)]이라고 한다.',
+      '로또 판매점 단말기가 슬립지에 수성 사인펜으로 칠해진 마킹 위치를 빛의 반사율 차이로 읽어내는 광학 판독 약어 기술을 [ㅁㅁㅁ]이라고 한다.',
     options: ['OMR', 'MRI', 'GPS', 'USB'],
     answer: 'OMR',
     acceptedAnswers: ['OMR', 'omr'],
@@ -2029,7 +2029,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또 조합론과 등수별 확률',
     difficulty: '보통',
     question:
-      '마음에 드는 후보 번호 7개를 골라 그중 6개를 뽑는 모든 조합(7C6)을 한꺼번에 구매하려면 총 ㅁ게임(7,000원)을 마킹하면 된다.',
+      '마음에 드는 후보 번호 7개를 골라 그중 6개를 뽑는 모든 조합(7C6)을 한꺼번에 구매하려면 총 ㅁ게임을 마킹하면 된다.',
     options: ['6', '7', '14', '21'],
     answer: '7',
     acceptedAnswers: ['7', '7게임', '일곱'],
@@ -2044,7 +2044,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또 조합론과 등수별 확률',
     difficulty: '매니아',
     question:
-      '후보 번호 8개를 골라 그 안에서 가능한 모든 6개 번호 조합(8C6 = 8C2)을 빠짐없이 구매하려면 총 ㅁㅁ게임(28,000원)이 필요하다.',
+      '후보 번호 8개를 골라 그 안에서 가능한 모든 6개 번호 조합(8C6 = 8C2)을 빠짐없이 구매하려면 총 ㅁㅁ게임이 필요하다.',
     options: ['16', '28', '36', '56'],
     answer: '28',
     acceptedAnswers: ['28', '28게임'],
@@ -2198,7 +2198,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '로또 조합론과 등수별 확률',
     difficulty: '보통',
     question:
-      '특정 번호 1개(예: 행운의 7번)가 이번 주 본 번호 6개 안에 포함되어 뽑힐 수학적 확률은 6 / 45, 즉 약분하면 2 / ㅁㅁ (약 13.3%)이다.',
+      '특정 번호 1개(예: 행운의 7번)가 이번 주 본 번호 6개 안에 포함되어 뽑힐 수학적 확률(약 13.3%)은 6 / 45, 즉 기약분수로 약분하면 2 / ㅁㅁ이다.',
     options: ['15', '10', '20', '45'],
     answer: '15',
     acceptedAnswers: ['15', '15분의2'],
@@ -2485,7 +2485,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '확률론과 통계 법칙',
     difficulty: '보통',
     question:
-      '이월금이 없는 일반 회차에서 1,000원짜리 로또 1게임을 샀을 때, 총 판매액의 50%가 당첨금으로 배분되므로 세전 수학적 [ㅁㅁ값(Expected Value)]은 500원이다.',
+      '이월금이 없는 일반 회차에서 1,000원짜리 로또 1게임을 샀을 때, 총 판매액의 50%가 당첨금으로 배분되므로 세전 수학적 [ㅁㅁ값]은 500원이다.',
     options: ['기댓', '절댓', '최댓', '극소'],
     answer: '기댓',
     acceptedAnswers: ['기댓', '기대', '기댓값', '기대값'],
@@ -2683,7 +2683,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '확률론과 통계 법칙',
     difficulty: '매니아',
     question:
-      '사전 확률과 새로운 관측 증거를 결합해 사후 조건부 확률(P(A|B))을 추론하는 통계학의 핵심 정리를 18세기 영국 목사 겸 수학자의 이름을 따서 [ㅁㅁㅁ 정리(Bayes’ Theorem)]라고 한다.',
+      '사전 확률과 새로운 관측 증거를 결합해 사후 조건부 확률(P(A|B))을 추론하는 통계학의 핵심 정리를 18세기 영국 목사 겸 수학자의 이름을 따서 [ㅁㅁㅁ 정리]라고 한다.',
     options: ['베이즈', '가우스', '오일러', '뉴턴'],
     answer: '베이즈',
     acceptedAnswers: ['베이즈', '베이즈정리', 'Bayes'],
@@ -2780,7 +2780,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '확률론과 통계 법칙',
     difficulty: '매니아',
     question:
-      '단위 시간이나 단위 회차 안에서 발생 확률이 매우 희박한 사건(예: 한 회차의 1등 당첨자 수 k명)이 몇 번 일어날지를 모델링하는 이산 확률 분포를 프랑스 수학자의 이름을 따서 [ㅁㅁㅁ 분포(Poisson Distribution)]라고 한다.',
+      '단위 시간이나 단위 회차 안에서 발생 확률이 매우 희박한 사건(예: 한 회차의 1등 당첨자 수 k명)이 몇 번 일어날지를 모델링하는 이산 확률 분포를 프랑스 수학자의 이름을 따서 [ㅁㅁㅁ 분포]라고 한다.',
     options: ['푸아송', '피보나치', '유클리드', '아르키메데스'],
     answer: '푸아송',
     acceptedAnswers: ['푸아송', '푸아송분포', '포아송', 'Poisson'],
@@ -2970,7 +2970,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '번호 패턴과 수리 통계학',
     difficulty: '보통',
     question:
-      '1부터 45까지의 로또 공 중 1개를 무작위로 뽑았을 때 그 숫자의 수학적 평균(기댓값)은 (1 + 45) ÷ 2 = ㅁㅁ이고, 따라서 6개 공의 평균 총합은 23 × 6 = 138이다.',
+      '1부터 45까지의 로또 공 중 1개를 무작위로 뽑았을 때 그 숫자의 수학적 평균(기댓값)은 (1 + 45) ÷ 2 = ㅁㅁ이고, 따라서 6개 공의 평균 총합은 138이다.',
     options: ['23', '20', '22', '25'],
     answer: '23',
     acceptedAnswers: ['23', '23번'],
@@ -3159,7 +3159,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '번호 패턴과 수리 통계학',
     difficulty: '보통',
     question:
-      '당첨번호 6개의 각 일의 자리(끝수)만 더한 값을 로또 통계 용어로 [ㅁㅁ합]이라고 부르며, 평균적으로 20~35 사이에 가장 많이 분포한다.',
+      '당첨번호 6개의 각 일의 자리 숫자만 더한 값을 로또 통계 용어로 [ㅁㅁ합]이라고 부르며, 평균적으로 20~35 사이에 가장 많이 분포한다.',
     options: ['끝수', '소수', '배수', '역수'],
     answer: '끝수',
     acceptedAnswers: ['끝수', '끝수합'],
@@ -3273,7 +3273,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '번호 패턴과 수리 통계학',
     difficulty: '보통',
     question:
-      '가로 7칸 × 세로 7칸 배열인 로또 슬립지에서 4개의 모서리 꼭짓점 근처(좌상단 1·2·8·9, 우상단 6·7·13·14, 좌하단 29·30·36·37, 우하단 34·35·41·42)에 위치한 번호들을 분석 용어로 [ㅁㅁㅁ수]라고 부른다.',
+      '가로 7칸 × 세로 7칸 배열인 로또 슬립지에서 4개의 꼭짓점 근처(좌상단 1·2·8·9, 우상단 6·7·13·14, 좌하단 29·30·36·37, 우하단 34·35·41·42)에 위치한 번호들을 분석 용어로 [ㅁㅁㅁ수]라고 부른다.',
     options: ['모서리', '한가운데', '대각선', '계단'],
     answer: '모서리',
     acceptedAnswers: ['모서리', '모서리수'],
@@ -3407,7 +3407,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '번호 패턴과 수리 통계학',
     difficulty: '보통',
     question:
-      '로또 번호의 고저(High-Low) 분석에서 저구간(1~22번)은 총 22개, 고구간(23~45번)은 총 ㅁㅁ개로 고구간 번호가 1개 더 많다.',
+      '로또 번호의 고저(High-Low) 분석에서 저구간(1~22번)은 총 22개이고, 나머지 높은 번호 구간은 총 ㅁㅁ개로 저구간보다 번호가 1개 더 많다.',
     options: ['23', '21', '22', '24'],
     answer: '23',
     acceptedAnswers: ['23', '23개'],
@@ -3461,7 +3461,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '난수 알고리즘과 시뮬레이션 과학',
     difficulty: '보통',
     question:
-      '컴퓨터의 의사 난수 생성기(PRNG)에 난수 수열의 시작점을 결정하기 위해 넣어주는 초기 입력값(예: 마이크로초 단위의 현재 시각, 하드웨어 엔트로피)을 [ㅁㅁ(Seed)]라고 부른다.',
+      '컴퓨터의 의사 난수 생성기(PRNG)에 난수 수열의 시작점을 결정하기 위해 넣어주는 초기 입력값(예: 마이크로초 단위의 현재 시각, 하드웨어 엔트로피)을 [ㅁㅁ]라고 부른다.',
     options: ['시드', '루트', '노드', '리프'],
     answer: '시드',
     acceptedAnswers: ['시드', 'Seed', 'seed', '시드값'],
@@ -3555,7 +3555,7 @@ export const SCIENCE_MATH_QUESTIONS: QuizQuestion[] = [
     categoryLabel: '난수 알고리즘과 시뮬레이션 과학',
     difficulty: '매니아',
     question:
-      '45개의 로또 볼이 모두 동일한 확률로 나오는지 카이제곱(χ²) 적합도 검정을 수행할 때, 전체 공의 개수 45에서 1을 뺀 값인 [ㅁㅁ(Degrees of Freedom)]는 44가 된다.',
+      '45개의 로또 볼이 모두 동일한 확률로 나오는지 카이제곱(χ²) 적합도 검정을 수행할 때, 전체 공의 개수 45에서 1을 뺀 값인 통계적 [ㅁㅁㅁ]는 44가 된다.',
     options: ['자유도', '해상도', '가속도', '전도도'],
     answer: '자유도',
     acceptedAnswers: ['자유도', 'df'],
