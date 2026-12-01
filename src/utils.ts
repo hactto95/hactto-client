@@ -6,6 +6,188 @@ export const ALGORITHM_NAMES: Record<string, string> = {
   TOTAL_MIN_COUNT: '전체 냉번호',
   MAX_COUNT: '자리별 열번호',
   TOTAL_MAX_COUNT: '전체 열번호',
+  MUTUAL_INFORMATION_PREMIUM: '핵또 상호정보(Chow-Liu) 연결 트리 알고리즘',
+  BAYESIAN_PREMIUM: '핵또 베이지안 디리클레 연쇄 추론 알고리즘',
+  GRAPH_NETWORK_PREMIUM: '핵또 네트워크 중심성(PageRank) 클리크 알고리즘',
+  SPECTRAL_PREMIUM: '핵또 스펙트럴 고유값 분해(PCA) 군집 알고리즘',
+  EVOLUTIONARY_PREMIUM: '핵또 다목적 진화·담금질(GA-SA) 최적화 알고리즘',
+  MCMC_PREMIUM: '핵또 MCMC 해밀토니안 에너지 샘플링 알고리즘',
+  ENSEMBLE_PREMIUM: '핵또 마스터 앙상블(Borda-MCMC) 통합 알고리즘',
+};
+
+export const PREMIUM_METRIC_LABELS: Record<
+  string,
+  { label: string; unit?: string; description: string; guide: string }
+> = {
+  totalMutualInfo: {
+    label: '총 상호정보량 (MI)',
+    unit: 'bits',
+    description:
+      '선택된 6개 번호(15개 쌍)가 서로 공유하는 통계적 정보량(Mutual Information)의 총합입니다.',
+    guide:
+      '수치가 클수록 과거 이력에서 번호 간 통계적 의존성이 강한 조합입니다.',
+  },
+  treeEdgeLift: {
+    label: '트리 간선 평균 Lift',
+    unit: 'x',
+    description:
+      'Chow-Liu 최대 정보 신장 트리에서 선택된 6개 번호를 잇는 간선들의 평균 동반출현 배율(Lift)입니다.',
+    guide: '1.0x보다 클수록 우연 이상의 동반출현 경향이 강합니다.',
+  },
+  constraintScore: {
+    label: '구조 균형 적합도',
+    unit: '점',
+    description:
+      '총합 황금 구간(100~175), AC 복잡도(7 이상), 홀짝 비율(2:4~4:2), 번호대 분산 기준 충족도입니다.',
+    guide: '100점에 가까울수록 역대 당첨 번호의 구조적 균형에 부합합니다.',
+  },
+  posteriorLogProb: {
+    label: '사후 로그우도 지수',
+    unit: '',
+    description:
+      '시간 감쇠 베이지안 사후분포에서 6개 번호가 연쇄 샘플링된 조건부 로그 확률의 크기입니다.',
+    guide:
+      '값이 작을수록(0에 가까울수록) 사후 결합확률이 높게 수렴한 조합입니다.',
+  },
+  avgConditionalLift: {
+    label: '조건부 결합 Lift',
+    unit: 'x',
+    description:
+      '앞선 번호가 선택된 조건에서 다음 번호가 함께 출현할 조건부 결합 배율(Lift)의 평균입니다.',
+    guide: '1.0x보다 클수록 번호 간 양(+)의 연쇄 시너지가 큽니다.',
+  },
+  dirichletConcentration: {
+    label: '디리클레 집중도 (α)',
+    unit: '',
+    description:
+      '디리클레 사전분포와 시간 감쇠 누적 관측치가 결합된 사후분포의 집중도 파라미터(α)입니다.',
+    guide:
+      '수치가 클수록 최근 유효 데이터가 충분히 반영되어 분포 추정이 안정적입니다.',
+  },
+  pageRankMass: {
+    label: 'PageRank 중심성 질량',
+    unit: '%',
+    description:
+      '45개 번호 동반출현 네트워크에서 선택된 6개 번호가 차지하는 Personalized PageRank 중심성 비중입니다.',
+    guide: '무작위 평균(13.3%)보다 높을수록 네트워크 허브 번호 비중이 큽니다.',
+  },
+  cliqueDensity: {
+    label: '6-클리크 응집 에너지',
+    unit: '',
+    description:
+      '6개 번호가 이루는 완전 부분그래프(6-클리크) 내부의 PageRank·PMI·Lift 결합 밀도 점수입니다.',
+    guide: '수치가 클수록 6개 번호 전체가 서로 촘촘히 연결된 군집입니다.',
+  },
+  avgPairLift: {
+    label: '쌍별 평균 동반 Lift',
+    unit: 'x',
+    description:
+      '조합 내 15개 번호 쌍 각각의 동반출현 배율(Lift)을 평균한 값입니다.',
+    guide: '1.0x보다 클수록 과거 회차에서 서로 자주 함께 등장한 쌍이 많습니다.',
+  },
+  explainedVariance: {
+    label: '고유공간 설명 분산비',
+    unit: '%',
+    description:
+      '45×45 파이(φ) 상관행렬을 야코비 고유분해했을 때 상위 6개 주성분이 설명하는 분산 비율입니다.',
+    guide: '비율이 높을수록 상위 주성분 축이 전체 상관 구조를 잘 대변합니다.',
+  },
+  spectralGap: {
+    label: '스펙트럴 고유간격 (Δλ)',
+    unit: '',
+    description:
+      '제1고유값과 제2고유값의 차이(Δλ)로, 상관 그래프의 주된 군집 분리도를 나타냅니다.',
+    guide: '수치가 클수록 번호 간 군집 경계가 뚜렷하게 구분됩니다.',
+  },
+  clusterCohesion: {
+    label: '직교 군집 응집도',
+    unit: '',
+    description:
+      '상위 6개 고유벡터 공간에서 k-means++로 나눈 6개 직교 군집 대표 번호들의 레버리지·PMI 점수입니다.',
+    guide:
+      '수치가 클수록 각 군집의 핵심 대표 번호가 조화롭게 선택된 조합입니다.',
+  },
+  bestFitness: {
+    label: '최종 진화 적합도',
+    unit: '',
+    description:
+      '유전 알고리즘(GA)과 시뮬레이티드 어닐링(SA)이 세대를 거듭해 도달한 최우수 개체의 다목적 적합도입니다.',
+    guide:
+      '수치가 클수록 연결강도와 구조 균형을 동시에 높게 달성한 조합입니다.',
+  },
+  finalTemperature: {
+    label: '담금질 종단 온도',
+    unit: 'T',
+    description:
+      '시뮬레이티드 어닐링(SA) 냉각 스케줄 종료 시점의 최종 온도(T)입니다.',
+    guide: '0에 가까울수록 탐색이 안정적인 국소 최적해에 수렴했음을 뜻합니다.',
+  },
+  generationGain: {
+    label: '세대 진화 이득',
+    unit: '',
+    description:
+      '초기 무작위 세대의 최우수 조합 대비 최종 진화·담금질 단계에서 향상된 적합도 증가량입니다.',
+    guide:
+      '양(+)의 수치가 클수록 세대 진화를 통해 조합 품질이 크게 개선되었습니다.',
+  },
+  hamiltonianEnergy: {
+    label: '해밀토니안 에너지 E(S)',
+    unit: '',
+    description:
+      '통계물리 볼츠만 분포에서 정의된 조합의 에너지(−쌍 PMI − 3수 시너지 + 구조 페널티)입니다.',
+    guide:
+      '값이 낮을수록(음수가 클수록) 연결성이 강하고 안정적인 저에너지 상태입니다.',
+  },
+  acceptanceRate: {
+    label: 'MCMC 전이 수락률',
+    unit: '%',
+    description:
+      '메트로폴리스-헤이스팅스 마르코프 체인 탐색 중 제안된 번호 교체가 수락된 비율입니다.',
+    guide:
+      '20%~50% 구간에 가까울수록 편향 없이 탐색 공간을 고르게 탐색한 것입니다.',
+  },
+  tripletSynergy: {
+    label: '3수 결합 시너지',
+    unit: '',
+    description:
+      '6개 번호 안에 포함된 20개 3수 조합(Triplet)의 시간감쇠 동시 출현 보너스 총합입니다.',
+    guide: '수치가 클수록 3개 번호가 함께 등장한 이력이 풍부한 조합입니다.',
+  },
+  consensusScore: {
+    label: '보르다 합의 점수',
+    unit: '',
+    description:
+      '6대 프리미엄 수학 모델의 출력을 보르다 카운트로 통합한 합의 사전분포에서 얻은 결합 점수입니다.',
+    guide:
+      '수치가 클수록 여러 수학 모델의 합의와 내부 연결성이 강하게 일치합니다.',
+  },
+  ensembleAgreement: {
+    label: '6대 모델 합의 일치율',
+    unit: '%',
+    description:
+      '최종 6개 번호가 개별 6대 프리미엄 수학 모델의 추천 번호와 일치하는 비율입니다.',
+    guide:
+      '비율이 높을수록 독립된 6개 수학 모델이 공통으로 지목한 번호가 많습니다.',
+  },
+  refinedEnergy: {
+    label: '2차 정제 에너지',
+    unit: '',
+    description:
+      '6대 모델 합의 사전분포를 기반으로 2차 MCMC 정제를 거친 최종 해밀토니안 에너지입니다.',
+    guide:
+      '값이 낮을수록(음수가 클수록) 합의도와 내부 연결성이 모두 우수한 상태입니다.',
+  },
+};
+
+export const isPremiumAlgorithm = (
+  algo?: string | { type?: string; tier?: string } | null,
+): boolean => {
+  if (!algo) return false;
+  if (typeof algo === 'string') return algo.endsWith('_PREMIUM');
+  return (
+    algo.tier === 'PREMIUM' ||
+    Boolean(algo.type && algo.type.endsWith('_PREMIUM'))
+  );
 };
 
 export const parseAlgorithmName = (
@@ -52,6 +234,20 @@ export const getAlgorithmDescription = (type: any): string => {
       return '각 자리별 가장 많이 당첨된 번호를 오름차순으로 정렬한 결과입니다. (당첨 횟수가 0인 번호는 제외)';
     case 'TOTAL_MAX_COUNT':
       return '전체 당첨 번호 중 가장 많이 당첨된 번호입니다.';
+    case 'MUTUAL_INFORMATION_PREMIUM':
+      return '번호 쌍 간 상호정보량(MI)으로 최대 정보 신장 트리(Chow-Liu Tree)를 구축해 정보 결합도가 가장 높은 6수 서브트리를 추출하는 정보이론 알고리즘입니다.';
+    case 'BAYESIAN_PREMIUM':
+      return '시간 감쇠 디리클레-다항 사후분포와 조건부 결합확률 P(j|S)를 톰슨 샘플링으로 연쇄 갱신해 조건부 시너지가 높은 6수를 추론하는 베이지안 알고리즘입니다.';
+    case 'GRAPH_NETWORK_PREMIUM':
+      return '동반출현 가중 네트워크에서 Personalized PageRank 중심성과 최대가중 6-클리크(완전 부분그래프) 국소 탐색을 결합한 그래프 이론 알고리즘입니다.';
+    case 'SPECTRAL_PREMIUM':
+      return '45×45 파이(φ) 상관행렬을 야코비 고유분해해 상위 고유벡터 공간에서 6개 직교 군집을 분할하고 주성분 기여도가 높은 대표 번호를 추출하는 선형대수 알고리즘입니다.';
+    case 'EVOLUTIONARY_PREMIUM':
+      return '내부 연결강도와 구조적 균형(총합·AC·홀짝·구간 분산)을 동시에 최적화하는 유전 알고리즘(200개체)과 시뮬레이티드 어닐링 하이브리드 알고리즘입니다.';
+    case 'MCMC_PREMIUM':
+      return '2수 상호정보·3수 시너지·분포 제약을 결합한 해밀토니안 에너지 볼츠만 분포에서 메트로폴리스-헤이스팅스 마르코프 체인으로 저에너지 조합을 샘플링하는 통계물리 알고리즘입니다.';
+    case 'ENSEMBLE_PREMIUM':
+      return '6대 프리미엄 수학 모델의 출력 분포를 보르다 합의(Borda Consensus) 사전분포로 융합한 뒤 2차 MCMC 에너지 정제로 최종 조합을 도출하는 최상위 플래그십 알고리즘입니다.';
     default:
       return '정의되지 않은 알고리즘입니다.';
   }

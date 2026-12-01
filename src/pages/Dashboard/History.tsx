@@ -3,10 +3,19 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
-import { API_BASE_URL, parseAlgorithmName } from '../../utils';
+import {
+  API_BASE_URL,
+  isPremiumAlgorithm,
+  parseAlgorithmName,
+} from '../../utils';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
+import { PremiumBadge } from '../../components/PremiumBadge';
+import {
+  PremiumInsightCard,
+  type PremiumInsightData,
+} from '../../components/PremiumInsightCard';
 
 export function History() {
   const location = useLocation();
@@ -24,6 +33,8 @@ export function History() {
     numbers: number[];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     analysis: any;
+    insight?: PremiumInsightData | null;
+    algorithmName?: string;
     episode: number;
     type: 'personal' | 'algorithm';
   } | null>(null);
@@ -152,7 +163,11 @@ export function History() {
                     <span className="rounded-xl bg-primary-cyan/10 px-3 py-1 font-display text-sm font-extrabold text-primary-cyan">
                       제 {hist.episode}회차
                     </span>
-                    <span className="rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold text-muted">
+                    <span className="rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold text-muted flex items-center gap-1.5">
+                      {activeSubTab === 'algorithm' &&
+                        isPremiumAlgorithm(hist.algorithm) && (
+                          <PremiumBadge showTooltip={false} />
+                        )}
                       {activeSubTab === 'algorithm'
                         ? parseAlgorithmName(hist.algorithm)
                         : '개인 지정 조합'}
@@ -178,6 +193,11 @@ export function History() {
                         setSelectedAnalysis({
                           numbers: hist.numbers,
                           analysis: hist.analysis,
+                          insight: hist.insight || null,
+                          algorithmName:
+                            activeSubTab === 'algorithm'
+                              ? parseAlgorithmName(hist.algorithm)
+                              : undefined,
                           episode: hist.episode,
                           type: activeSubTab,
                         })
@@ -222,14 +242,14 @@ export function History() {
       {selectedAnalysis &&
         createPortal(
           <div
-            className="admin-modal-overlay overflow-y-auto px-4 py-8"
+            className="admin-modal-overlay overflow-y-auto px-4 py-8 items-start!"
             onClick={() => setSelectedAnalysis(null)}
           >
             <div
-              className="relative mx-auto w-full max-w-[680px]"
+              className="relative mx-auto my-auto w-full max-w-[680px]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mb-3 flex justify-end">
+              <div className="mb-3 flex justify-end sticky top-0 z-10">
                 <button
                   type="button"
                   onClick={() => setSelectedAnalysis(null)}
@@ -245,11 +265,19 @@ export function History() {
                   analysis={selectedAnalysis.analysis}
                 />
               ) : (
-                <LottoAnalysisCard
-                  numbers={selectedAnalysis.numbers}
-                  analysis={selectedAnalysis.analysis}
-                  title={`제 ${selectedAnalysis.episode}회 예측 조합 분석`}
-                />
+                <div className="flex flex-col gap-4">
+                  {selectedAnalysis.insight && (
+                    <PremiumInsightCard
+                      insight={selectedAnalysis.insight}
+                      algorithmName={selectedAnalysis.algorithmName}
+                    />
+                  )}
+                  <LottoAnalysisCard
+                    numbers={selectedAnalysis.numbers}
+                    analysis={selectedAnalysis.analysis}
+                    title={`제 ${selectedAnalysis.episode}회 예측 조합 분석`}
+                  />
+                </div>
               )}
             </div>
           </div>,
