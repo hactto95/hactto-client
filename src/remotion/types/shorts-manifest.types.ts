@@ -1,8 +1,24 @@
-export type ShortsDayType =
+export type TriviaShortsDayType =
+  | 'MON_TRIVIA'
   | 'TUE_TRIVIA'
-  | 'THU_TRIVIA'
+  | 'WED_TRIVIA'
+  | 'THU_TRIVIA';
+
+export type ShortsDayType =
+  | TriviaShortsDayType
   | 'FRI_RECOMMEND'
   | 'SUN_REVIEW';
+
+export function isTriviaDayType(
+  dayType: string,
+): dayType is TriviaShortsDayType {
+  return (
+    dayType === 'MON_TRIVIA' ||
+    dayType === 'TUE_TRIVIA' ||
+    dayType === 'WED_TRIVIA' ||
+    dayType === 'THU_TRIVIA'
+  );
+}
 
 export type ShortsJobStatus =
   | 'READY_FOR_REVIEW'
@@ -47,6 +63,7 @@ export interface ShortsRecommendedGame {
   sourceType: 'ALGORITHM' | 'HISTORICAL_PATTERN' | 'HYBRID';
   sourceName: string;
   description: string;
+  tier?: 'PREMIUM' | 'STANDARD';
 }
 
 export interface ShortsRecommendationPayload {
@@ -60,6 +77,7 @@ export interface ShortsRecommendationPayload {
     numbers: number[];
     sourceName: string;
     reason: string;
+    tier?: 'PREMIUM' | 'STANDARD';
   };
 }
 
@@ -96,6 +114,7 @@ export interface ShortsManifest {
   height: number;
   totalFrames: number;
   title: string;
+  bgmTrack?: string;
   trivia?: ShortsTriviaPayload;
   recommendation?: ShortsRecommendationPayload;
   review?: ShortsReviewPayload;
