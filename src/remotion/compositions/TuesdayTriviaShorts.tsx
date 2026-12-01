@@ -6,9 +6,11 @@ import {
   spring,
   interpolate,
 } from '../primitives';
-import type {
-  ShortsManifest,
-  ShortsSceneManifest,
+import {
+  isTriviaDayType,
+  type ShortsManifest,
+  type ShortsSceneManifest,
+  type TriviaShortsDayType,
 } from '../types/shorts-manifest.types';
 import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
 
@@ -42,23 +44,23 @@ interface TriviaVisualThemeTokens {
 }
 
 /**
- * 가드레일 6: 화요일(한국/세계 로또 상식) vs 목요일(추첨 과학·확률 / 숫자의 신비) 선언적 비주얼 테마 맵
+ * 월(국내 로또) · 화(수학·숫자) · 수(해외 로또) · 목(과학·확률) 선언적 비주얼 테마 맵
  */
 const TRIVIA_THEME_CONFIG: Record<
-  'TUE_TRIVIA' | 'THU_TRIVIA',
+  TriviaShortsDayType,
   TriviaVisualThemeTokens
 > = {
-  TUE_TRIVIA: {
+  MON_TRIVIA: {
     backgroundGradient:
       'linear-gradient(165deg, #0f172a 0%, #1e1b4b 52%, #090d16 100%)',
     categoryBadgeBg: 'rgba(99, 102, 241, 0.25)',
     categoryBadgeBorder: '#818cf8',
     categoryBadgeText: '#e0e7ff',
-    defaultCategoryLabel: '한국·세계 로또 상식',
+    defaultCategoryLabel: '국내 로또 상식',
     episodeBadgeBg: 'rgba(250, 204, 21, 0.16)',
     episodeBadgeBorder: '#facc15',
     episodeBadgeText: '#fde047',
-    episodeSeriesTitle: 'HACTTO 로또 상식',
+    episodeSeriesTitle: 'HACTTO 국내 로또 퀴즈',
     phaseAccentColor: '#38bdf8',
     IdleBadgeBg: 'rgba(56, 189, 248, 0.16)',
     IdleBadgeBorder: 'rgba(56, 189, 248, 0.45)',
@@ -78,17 +80,77 @@ const TRIVIA_THEME_CONFIG: Record<
     blankQuestionBorder: '2px dashed #a5b4fc',
     blankQuestionText: '#fde047',
   },
+  TUE_TRIVIA: {
+    backgroundGradient:
+      'linear-gradient(165deg, #1e1035 0%, #2e1065 52%, #0c0618 100%)',
+    categoryBadgeBg: 'rgba(139, 92, 246, 0.26)',
+    categoryBadgeBorder: '#a78bfa',
+    categoryBadgeText: '#ede9fe',
+    defaultCategoryLabel: '수학·숫자의 신비',
+    episodeBadgeBg: 'rgba(245, 158, 11, 0.18)',
+    episodeBadgeBorder: '#fbbf24',
+    episodeBadgeText: '#fde68a',
+    episodeSeriesTitle: 'HACTTO 수학 퀴즈',
+    phaseAccentColor: '#c084fc',
+    IdleBadgeBg: 'rgba(167, 139, 250, 0.18)',
+    IdleBadgeBorder: 'rgba(167, 139, 250, 0.5)',
+    IdleBadgeText: '#ddd6fe',
+    progressBarIdle: 'rgba(167, 139, 250, 0.45)',
+    answerCardGradient: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)',
+    answerCardBorder: '4px solid #fef3c7',
+    answerCardTextColor: '#1e1035',
+    answerCardShadow: '0 0 44px rgba(245, 158, 11, 0.55)',
+    explanationBgGradient:
+      'linear-gradient(145deg, rgba(46,16,101,0.92), rgba(15,23,42,0.95))',
+    explanationBorderColor: '#fbbf24',
+    explanationShadow: '0 0 45px rgba(245, 158, 11, 0.25)',
+    explanationTitleColor: '#fcd34d',
+    subtitleBorderColor: 'rgba(167, 139, 250, 0.5)',
+    blankQuestionBg: 'rgba(139, 92, 246, 0.28)',
+    blankQuestionBorder: '2px dashed #c4b5fd',
+    blankQuestionText: '#fde68a',
+  },
+  WED_TRIVIA: {
+    backgroundGradient:
+      'linear-gradient(165deg, #0b192c 0%, #172554 52%, #020617 100%)',
+    categoryBadgeBg: 'rgba(37, 99, 235, 0.26)',
+    categoryBadgeBorder: '#60a5fa',
+    categoryBadgeText: '#dbeafe',
+    defaultCategoryLabel: '해외·세계 로또 상식',
+    episodeBadgeBg: 'rgba(56, 189, 248, 0.18)',
+    episodeBadgeBorder: '#38bdf8',
+    episodeBadgeText: '#bae6fd',
+    episodeSeriesTitle: 'HACTTO 해외 로또 퀴즈',
+    phaseAccentColor: '#38bdf8',
+    IdleBadgeBg: 'rgba(59, 130, 246, 0.18)',
+    IdleBadgeBorder: 'rgba(96, 165, 250, 0.5)',
+    IdleBadgeText: '#bfdbfe',
+    progressBarIdle: 'rgba(56, 189, 248, 0.45)',
+    answerCardGradient: 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)',
+    answerCardBorder: '4px solid #bae6fd',
+    answerCardTextColor: '#020617',
+    answerCardShadow: '0 0 44px rgba(56, 189, 248, 0.55)',
+    explanationBgGradient:
+      'linear-gradient(145deg, rgba(23,37,84,0.92), rgba(15,23,42,0.95))',
+    explanationBorderColor: '#38bdf8',
+    explanationShadow: '0 0 45px rgba(56, 189, 248, 0.25)',
+    explanationTitleColor: '#7dd3fc',
+    subtitleBorderColor: 'rgba(56, 189, 248, 0.5)',
+    blankQuestionBg: 'rgba(37, 99, 235, 0.28)',
+    blankQuestionBorder: '2px dashed #93c5fd',
+    blankQuestionText: '#bae6fd',
+  },
   THU_TRIVIA: {
     backgroundGradient:
       'linear-gradient(165deg, #042f2e 0%, #0f172a 54%, #020617 100%)',
     categoryBadgeBg: 'rgba(16, 185, 129, 0.22)',
     categoryBadgeBorder: '#34d399',
     categoryBadgeText: '#d1fae5',
-    defaultCategoryLabel: '추첨 과학 · 숫자의 신비',
+    defaultCategoryLabel: '추첨 과학·확률',
     episodeBadgeBg: 'rgba(6, 182, 212, 0.18)',
     episodeBadgeBorder: '#22d3ee',
     episodeBadgeText: '#a5f3fc',
-    episodeSeriesTitle: 'HACTTO 과학·수학',
+    episodeSeriesTitle: 'HACTTO 과학 퀴즈',
     phaseAccentColor: '#34d399',
     IdleBadgeBg: 'rgba(16, 185, 129, 0.18)',
     IdleBadgeBorder: 'rgba(52, 211, 153, 0.5)',
@@ -172,8 +234,9 @@ const TriviaSceneView: React.FC<{
   const trivia = manifest.trivia;
   const phase = String(scene.visualData?.phase || 'QUESTION');
 
-  const themeKey =
-    manifest.dayType === 'THU_TRIVIA' ? 'THU_TRIVIA' : 'TUE_TRIVIA';
+  const themeKey: TriviaShortsDayType = isTriviaDayType(manifest.dayType)
+    ? manifest.dayType
+    : 'MON_TRIVIA';
   const theme = TRIVIA_THEME_CONFIG[themeKey];
 
   const cardScale = spring({ frame, fps, durationInFrames: 16 });

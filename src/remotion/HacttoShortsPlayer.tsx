@@ -1,9 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RemotionFrameProvider } from './primitives';
-import type { ShortsManifest } from './types/shorts-manifest.types';
+import {
+  isTriviaDayType,
+  type ShortsManifest,
+} from './types/shorts-manifest.types';
 import { TuesdayTriviaShorts } from './compositions/TuesdayTriviaShorts';
 import { FridayRecommendShorts } from './compositions/FridayRecommendShorts';
 import { SundayReviewShorts } from './compositions/SundayReviewShorts';
+import { resolveBgmTrackPath } from './utils/bgm';
 
 export const HacttoShortsComposition: React.FC<{
   manifest: ShortsManifest;
@@ -22,8 +26,7 @@ export const HacttoShortsComposition: React.FC<{
         durationInFrames: totalFrames,
       }}
     >
-      {(manifest.dayType === 'TUE_TRIVIA' ||
-        manifest.dayType === 'THU_TRIVIA') && (
+      {isTriviaDayType(manifest.dayType) && (
         <TuesdayTriviaShorts manifest={manifest} />
       )}
       {manifest.dayType === 'FRI_RECOMMEND' && (
@@ -50,10 +53,45 @@ export const HacttoShortsPlayer: React.FC<{
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeSceneIdRef = useRef<string | null>(null);
+  const frameRef = useRef(0);
 
   const fps = manifest.fps || 30;
   const totalFrames = Math.max(manifest.totalFrames || 900, 150);
+  const bgmTrackPath = resolveBgmTrackPath(manifest.dayType, manifest.bgmTrack);
+
+  useEffect(() => {
+    frameRef.current = frame;
+  }, [frame]);
+
+  // Reset BGM element when track changes
+  useEffect(() => {
+    return () => {
+      if (bgmAudioRef.current) {
+        bgmAudioRef.current.pause();
+        bgmAudioRef.current.currentTime = 0;
+        bgmAudioRef.current = null;
+      }
+    };
+  }, [bgmTrackPath]);
+
+  // Unmount cleanup for both TTS and BGM audio
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      if (bgmAudioRef.current) {
+        bgmAudioRef.current.pause();
+        bgmAudioRef.current = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   // 가드레일 4: 좌측 편집기에서 특정 씬 클릭 시 해당 프레임으로 즉시 Seek 및 기존 오디오 정지
   useEffect(() => {
@@ -61,19 +99,26 @@ export const HacttoShortsPlayer: React.FC<{
     if (audioRef.current) {
       audioRef.current.pause();
     }
+    if (bgmAudioRef.current) {
+      bgmAudioRef.current.pause();
+      bgmAudioRef.current.currentTime = Math.max(0, seekSignal.frame / fps);
+    }
     activeSceneIdRef.current = null;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsPlaying(false);
     setFrame(
       Math.max(0, Math.min(seekSignal.frame, Math.max(totalFrames - 1, 0))),
     );
-  }, [seekSignal, totalFrames]);
+  }, [seekSignal, totalFrames, fps]);
 
   // Playback frame loop (30fps deterministic step)
   useEffect(() => {
     if (!isPlaying) {
       if (audioRef.current) {
         audioRef.current.pause();
+      }
+      if (bgmAudioRef.current) {
+        bgmAudioRef.current.pause();
       }
       return;
     }
@@ -90,6 +135,10 @@ export const HacttoShortsPlayer: React.FC<{
         setFrame((prev) => {
           if (prev + steps >= totalFrames) {
             setIsPlaying(false);
+            if (bgmAudioRef.current) {
+              bgmAudioRef.current.pause();
+              bgmAudioRef.current.currentTime = 0;
+            }
             return 0;
           }
           return prev + steps;
@@ -101,6 +150,34 @@ export const HacttoShortsPlayer: React.FC<{
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
   }, [isPlaying, fps, totalFrames]);
+
+  // BGM track synchronization (looping background music alongside TTS)
+  useEffect(() => {
+    if (!isPlaying || isMuted) {
+      if (bgmAudioRef.current) {
+        bgmAudioRef.current.pause();
+        if (frameRef.current === 0) {
+          bgmAudioRef.current.currentTime = 0;
+        }
+      }
+      return;
+    }
+
+    if (!bgmAudioRef.current) {
+      const nextBgm = new Audio(bgmTrackPath);
+      nextBgm.loop = true;
+      nextBgm.volume = 0.14;
+      bgmAudioRef.current = nextBgm;
+    }
+
+    const targetSec = Math.max(0, frameRef.current / fps);
+    const bgmDuration = bgmAudioRef.current.duration;
+    bgmAudioRef.current.currentTime =
+      Number.isFinite(bgmDuration) && bgmDuration > 0
+        ? targetSec % bgmDuration
+        : targetSec % 20;
+    bgmAudioRef.current.play().catch(() => {});
+  }, [isPlaying, isMuted, bgmTrackPath, fps]);
 
   // Scene-level TTS audio synchronization
   useEffect(() => {

@@ -138,7 +138,7 @@ const FridaySceneView: React.FC<{
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 22,
+          gap: 18,
         }}
       >
         {games.map((g, idx) => {
@@ -146,6 +146,8 @@ const FridaySceneView: React.FC<{
             activeGameIndex === idx ||
             scene.visualData?.phase === 'SUMMARY_CAPTURE';
           const isBestPick = g.label === bestLabel;
+          const isPremium = g.tier === 'PREMIUM';
+          const hasBadges = isPremium || isBestPick;
           const rowScale =
             activeGameIndex === idx
               ? spring({ frame, fps, durationInFrames: 14 })
@@ -155,20 +157,27 @@ const FridaySceneView: React.FC<{
             <div
               key={g.label}
               style={{
-                padding: '24px 30px',
+                padding: '20px 28px',
                 borderRadius: 30,
-                background: isBestPick
-                  ? 'linear-gradient(135deg, rgba(250,204,21,0.22) 0%, rgba(30,41,59,0.92) 100%)'
-                  : isCurrentActive
-                    ? 'rgba(30, 41, 59, 0.95)'
-                    : 'rgba(15, 23, 42, 0.72)',
-                border: isBestPick
-                  ? '4px solid #facc15'
-                  : isCurrentActive
-                    ? '3px solid #38bdf8'
-                    : '2px solid rgba(148, 163, 184, 0.25)',
-                boxShadow:
-                  isBestPick || activeGameIndex === idx
+                background: isPremium
+                  ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.24) 0%, rgba(139, 92, 246, 0.28) 52%, rgba(30, 41, 59, 0.94) 100%)'
+                  : isBestPick
+                    ? 'linear-gradient(135deg, rgba(250,204,21,0.22) 0%, rgba(30,41,59,0.92) 100%)'
+                    : isCurrentActive
+                      ? 'rgba(30, 41, 59, 0.95)'
+                      : 'rgba(15, 23, 42, 0.72)',
+                border: isPremium
+                  ? isBestPick
+                    ? '4px solid #facc15'
+                    : '3px solid #a855f7'
+                  : isBestPick
+                    ? '4px solid #facc15'
+                    : isCurrentActive
+                      ? '3px solid #38bdf8'
+                      : '2px solid rgba(148, 163, 184, 0.25)',
+                boxShadow: isPremium
+                  ? '0 16px 42px rgba(139, 92, 246, 0.42), 0 0 22px rgba(250, 204, 21, 0.28)'
+                  : isBestPick || activeGameIndex === idx
                     ? '0 16px 40px rgba(0, 0, 0, 0.45)'
                     : 'none',
                 transform: `scale(${rowScale})`,
@@ -177,44 +186,119 @@ const FridaySceneView: React.FC<{
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 16,
+                  flexDirection: 'column',
+                  gap: hasBadges ? 6 : 0,
+                  marginBottom: 14,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                  <span
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 14,
+                  }}
+                >
+                  <div
                     style={{
-                      fontSize: 32,
-                      fontWeight: 900,
-                      color: isBestPick ? '#facc15' : '#38bdf8',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 14,
+                      minWidth: 0,
+                      flex: 1,
                     }}
                   >
-                    {g.label}
-                  </span>
-                  <span
+                    <span
+                      style={{
+                        fontSize: 32,
+                        fontWeight: 900,
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                        color: isBestPick
+                          ? '#facc15'
+                          : isPremium
+                            ? '#e9d5ff'
+                            : '#38bdf8',
+                      }}
+                    >
+                      {g.label}
+                    </span>
+                    {!hasBadges && (
+                      <span
+                        style={{
+                          fontSize: 25,
+                          fontWeight: 700,
+                          color: '#cbd5e1',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          minWidth: 0,
+                        }}
+                      >
+                        {g.sourceName}
+                      </span>
+                    )}
+                  </div>
+                  {hasBadges && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {isPremium && (
+                        <span
+                          style={{
+                            padding: '6px 18px',
+                            borderRadius: 999,
+                            background:
+                              'linear-gradient(135deg, #facc15 0%, #a855f7 100%)',
+                            border: '1.5px solid rgba(254, 240, 138, 0.85)',
+                            color: '#ffffff',
+                            fontSize: 21,
+                            fontWeight: 900,
+                            letterSpacing: '0.06em',
+                            whiteSpace: 'nowrap',
+                            textShadow: '0 1px 4px rgba(15, 23, 42, 0.55)',
+                            boxShadow: '0 4px 14px rgba(168, 85, 247, 0.45)',
+                          }}
+                        >
+                          PREMIUM
+                        </span>
+                      )}
+                      {isBestPick && (
+                        <span
+                          style={{
+                            padding: '6px 20px',
+                            borderRadius: 999,
+                            background: '#facc15',
+                            color: '#0f172a',
+                            fontSize: 22,
+                            fontWeight: 900,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          AI ONE-PICK
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {hasBadges && (
+                  <div
                     style={{
-                      fontSize: 26,
+                      fontSize: 24,
                       fontWeight: 700,
-                      color: '#cbd5e1',
+                      color: '#e2e8f0',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
                     }}
                   >
                     {g.sourceName}
-                  </span>
-                </div>
-                {isBestPick && (
-                  <span
-                    style={{
-                      padding: '6px 20px',
-                      borderRadius: 999,
-                      background: '#facc15',
-                      color: '#0f172a',
-                      fontSize: 24,
-                      fontWeight: 900,
-                    }}
-                  >
-                    AI ONE-PICK
-                  </span>
+                  </div>
                 )}
               </div>
 
@@ -286,13 +370,13 @@ const FridaySceneView: React.FC<{
         <div
           style={{
             textAlign: 'center',
-            fontSize: 20,
+            fontSize: 22,
             fontWeight: 600,
-            color: '#94a3b8',
+            color: 'rgba(148, 163, 184, 0.9)',
+            letterSpacing: '0.01em',
           }}
         >
-          ※ 본 번호 추천은 과거 통계 기반 단순 참고용으로 실제 당첨과 전혀
-          무관하며 법적 책임을 지지 않습니다.
+          ※ AI 통계 분석 참고용 · 당첨 보장 아님
         </div>
       </div>
     </div>
