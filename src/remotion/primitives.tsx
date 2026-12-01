@@ -101,28 +101,28 @@ export function getShortsBallGradient(num: number): {
   border: string;
   text: string;
 } {
-  if (num <= 10) {
+  if (num < 10) {
     return {
       bg: 'linear-gradient(135deg, #facc15 0%, #ca8a04 100%)',
       border: '#fef08a',
       text: '#1e293b',
     };
   }
-  if (num <= 20) {
+  if (num < 20) {
     return {
       bg: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)',
       border: '#bae6fd',
       text: '#ffffff',
     };
   }
-  if (num <= 30) {
+  if (num < 30) {
     return {
       bg: 'linear-gradient(135deg, #fb7185 0%, #e11d48 100%)',
       border: '#fecdd3',
       text: '#ffffff',
     };
   }
-  if (num <= 40) {
+  if (num < 40) {
     return {
       bg: 'linear-gradient(135deg, #94a3b8 0%, #475569 100%)',
       border: '#e2e8f0',

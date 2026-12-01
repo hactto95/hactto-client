@@ -227,9 +227,23 @@ async function uploadMp4ToYoutube(accessToken, mp4Path, payload) {
   return uploaded.id;
 }
 
+function resolveBgmFilePath(manifest) {
+  const defaultTrack =
+    manifest.dayType === 'FRI_RECOMMEND'
+      ? '/audio/bgm/recommend-tech.mp3'
+      : manifest.dayType === 'SUN_REVIEW'
+        ? '/audio/bgm/review-chill.mp3'
+        : '/audio/bgm/quiz-upbeat.mp3';
+  const rawTrack = String(manifest.bgmTrack || defaultTrack).replace(/^\/+/, '');
+  const relativePath = rawTrack.includes('/')
+    ? rawTrack
+    : path.join('audio', 'bgm', rawTrack);
+  return path.resolve(process.cwd(), 'public', relativePath);
+}
+
 /**
  * Guardrail 1 & 4: Build a frame-accurate master audio file from each scene's audioBase64
- * padded to its exact durationInFrames / fps
+ * padded to its exact durationInFrames / fps, mixed with copyright-free BGM (normalize=0)
  */
 function buildMasterAudioTrack(manifest, outDir) {
   const audioDir = path.join(outDir, 'audio');
@@ -267,12 +281,42 @@ function buildMasterAudioTrack(manifest, outDir) {
   });
 
   fs.writeFileSync(concatListPath, lines.join('\n'));
-  const masterWavPath = path.join(audioDir, 'master.wav');
+  const ttsMasterPath = path.join(audioDir, 'master-tts.wav');
   execSync(
-    `ffmpeg -y -f concat -safe 0 -i "${concatListPath}" -c copy "${masterWavPath}"`,
+    `ffmpeg -y -f concat -safe 0 -i "${concatListPath}" -c copy "${ttsMasterPath}"`,
     { stdio: 'ignore' },
   );
-  return masterWavPath;
+
+  const bgmFilePath = resolveBgmFilePath(manifest);
+  const masterWavPath = path.join(audioDir, 'master.wav');
+  if (fs.existsSync(bgmFilePath)) {
+    try {
+      const totalFrames =
+        manifest.totalFrames ||
+        manifest.scenes.reduce((sum, s) => sum + (s.durationInFrames || 0), 0) ||
+        900;
+      const totalSec = (totalFrames / fps).toFixed(3);
+      const fadeStartSec = Math.max(0, Number(totalSec) - 1.5).toFixed(3);
+      execSync(
+        `ffmpeg -y -i "${ttsMasterPath}" -stream_loop -1 -i "${bgmFilePath}" ` +
+          `-filter_complex "[1:a]atrim=0:${totalSec},asetpts=PTS-STARTPTS,volume=0.125,afade=t=out:st=${fadeStartSec}:d=1.5[bgm];[0:a][bgm]amix=inputs=2:duration=first:normalize=0[out]" ` +
+          `-map "[out]" -ar 44100 -ac 2 "${masterWavPath}"`,
+        { stdio: 'ignore' },
+      );
+      return masterWavPath;
+    } catch (err) {
+      console.warn(
+        `[BGM] Failed to mix BGM (${bgmFilePath}), falling back to TTS-only master:`,
+        err?.message || err,
+      );
+    }
+  } else {
+    console.warn(
+      `[BGM] Track not found at ${bgmFilePath}, using TTS-only master.`,
+    );
+  }
+
+  return ttsMasterPath;
 }
 
 async function renderShortsMp4(manifest, outDir, jobId) {

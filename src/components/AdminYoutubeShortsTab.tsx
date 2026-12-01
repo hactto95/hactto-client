@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '../utils';
 import { HacttoShortsPlayer } from '../remotion/HacttoShortsPlayer';
-import type {
-  ShortsDayType,
-  ShortsManifest,
-  ShortsSceneManifest,
-  YoutubeShortsJobRecord,
+import {
+  isTriviaDayType,
+  type ShortsDayType,
+  type ShortsManifest,
+  type ShortsSceneManifest,
+  type YoutubeShortsJobRecord,
 } from '../remotion/types/shorts-manifest.types';
 
 interface DropdownOption {
@@ -120,16 +121,26 @@ const DAY_TYPE_LABELS: Record<
   ShortsDayType,
   { label: string; badgeClass: string; desc: string }
 > = {
-  TUE_TRIVIA: {
-    label: '화요일 · 한국/세계 로또 상식',
+  MON_TRIVIA: {
+    label: '월 · 국내로또 퀴즈',
     badgeClass: 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/40',
-    desc: '한국 로또 6/45(205문항)와 세계·역사 로또(205문항) 테마를 매주 번갈아 추첨해 퀴즈+해설 영상을 생성합니다.',
+    desc: '한국 로또 6/45 역사·규칙·통계 상식 문항을 추첨해 국내 로또 퀴즈+해설 영상을 생성합니다.',
+  },
+  TUE_TRIVIA: {
+    label: '화 · 수학 퀴즈',
+    badgeClass: 'bg-violet-500/20 text-violet-300 border border-violet-400/40',
+    desc: '숫자의 유래·수학적 신비·패턴 상식 문항을 추첨해 수학 퀴즈+해설 영상을 생성합니다.',
+  },
+  WED_TRIVIA: {
+    label: '수 · 해외로또 퀴즈',
+    badgeClass: 'bg-blue-500/20 text-blue-300 border border-blue-400/40',
+    desc: '미국 파워볼·유로밀리언 등 세계·역사 로또 상식 문항을 추첨해 해외 로또 퀴즈+해설 영상을 생성합니다.',
   },
   THU_TRIVIA: {
-    label: '목요일 · 과학/수학 로또 상식',
+    label: '목 · 과학 퀴즈',
     badgeClass:
       'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40',
-    desc: '추첨 과학·확률(205문항)과 숫자의 유래·신비(205문항) 테마를 매주 번갈아 추첨해 사이언스 퀴즈 영상을 생성합니다.',
+    desc: '추첨기 물리·확률·통계 과학 상식 문항을 추첨해 사이언스 퀴즈+해설 영상을 생성합니다.',
   },
   FRI_RECOMMEND: {
     label: '금요일 · 금주 번호 5조합 추천',
@@ -177,7 +188,9 @@ function recalculateSceneTimeline(scenes: ShortsSceneManifest[]): {
   let cursor = 0;
   const nextScenes = scenes.map((s) => {
     const isQuizQuestion =
+      s.id === 'mon-intro' ||
       s.id === 'tue-intro' ||
+      s.id === 'wed-intro' ||
       s.id === 'thu-intro' ||
       s.visualData?.phase === 'QUESTION';
     const minFrames = s.type === 'OUTRO' ? 90 : isQuizQuestion ? 120 : 30;
@@ -540,7 +553,8 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       <div className="bg-surface p-4 rounded-[10px] border border-primary-cyan/30 shrink-0">
         <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
           <h4 className="text-[0.94rem] text-primary-cyan m-0 font-bold">
-            화·목·금·일 AI YouTube 숏츠 자동 생성 및 씬/프레임 타임라인 편집기
+            월·화·수·목·금·일 AI YouTube 숏츠 자동 생성 및 씬/프레임 타임라인
+            편집기
           </h4>
           {latestDrawnEpisode && (
             <span className="text-[0.72rem] bg-primary-cyan/10 text-primary-cyan border border-primary-cyan/30 px-2.5 py-0.5 rounded-full font-semibold">
@@ -550,18 +564,20 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
           )}
         </div>
         <p className="text-xs text-dim m-0 mb-3 leading-relaxed">
-          정기 스케줄(화·목·금 09:00 생성 ➔ 18:00 업로드 / 일 09:30 생성 ➔ 12:00
-          업로드) 외에 원하는 회차·요일의 숏츠를 즉시 생성하고, 우측{' '}
+          정기 스케줄(월·화·수·목·금 09:00 생성 ➔ 18:00 업로드 / 일 09:30 생성 ➔
+          12:00 업로드) 외에 원하는 회차·요일의 숏츠를 즉시 생성하고, 우측{' '}
           <strong className="text-primary-cyan">실시간 9:16 플레이어</strong>
           에서 씬별 재생 시간(Frame/초), 화면 중앙 카드 텍스트, 자막을 편집한 뒤
           YouTube에 업로드합니다.
         </p>
 
         <form onSubmit={handleGenerateShorts} className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
             {(
               [
+                'MON_TRIVIA',
                 'TUE_TRIVIA',
+                'WED_TRIVIA',
                 'THU_TRIVIA',
                 'FRI_RECOMMEND',
                 'SUN_REVIEW',
@@ -720,8 +736,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                           >
                             {dayMeta?.label || job.dayType}
                           </span>
-                          {(job.dayType === 'TUE_TRIVIA' ||
-                            job.dayType === 'THU_TRIVIA') && (
+                          {isTriviaDayType(job.dayType) && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800/90 text-amber-300 border border-amber-400/30">
                               {job.triviaCycle || 1}번째 순회
                               {job.triviaId ? ` · ${job.triviaId}` : ''}
@@ -825,134 +840,30 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                 />
               </div>
 
-              {/* 2. 화면 중앙 카드 텍스트(Visual Data) 직접 편집 — 화요일/목요일 퀴즈 */}
-              {(editManifest.dayType === 'TUE_TRIVIA' ||
-                editManifest.dayType === 'THU_TRIVIA') &&
-                editManifest.trivia && (
-                  <div className="p-3 rounded-lg bg-indigo-950/35 border border-indigo-500/30 flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-bold text-indigo-300">
-                        화면 중앙 퀴즈 & 해설 카드 텍스트 편집 (Dual-Write
-                        실시간 반영)
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900/90 text-amber-300 border border-amber-400/30">
-                        {selectedJob.triviaCycle ||
-                          editManifest.trivia.triviaCycle ||
-                          1}
-                        번째 순회 · ID: {editManifest.trivia.id}
-                      </span>
+              {/* 2. 화면 중앙 카드 텍스트(Visual Data) 직접 편집 — 월/화/수/목 퀴즈 */}
+              {isTriviaDayType(editManifest.dayType) && editManifest.trivia && (
+                <div className="p-3 rounded-lg bg-indigo-950/35 border border-indigo-500/30 flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-indigo-300">
+                      화면 중앙 퀴즈 & 해설 카드 텍스트 편집 (Dual-Write 실시간
+                      반영)
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[10px] text-slate-400">
-                          상단 카테고리 배지
-                        </label>
-                        <input
-                          type="text"
-                          className="input-glow h-7 text-xs px-2 w-full"
-                          value={editManifest.trivia.categoryLabel}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setEditManifest((prev) =>
-                              prev && prev.trivia
-                                ? {
-                                    ...prev,
-                                    trivia: {
-                                      ...prev.trivia,
-                                      categoryLabel: val,
-                                    },
-                                  }
-                                : prev,
-                            );
-                          }}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] text-slate-400">
-                          정답 텍스트 (보기와 일치하면 노란색 하이라이트)
-                        </label>
-                        <input
-                          type="text"
-                          className="input-glow h-7 text-xs px-2 w-full"
-                          value={editManifest.trivia.answer}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setEditManifest((prev) =>
-                              prev && prev.trivia
-                                ? {
-                                    ...prev,
-                                    trivia: { ...prev.trivia, answer: val },
-                                  }
-                                : prev,
-                            );
-                          }}
-                        />
-                      </div>
-                    </div>
-
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900/90 text-amber-300 border border-amber-400/30">
+                      {selectedJob.triviaCycle ||
+                        editManifest.trivia.triviaCycle ||
+                        1}
+                      번째 순회 · ID: {editManifest.trivia.id}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     <div>
                       <label className="text-[10px] text-slate-400">
-                        퀴즈 질문 본문
+                        상단 카테고리 배지
                       </label>
                       <input
                         type="text"
                         className="input-glow h-7 text-xs px-2 w-full"
-                        value={editManifest.trivia.question}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditManifest((prev) =>
-                            prev && prev.trivia
-                              ? {
-                                  ...prev,
-                                  trivia: { ...prev.trivia, question: val },
-                                }
-                              : prev,
-                          );
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] text-slate-400">
-                        4지선다 보기 (1~4번)
-                      </label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {(editManifest.trivia.options || []).map(
-                          (opt, oIdx) => (
-                            <input
-                              key={oIdx}
-                              type="text"
-                              className="input-glow h-7 text-xs px-2"
-                              value={opt}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setEditManifest((prev) => {
-                                  if (!prev || !prev.trivia) return prev;
-                                  const nextOpts = [...prev.trivia.options];
-                                  nextOpts[oIdx] = val;
-                                  return {
-                                    ...prev,
-                                    trivia: {
-                                      ...prev.trivia,
-                                      options: nextOpts,
-                                    },
-                                  };
-                                });
-                              }}
-                            />
-                          ),
-                        )}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] text-slate-400">
-                        해설 카드 노란색 제목 (핵심 팩트)
-                      </label>
-                      <input
-                        type="text"
-                        className="input-glow h-7 text-xs px-2 w-full"
-                        value={editManifest.trivia.funFactTitle}
+                        value={editManifest.trivia.categoryLabel}
                         onChange={(e) => {
                           const val = e.target.value;
                           setEditManifest((prev) =>
@@ -961,7 +872,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                                   ...prev,
                                   trivia: {
                                     ...prev.trivia,
-                                    funFactTitle: val,
+                                    categoryLabel: val,
                                   },
                                 }
                               : prev,
@@ -969,24 +880,21 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                         }}
                       />
                     </div>
-
                     <div>
                       <label className="text-[10px] text-slate-400">
-                        해설 카드 본문 설명
+                        정답 텍스트 (보기와 일치하면 노란색 하이라이트)
                       </label>
-                      <textarea
-                        className="input-glow min-h-[52px] text-xs p-2 w-full resize-y"
-                        value={editManifest.trivia.explanation}
+                      <input
+                        type="text"
+                        className="input-glow h-7 text-xs px-2 w-full"
+                        value={editManifest.trivia.answer}
                         onChange={(e) => {
                           const val = e.target.value;
                           setEditManifest((prev) =>
                             prev && prev.trivia
                               ? {
                                   ...prev,
-                                  trivia: {
-                                    ...prev.trivia,
-                                    explanation: val,
-                                  },
+                                  trivia: { ...prev.trivia, answer: val },
                                 }
                               : prev,
                           );
@@ -994,7 +902,110 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                       />
                     </div>
                   </div>
-                )}
+
+                  <div>
+                    <label className="text-[10px] text-slate-400">
+                      퀴즈 질문 본문
+                    </label>
+                    <input
+                      type="text"
+                      className="input-glow h-7 text-xs px-2 w-full"
+                      value={editManifest.trivia.question}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditManifest((prev) =>
+                          prev && prev.trivia
+                            ? {
+                                ...prev,
+                                trivia: { ...prev.trivia, question: val },
+                              }
+                            : prev,
+                        );
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-slate-400">
+                      4지선다 보기 (1~4번)
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(editManifest.trivia.options || []).map((opt, oIdx) => (
+                        <input
+                          key={oIdx}
+                          type="text"
+                          className="input-glow h-7 text-xs px-2"
+                          value={opt}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEditManifest((prev) => {
+                              if (!prev || !prev.trivia) return prev;
+                              const nextOpts = [...prev.trivia.options];
+                              nextOpts[oIdx] = val;
+                              return {
+                                ...prev,
+                                trivia: {
+                                  ...prev.trivia,
+                                  options: nextOpts,
+                                },
+                              };
+                            });
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-slate-400">
+                      해설 카드 노란색 제목 (핵심 팩트)
+                    </label>
+                    <input
+                      type="text"
+                      className="input-glow h-7 text-xs px-2 w-full"
+                      value={editManifest.trivia.funFactTitle}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditManifest((prev) =>
+                          prev && prev.trivia
+                            ? {
+                                ...prev,
+                                trivia: {
+                                  ...prev.trivia,
+                                  funFactTitle: val,
+                                },
+                              }
+                            : prev,
+                        );
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-slate-400">
+                      해설 카드 본문 설명
+                    </label>
+                    <textarea
+                      className="input-glow min-h-[52px] text-xs p-2 w-full resize-y"
+                      value={editManifest.trivia.explanation}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditManifest((prev) =>
+                          prev && prev.trivia
+                            ? {
+                                ...prev,
+                                trivia: {
+                                  ...prev.trivia,
+                                  explanation: val,
+                                },
+                              }
+                            : prev,
+                        );
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* 2-B. 화면 중앙 카드 텍스트 편집 — 금요일 추천 5조합 */}
               {editManifest.dayType === 'FRI_RECOMMEND' &&
@@ -1085,7 +1096,9 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                 {editManifest.scenes.map((scene, idx) => {
                   const isSceneActive = activeSceneId === scene.id;
                   const isQuizQuestion =
+                    scene.id === 'mon-intro' ||
                     scene.id === 'tue-intro' ||
+                    scene.id === 'wed-intro' ||
                     scene.id === 'thu-intro' ||
                     scene.visualData?.phase === 'QUESTION';
                   const speechFrames =
