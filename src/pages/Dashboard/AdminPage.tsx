@@ -88,7 +88,13 @@ export function AdminPage() {
   };
 
   const [algorithms, setAlgorithms] = useState<
-    { type: string; name?: string; complexity: number; description?: string }[]
+    {
+      type: string;
+      name?: string;
+      complexity: number;
+      tier?: 'STANDARD' | 'PREMIUM';
+      description?: string;
+    }[]
   >([]);
   const [loadingAlgos, setLoadingAlgos] = useState(false);
   const [updatingAlgo, setUpdatingAlgo] = useState<string | null>(null);
@@ -97,6 +103,7 @@ export function AdminPage() {
   const [editingAlgoType, setEditingAlgoType] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editComplexity, setEditComplexity] = useState(1);
+  const [editTier, setEditTier] = useState<'STANDARD' | 'PREMIUM'>('STANDARD');
   const [editDescription, setEditDescription] = useState('');
 
   // System Tab States
@@ -590,7 +597,12 @@ export function AdminPage() {
 
   const handleUpdateAlgorithm = async (
     type: string,
-    updates: { name?: string; complexity?: number; description?: string },
+    updates: {
+      name?: string;
+      complexity?: number;
+      tier?: 'STANDARD' | 'PREMIUM';
+      description?: string;
+    },
   ) => {
     setUpdatingAlgo(type);
     try {
@@ -1315,24 +1327,44 @@ export function AdminPage() {
                               </div>
 
                               <div className="flex gap-2.5">
-                                <div className="flex flex-col gap-1 w-[90px]">
+                                <div className="flex flex-col gap-1 w-[95px]">
                                   <label className="text-xs text-dim text-left">
-                                    복잡도 (1-5)
+                                    복잡도 (1-30)
                                   </label>
                                   <input
                                     type="number"
                                     className="input-glow h-9 text-[0.85rem] text-center"
                                     value={editComplexity}
                                     min="1"
-                                    max="5"
+                                    max="50"
                                     onChange={(e) => {
                                       let val = parseInt(e.target.value, 10);
                                       if (isNaN(val)) val = 1;
                                       setEditComplexity(
-                                        Math.max(1, Math.min(5, val)),
+                                        Math.max(1, Math.min(50, val)),
                                       );
                                     }}
                                   />
+                                </div>
+
+                                <div className="flex flex-col gap-1 w-[110px]">
+                                  <label className="text-xs text-dim text-left">
+                                    등급 (Tier)
+                                  </label>
+                                  <select
+                                    className="input-glow h-9 px-2 text-[0.8rem]"
+                                    value={editTier}
+                                    onChange={(e) =>
+                                      setEditTier(
+                                        e.target.value as
+                                          | 'STANDARD'
+                                          | 'PREMIUM',
+                                      )
+                                    }
+                                  >
+                                    <option value="STANDARD">STANDARD</option>
+                                    <option value="PREMIUM">PREMIUM</option>
+                                  </select>
                                 </div>
 
                                 <div className="flex flex-col gap-1 flex-1">
@@ -1364,6 +1396,7 @@ export function AdminPage() {
                                     handleUpdateAlgorithm(algo.type, {
                                       name: editName,
                                       complexity: editComplexity,
+                                      tier: editTier,
                                       description: editDescription,
                                     })
                                   }
@@ -1376,6 +1409,9 @@ export function AdminPage() {
                             </div>
                           );
                         } else {
+                          const isPrem =
+                            algo.tier === 'PREMIUM' ||
+                            algo.type.endsWith('_PREMIUM');
                           return (
                             <div
                               key={algo.type}
@@ -1383,7 +1419,22 @@ export function AdminPage() {
                             >
                               <div className="flex justify-between items-center">
                                 <div className="flex flex-col items-start gap-0.5">
-                                  <span className="text-[0.88rem] font-bold text-main">
+                                  <span className="text-[0.88rem] font-bold text-main flex items-center gap-1.5 flex-wrap">
+                                    {isPrem && (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[0.62rem] font-extrabold bg-amber-500/20 text-amber-400 border border-amber-400/40">
+                                        <svg
+                                          width="10"
+                                          height="10"
+                                          viewBox="0 0 24 24"
+                                          fill="currentColor"
+                                          className="text-amber-400 shrink-0"
+                                          aria-hidden="true"
+                                        >
+                                          <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+                                        </svg>
+                                        PREMIUM
+                                      </span>
+                                    )}
                                     {algo.name || parseAlgorithmName(algo.type)}
                                   </span>
                                   <div className="flex gap-1.5 items-center">
@@ -1391,7 +1442,7 @@ export function AdminPage() {
                                       {algo.type}
                                     </span>
                                     <span className="text-[0.7rem] text-primary-purple">
-                                      복잡도: {algo.complexity}
+                                      복잡도: {algo.complexity} HON
                                     </span>
                                   </div>
                                 </div>
@@ -1401,6 +1452,9 @@ export function AdminPage() {
                                     setEditingAlgoType(algo.type);
                                     setEditName(algo.name || '');
                                     setEditComplexity(algo.complexity);
+                                    setEditTier(
+                                      isPrem ? 'PREMIUM' : 'STANDARD',
+                                    );
                                     setEditDescription(algo.description || '');
                                   }}
                                 >

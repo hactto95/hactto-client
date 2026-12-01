@@ -6,11 +6,18 @@ import { useAuth } from '../../context/AuthContext';
 import {
   API_BASE_URL,
   getAlgorithmDescription,
+  isPremiumAlgorithm,
   parseAlgorithmName,
 } from '../../utils';
 
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
+import { PremiumBadge } from '../../components/PremiumBadge';
+import {
+  PremiumInsightCard,
+  type PremiumInsightData,
+} from '../../components/PremiumInsightCard';
+import { PaymentModal } from '../../components/PaymentModal';
 import type { LottoAnalysis } from '../../types';
 
 const DEFAULT_WEIGHTS = [25, 20, 18, 15, 12, 10];
@@ -38,6 +45,19 @@ export function Generate() {
   );
   const [generatedAnalysis, setGeneratedAnalysis] =
     useState<LottoAnalysis | null>(null);
+  const [generatedInsight, setGeneratedInsight] =
+    useState<PremiumInsightData | null>(null);
+  const [premiumAccess, setPremiumAccess] = useState<{
+    gateEnabled: boolean;
+    isSubscriber: boolean;
+    freeTrialUsed: number;
+    freeTrialRemaining: number;
+    freeTrialTotal: number;
+  } | null>(null);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentModalHighlight, setPaymentModalHighlight] = useState<
+    'HON' | 'SUBSCRIPTION' | undefined
+  >(undefined);
   const [generating, setGenerating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -165,14 +185,28 @@ export function Generate() {
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const groupedAlgorithms: Record<string, any[]> = {};
+  const rawGroupedAlgorithms: Record<string, any[]> = {};
   algorithmTypes.forEach((algo) => {
     const type = typeof algo === 'object' ? algo.type : algo;
-    const groupKey = getGroupKey(type);
-    if (!groupedAlgorithms[groupKey]) {
-      groupedAlgorithms[groupKey] = [];
+    const groupKey = isPremiumAlgorithm(algo) ? 'PREMIUM' : getGroupKey(type);
+    if (!rawGroupedAlgorithms[groupKey]) {
+      rawGroupedAlgorithms[groupKey] = [];
     }
-    groupedAlgorithms[groupKey].push(algo);
+    rawGroupedAlgorithms[groupKey].push(algo);
+  });
+
+  const GROUP_ORDER = ['PREMIUM', 'WEIGHTS', 'FREQUENCY', 'BALANCE'];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const groupedAlgorithms: Record<string, any[]> = {};
+  GROUP_ORDER.forEach((key) => {
+    if (rawGroupedAlgorithms[key]) {
+      groupedAlgorithms[key] = rawGroupedAlgorithms[key];
+    }
+  });
+  Object.keys(rawGroupedAlgorithms).forEach((key) => {
+    if (!groupedAlgorithms[key]) {
+      groupedAlgorithms[key] = rawGroupedAlgorithms[key];
+    }
   });
 
   // Personal Weight States
@@ -333,6 +367,46 @@ export function Generate() {
     fetchAlgorithmTypes();
   }, [appendAuth, showAlert]);
 
+  const fetchPremiumAccessStatus = async () => {
+    if (!userId) return;
+    try {
+      const res = await fetch(
+        appendAuth(`${API_BASE_URL}/algorithms/premium/access`),
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setPremiumAccess(data.data || data);
+      }
+    } catch {
+      // ignore non-critical access status fetch error
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const loadAccess = async () => {
+      if (!userId) {
+        if (active) setPremiumAccess(null);
+        return;
+      }
+      try {
+        const res = await fetch(
+          appendAuth(`${API_BASE_URL}/algorithms/premium/access`),
+        );
+        if (res.ok && active) {
+          const data = await res.json();
+          setPremiumAccess(data.data || data);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    loadAccess();
+    return () => {
+      active = false;
+    };
+  }, [userId, appendAuth]);
+
   // Click outside to close custom select dropdown
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -350,6 +424,7 @@ export function Generate() {
       setGenerating(true);
       setGeneratedNumbers(null);
       setGeneratedAnalysis(null);
+      setGeneratedInsight(null);
       try {
         const isWeightsAlgo = generatingAlgo.endsWith('WEIGHTS');
         const res = await fetch(
@@ -370,13 +445,26 @@ export function Generate() {
         );
         if (!res.ok) {
           let errorMsg = '예측 번호 생성에 실패했습니다.';
+          let errorCode: string | undefined;
           try {
             const errData = await res.json();
             if (errData && errData.message) {
               errorMsg = errData.message;
             }
+            if (errData && errData.code) {
+              errorCode = errData.code;
+            } else if (errData?.response?.code) {
+              errorCode = errData.response.code;
+            }
           } catch {
             // ignore error
+          }
+          if (errorCode === 'PREMIUM_SUBSCRIPTION_REQUIRED') {
+            setPaymentModalHighlight('SUBSCRIPTION');
+            setShowPaymentModal(true);
+          } else if (errorCode === 'INSUFFICIENT_HON') {
+            setPaymentModalHighlight('HON');
+            setShowPaymentModal(true);
           }
           throw new Error(errorMsg);
         }
@@ -384,8 +472,10 @@ export function Generate() {
         const result = data.data || data;
         setGeneratedNumbers(result.numbers as number[]);
         setGeneratedAnalysis((result.analysis as LottoAnalysis) || null);
+        setGeneratedInsight((result.insight as PremiumInsightData) || null);
         showAlert('success', '새로운 당첨 예측 번호가 생성되었습니다.');
         checkIpStatus(true);
+        fetchPremiumAccessStatus();
       } catch (err) {
         const error = err as Error;
         showAlert('error', error.message);
@@ -1107,6 +1197,9 @@ export function Generate() {
                       선택된 알고리즘
                     </span>
                     <span className="font-semibold text-[0.95rem] text-main flex items-center gap-2 flex-wrap">
+                      {isPremiumAlgorithm(
+                        selectedAlgoObj || generatingAlgo,
+                      ) && <PremiumBadge />}
                       {parseAlgorithmName(
                         algorithmTypes.find(
                           (a) =>
@@ -1116,7 +1209,9 @@ export function Generate() {
                       )}
                       {generatingAlgo && (
                         <span className="text-[0.68rem] font-bold px-1.5 py-0.5 rounded bg-surface-hover text-muted border border-glass-border-strong">
-                          {getBadgeDetails(generatingAlgo).text}
+                          {currentAlgoComplexity > 0
+                            ? `${currentAlgoComplexity} HON`
+                            : getBadgeDetails(generatingAlgo).text}
                         </span>
                       )}
                     </span>
@@ -1149,12 +1244,39 @@ export function Generate() {
                           className={`flex flex-col ${groupIdx > 0 ? 'mt-2' : 'mt-0'}`}
                         >
                           {/* 그룹 헤더 */}
-                          <div className="pt-1.5 px-3.5 pb-1 text-[0.72rem] font-bold text-primary-cyan uppercase tracking-[0.05em] border-b border-glass-border mb-1">
-                            {groupName === 'WEIGHTS'
-                              ? '가중치 분석형'
-                              : groupName === 'FREQUENCY'
-                                ? '빈도 분석형'
-                                : '균형 분석형'}
+                          <div
+                            className={`pt-1.5 px-3.5 pb-1 text-[0.72rem] font-bold uppercase tracking-[0.05em] border-b border-glass-border mb-1 flex items-center justify-between ${
+                              groupName === 'PREMIUM'
+                                ? 'text-amber-400'
+                                : 'text-primary-cyan'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              {groupName === 'PREMIUM' && (
+                                <svg
+                                  width="12"
+                                  height="12"
+                                  viewBox="0 0 24 24"
+                                  fill="currentColor"
+                                  className="text-amber-400 shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+                                </svg>
+                              )}
+                              {groupName === 'PREMIUM'
+                                ? 'PREMIUM 고도화 수학·연결성 분석형'
+                                : groupName === 'WEIGHTS'
+                                  ? '가중치 분석형'
+                                  : groupName === 'FREQUENCY'
+                                    ? '빈도 분석형'
+                                    : '균형 분석형'}
+                            </span>
+                            {groupName === 'PREMIUM' && (
+                              <span className="text-[0.65rem] text-amber-400/80 font-semibold">
+                                10~30 HON
+                              </span>
+                            )}
                           </div>
                           {/* 그룹 내 아이템 */}
                           {types.map((algo) => {
@@ -1162,6 +1284,11 @@ export function Generate() {
                               typeof algo === 'object' ? algo.type : algo;
                             const badge = getBadgeDetails(type);
                             const isSelected = generatingAlgo === type;
+                            const isPrem = isPremiumAlgorithm(algo);
+                            const algoHon =
+                              typeof algo === 'object' && algo.complexity
+                                ? `${algo.complexity} HON`
+                                : badge.text;
                             return (
                               <div
                                 key={type}
@@ -1184,16 +1311,25 @@ export function Generate() {
                                 }}
                               >
                                 <span
-                                  className={`font-semibold text-[0.9rem] ${
+                                  className={`font-semibold text-[0.9rem] flex items-center gap-2 flex-wrap ${
                                     isSelected
                                       ? 'text-yellow-600 dark:text-yellow-400'
                                       : 'text-main'
                                   }`}
                                 >
+                                  {isPrem && (
+                                    <PremiumBadge showTooltip={false} />
+                                  )}
                                   {parseAlgorithmName(algo)}
                                 </span>
-                                <span className="text-[0.65rem] font-bold px-1.5 py-0.5 rounded whitespace-nowrap bg-surface-hover text-muted border border-glass-border-strong">
-                                  {badge.text}
+                                <span
+                                  className={`text-[0.65rem] font-bold px-1.5 py-0.5 rounded whitespace-nowrap border ${
+                                    isPrem
+                                      ? 'bg-amber-500/15 text-amber-400 border-amber-400/35'
+                                      : 'bg-surface-hover text-muted border-glass-border-strong'
+                                  }`}
+                                >
+                                  {algoHon}
                                 </span>
                               </div>
                             );
@@ -1388,25 +1524,77 @@ export function Generate() {
                 </>
               )}
 
+              {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) && (
+                <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 mb-4 text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <PremiumBadge />
+                    <span className="text-xs font-bold text-amber-400">
+                      {premiumAccess?.isSubscriber
+                        ? '정기 구독 혜택 적용 중 · 모든 PREMIUM 알고리즘 무제한 이용 가능'
+                        : premiumAccess?.gateEnabled
+                          ? premiumAccess.freeTrialRemaining > 0
+                            ? `PREMIUM 무료 체험 ${premiumAccess.freeTrialRemaining}/${premiumAccess.freeTrialTotal}회 남음`
+                            : '무료 체험 5회를 모두 사용하셨습니다 · 월간/연간 정기 구독 전용'
+                          : '고도화 수학·연결성 심층 분석 알고리즘'}
+                    </span>
+                  </div>
+                  <span className="text-[0.68rem] text-dim">
+                    ※ 통계적 연결 구조 분석 기반이며 당첨을 보장하지 않습니다.
+                  </span>
+                </div>
+              )}
+
               <p className="text-[0.8rem] text-dim text-center mb-3 mt-2">
-                번호 생성 시{' '}
-                <span className="text-primary-cyan font-bold">
-                  {currentAlgoComplexity} HON
-                </span>
-                이 차감됩니다.
+                {premiumAccess?.isSubscriber ? (
+                  <span className="text-amber-400 font-bold">
+                    구독자 무제한 무료 혜택이 적용됩니다. (0 HON)
+                  </span>
+                ) : isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) &&
+                  premiumAccess?.gateEnabled &&
+                  premiumAccess.freeTrialRemaining > 0 ? (
+                  <span className="text-amber-400 font-bold">
+                    PREMIUM 무료 체험 적용 ({premiumAccess.freeTrialRemaining}회
+                    남음 · 0 HON)
+                  </span>
+                ) : (
+                  <>
+                    번호 생성 시{' '}
+                    <span className="text-primary-cyan font-bold">
+                      {currentAlgoComplexity} HON
+                    </span>
+                    이 차감됩니다.
+                  </>
+                )}
               </p>
 
-              <button
-                className="btn-neon btn-cyan h-12"
-                onClick={() => {
-                  requireAuthAction(() => {
-                    setShowGenerateConfirmModal(true);
-                  });
-                }}
-                disabled={generating || algorithmTypes.length === 0}
-              >
-                {generating ? '최적 조합 연산 중...' : '예측번호 생성하기'}
-              </button>
+              {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) &&
+              premiumAccess?.gateEnabled &&
+              !premiumAccess.isSubscriber &&
+              premiumAccess.freeTrialRemaining === 0 ? (
+                <button
+                  className="btn-neon btn-cyan h-12"
+                  onClick={() => {
+                    requireAuthAction(() => {
+                      setPaymentModalHighlight('SUBSCRIPTION');
+                      setShowPaymentModal(true);
+                    });
+                  }}
+                >
+                  월간/연간 구독하고 계속 이용하기
+                </button>
+              ) : (
+                <button
+                  className="btn-neon btn-cyan h-12"
+                  onClick={() => {
+                    requireAuthAction(() => {
+                      setShowGenerateConfirmModal(true);
+                    });
+                  }}
+                  disabled={generating || algorithmTypes.length === 0}
+                >
+                  {generating ? '최적 조합 연산 중...' : '예측번호 생성하기'}
+                </button>
+              )}
             </div>
           )}
         </>
@@ -1518,9 +1706,9 @@ export function Generate() {
 
       {generatedNumbers &&
         createPortal(
-          <div className="admin-modal-overlay overflow-y-auto px-5 py-10 items-start!">
-            <div className="glass-card admin-modal-content max-w-[600px]! p-0! text-center relative border! border-primary-purple/25! shadow-glass my-auto flex flex-col overflow-hidden max-h-[calc(100vh-80px)]!">
-              <div className="pt-8 px-8 pb-0 overflow-y-auto flex flex-col items-center flex-1">
+          <div className="admin-modal-overlay overflow-y-auto px-4 py-8 items-start!">
+            <div className="glass-card admin-modal-content max-w-[760px]! w-full! p-0! text-center relative border! border-primary-purple/25! shadow-glass my-auto flex flex-col overflow-hidden max-h-[calc(100vh-64px)]!">
+              <div className="pt-8 px-5 sm:px-8 pb-0 overflow-y-auto flex flex-col items-center flex-1">
                 {/* Close Button */}
                 <button
                   onClick={() => setGeneratedNumbers(null)}
@@ -1567,7 +1755,13 @@ export function Generate() {
                   알고리즘을 통해 최적의 번호 조합을 추출했습니다.
                 </p>
 
-                <div className="w-full text-left">
+                <div className="w-full text-left flex flex-col gap-4">
+                  {generatedInsight && (
+                    <PremiumInsightCard
+                      insight={generatedInsight}
+                      algorithmName={currentAlgoName}
+                    />
+                  )}
                   <LottoAnalysisCard
                     numbers={generatedNumbers}
                     analysis={generatedAnalysis}
@@ -1595,6 +1789,16 @@ export function Generate() {
           </div>,
           document.body,
         )}
+
+      <PaymentModal
+        isOpen={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        onSuccess={() => {
+          checkIpStatus(true);
+          fetchPremiumAccessStatus();
+        }}
+        initialHighlight={paymentModalHighlight}
+      />
     </div>
   );
 }
