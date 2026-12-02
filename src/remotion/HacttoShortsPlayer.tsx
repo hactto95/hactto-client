@@ -6,6 +6,7 @@ import {
 } from './types/shorts-manifest.types';
 import { TuesdayTriviaShorts } from './compositions/TuesdayTriviaShorts';
 import { FridayRecommendShorts } from './compositions/FridayRecommendShorts';
+import { SaturdayWeatherShorts } from './compositions/SaturdayWeatherShorts';
 import { SundayReviewShorts } from './compositions/SundayReviewShorts';
 import { ShortsProgressBar } from './components/ShortsProgressBar';
 import { resolveBgmTrackPath } from './utils/bgm';
@@ -33,6 +34,9 @@ export const HacttoShortsComposition: React.FC<{
         )}
         {manifest.dayType === 'FRI_RECOMMEND' && (
           <FridayRecommendShorts manifest={manifest} />
+        )}
+        {manifest.dayType === 'SAT_WEATHER' && (
+          <SaturdayWeatherShorts manifest={manifest} />
         )}
         {manifest.dayType === 'SUN_REVIEW' && (
           <SundayReviewShorts manifest={manifest} />
