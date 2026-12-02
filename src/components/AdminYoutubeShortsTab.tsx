@@ -147,6 +147,11 @@ const DAY_TYPE_LABELS: Record<
     badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40',
     desc: '다가올 추첨 회차를 대상으로 핵또 알고리즘 5조합(게임 A~E)과 AI 원픽 번호를 생성하고 DB에 박제합니다.',
   },
+  SAT_WEATHER: {
+    label: '토요일 · 날씨 비교 & AI 원픽 대결',
+    badgeClass: 'bg-sky-500/20 text-sky-300 border border-sky-400/40',
+    desc: '오늘 서울 날씨와 가장 닮은 역대 추첨일 1등 당첨번호를 찾아 금요일 AI 원픽 조합과 정면 비교하는 토요일 12시 숏츠를 생성합니다.',
+  },
   SUN_REVIEW: {
     label: '일요일 · 추천 적중 복기 & 당첨번호 분석',
     badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-400/40',
@@ -451,6 +456,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
             trivia: editManifest.trivia,
             recommendation: editManifest.recommendation,
             review: editManifest.review,
+            weather: editManifest.weather,
             scenes: editManifest.scenes.map((s) => ({
               id: s.id,
               subtitle: s.subtitle,
@@ -553,7 +559,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       <div className="bg-surface p-4 rounded-[10px] border border-primary-cyan/30 shrink-0">
         <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
           <h4 className="text-[0.94rem] text-primary-cyan m-0 font-bold">
-            월·화·수·목·금·일 AI YouTube 숏츠 자동 생성 및 씬/프레임 타임라인
+            월·화·수·목·금·토·일 AI YouTube 숏츠 자동 생성 및 씬/프레임 타임라인
             편집기
           </h4>
           {latestDrawnEpisode && (
@@ -564,8 +570,9 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
           )}
         </div>
         <p className="text-xs text-dim m-0 mb-3 leading-relaxed">
-          정기 스케줄(월·화·수·목·금 09:00 생성 ➔ 18:00 업로드 / 일 09:30 생성 ➔
-          12:00 업로드) 외에 원하는 회차·요일의 숏츠를 즉시 생성하고, 우측{' '}
+          정기 스케줄(월·화·수·목·금 09:00 생성 ➔ 18:00 업로드 / 토·일 09:30
+          생성 ➔ 12:00 업로드) 외에 원하는 회차·요일의 숏츠를 즉시 생성하고,
+          우측{' '}
           <strong className="text-primary-cyan">실시간 9:16 플레이어</strong>
           에서 씬별 재생 시간(Frame/초), 화면 중앙 카드 텍스트, 자막을 편집한 뒤
           YouTube에 업로드합니다.
@@ -580,6 +587,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                 'WED_TRIVIA',
                 'THU_TRIVIA',
                 'FRI_RECOMMEND',
+                'SAT_WEATHER',
                 'SUN_REVIEW',
               ] as ShortsDayType[]
             ).map((dt) => {
@@ -1086,6 +1094,119 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                             />
                           </div>
                         ),
+                      )}
+                    </div>
+                  </div>
+                )}
+
+              {/* 2-C. 토요일 날씨 비교 요약 카드 */}
+              {editManifest.dayType === 'SAT_WEATHER' &&
+                editManifest.weather && (
+                  <div className="p-3 rounded-lg bg-sky-950/35 border border-sky-500/35 flex flex-col gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-sky-300">
+                        토요일 서울 날씨 매칭 & 금요일 AI ONE-PICK 비교 요약
+                      </div>
+                      <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                        날씨 유사도{' '}
+                        {editManifest.weather.similarityPercent.toFixed(1)}%
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      <div className="p-2.5 rounded-lg bg-slate-900/75 border border-sky-500/25 flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-sky-300">
+                            오늘 서울 ({editManifest.weather.todayDate})
+                          </span>
+                          <span className="text-slate-200 font-semibold">
+                            {editManifest.weather.todayWeather.conditionLabel}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-300 font-mono">
+                          최저{' '}
+                          {editManifest.weather.todayWeather.minTemp.toFixed(1)}
+                          °C · 최고{' '}
+                          {editManifest.weather.todayWeather.maxTemp.toFixed(1)}
+                          °C · 습도{' '}
+                          {Math.round(
+                            editManifest.weather.todayWeather.avgHumidity,
+                          )}
+                          %
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded-lg bg-slate-900/75 border border-amber-400/25 flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-amber-300">
+                            제 {editManifest.weather.matchedEpisode}회 (
+                            {editManifest.weather.matchedDate})
+                          </span>
+                          <span className="text-slate-200 font-semibold">
+                            {editManifest.weather.matchedWeather.conditionLabel}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-300 font-mono">
+                          최저{' '}
+                          {editManifest.weather.matchedWeather.minTemp.toFixed(
+                            1,
+                          )}
+                          °C · 최고{' '}
+                          {editManifest.weather.matchedWeather.maxTemp.toFixed(
+                            1,
+                          )}
+                          °C · 습도{' '}
+                          {Math.round(
+                            editManifest.weather.matchedWeather.avgHumidity,
+                          )}
+                          %
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+                      <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 flex flex-col gap-1">
+                        <span className="text-slate-400 font-semibold">
+                          역대 유사 날씨 당첨번호 (제{' '}
+                          {editManifest.weather.matchedEpisode}회)
+                        </span>
+                        <span className="font-mono font-bold text-sky-200">
+                          {editManifest.weather.matchedWinningNumbers.join(
+                            ', ',
+                          )}{' '}
+                          + 보너스 {editManifest.weather.matchedBonusNumber}
+                        </span>
+                      </div>
+
+                      <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 flex flex-col gap-1">
+                        <span className="text-slate-400 font-semibold">
+                          금요일 AI ONE-PICK (
+                          {editManifest.weather.fridayOnePick.label} ·{' '}
+                          {editManifest.weather.fridayOnePick.sourceName})
+                        </span>
+                        <span className="font-mono font-bold text-amber-200">
+                          {editManifest.weather.fridayOnePick.numbers.join(
+                            ', ',
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] font-bold px-2.5 py-1.5 rounded bg-slate-900/80 border border-slate-700/70 flex items-center justify-between">
+                      <span className="text-slate-300">
+                        교집합(겹치는 번호)
+                      </span>
+                      {editManifest.weather.overlappingNumbers.length > 0 ? (
+                        <span className="text-amber-300 font-mono">
+                          ✨{' '}
+                          {editManifest.weather.overlappingNumbers.join(', ')}번
+                          ({editManifest.weather.overlappingNumbers.length}개
+                          일치)
+                        </span>
+                      ) : (
+                        <span className="text-purple-300">
+                          ⚡ 완전 새로운 조합 대결 (0개 일치)
+                        </span>
                       )}
                     </div>
                   </div>
