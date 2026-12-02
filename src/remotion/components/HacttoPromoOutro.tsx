@@ -8,7 +8,7 @@ import {
 } from '../primitives';
 
 /**
- * 모든 화·금·일 YouTube 숏츠 영상의 마지막 5초(150 프레임 @ 30fps)에 결합되는
+ * 모든 YouTube 숏츠 영상의 마지막 2초(60 프레임 @ 30fps)에 결합되는
  * hactto.com 공식 브랜드 홍보 아웃트로 시퀀스 (1080x1920)
  */
 export const HacttoPromoOutro: React.FC<{
@@ -17,24 +17,24 @@ export const HacttoPromoOutro: React.FC<{
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const logoScale = spring({ frame, fps, durationInFrames: 18 });
+  const logoScale = spring({ frame, fps, durationInFrames: 10 });
   const searchBarScale = spring({
     frame,
     fps,
-    delay: 6,
-    durationInFrames: 18,
+    delay: 3,
+    durationInFrames: 10,
   });
 
   const domainText = 'hactto.com';
   const typedLength = Math.floor(
-    interpolate(frame, [14, 44], [0, domainText.length], {
+    interpolate(frame, [6, 24], [0, domainText.length], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     }),
   );
   const typedDomain = domainText.slice(0, typedLength);
 
-  const cardsOpacity = interpolate(frame, [38, 56], [0, 1], {
+  const cardsOpacity = interpolate(frame, [20, 32], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -156,8 +156,8 @@ export const HacttoPromoOutro: React.FC<{
             const s = spring({
               frame,
               fps,
-              delay: idx * 3,
-              durationInFrames: 16,
+              delay: idx * 2,
+              durationInFrames: 10,
             });
             const style = getShortsBallGradient(num);
             return (
@@ -259,7 +259,7 @@ export const HacttoPromoOutro: React.FC<{
                   background: '#facc15',
                   marginLeft: 8,
                   flexShrink: 0,
-                  opacity: frame % 16 < 8 ? 1 : 0,
+                  opacity: frame % 12 < 6 ? 1 : 0,
                 }}
               />
             </div>
