@@ -7,6 +7,7 @@ export type TriviaShortsDayType =
 export type ShortsDayType =
   | TriviaShortsDayType
   | 'FRI_RECOMMEND'
+  | 'SAT_WEATHER'
   | 'SUN_REVIEW';
 
 export function isTriviaDayType(
@@ -105,6 +106,36 @@ export interface ShortsReviewPayload {
   gameComparisons: ShortsGameMatchComparison[];
 }
 
+export interface ShortsWeatherPayload {
+  episode: number;
+  todayDate: string;
+  todayWeather: {
+    minTemp: number;
+    maxTemp: number;
+    avgHumidity: number;
+    conditionLabel: string;
+    skyCode: 'CLEAR' | 'PARTLY_CLOUDY' | 'OVERCAST';
+  };
+  matchedEpisode: number;
+  matchedDate: string;
+  matchedWeather: {
+    minTemp: number;
+    maxTemp: number;
+    avgHumidity: number;
+    conditionLabel: string;
+  };
+  similarityPercent: number;
+  matchedWinningNumbers: number[];
+  matchedBonusNumber: number;
+  fridayOnePick: {
+    label: string;
+    sourceName: string;
+    numbers: number[];
+    tier?: 'PREMIUM' | 'STANDARD';
+  };
+  overlappingNumbers: number[];
+}
+
 export interface ShortsManifest {
   version: number;
   dayType: ShortsDayType;
@@ -118,6 +149,7 @@ export interface ShortsManifest {
   trivia?: ShortsTriviaPayload;
   recommendation?: ShortsRecommendationPayload;
   review?: ShortsReviewPayload;
+  weather?: ShortsWeatherPayload;
   scenes: ShortsSceneManifest[];
 }
 
