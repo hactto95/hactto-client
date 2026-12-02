@@ -7,6 +7,7 @@ import {
 import { TuesdayTriviaShorts } from './compositions/TuesdayTriviaShorts';
 import { FridayRecommendShorts } from './compositions/FridayRecommendShorts';
 import { SundayReviewShorts } from './compositions/SundayReviewShorts';
+import { ShortsProgressBar } from './components/ShortsProgressBar';
 import { resolveBgmTrackPath } from './utils/bgm';
 
 export const HacttoShortsComposition: React.FC<{
@@ -26,15 +27,18 @@ export const HacttoShortsComposition: React.FC<{
         durationInFrames: totalFrames,
       }}
     >
-      {isTriviaDayType(manifest.dayType) && (
-        <TuesdayTriviaShorts manifest={manifest} />
-      )}
-      {manifest.dayType === 'FRI_RECOMMEND' && (
-        <FridayRecommendShorts manifest={manifest} />
-      )}
-      {manifest.dayType === 'SUN_REVIEW' && (
-        <SundayReviewShorts manifest={manifest} />
-      )}
+      <div style={{ position: 'relative', width: 1080, height: 1920 }}>
+        {isTriviaDayType(manifest.dayType) && (
+          <TuesdayTriviaShorts manifest={manifest} />
+        )}
+        {manifest.dayType === 'FRI_RECOMMEND' && (
+          <FridayRecommendShorts manifest={manifest} />
+        )}
+        {manifest.dayType === 'SUN_REVIEW' && (
+          <SundayReviewShorts manifest={manifest} />
+        )}
+        <ShortsProgressBar />
+      </div>
     </RemotionFrameProvider>
   );
 };
@@ -289,12 +293,12 @@ export const HacttoShortsPlayer: React.FC<{
               setFrame(
                 outroScene
                   ? outroScene.startFrame
-                  : Math.max(0, totalFrames - 150),
+                  : Math.max(0, totalFrames - 60),
               );
             }}
             className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition whitespace-nowrap shrink-0 cursor-pointer"
           >
-            5초 홍보 아웃트로
+            2초 홍보 아웃트로
           </button>
 
           <button
