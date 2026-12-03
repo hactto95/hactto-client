@@ -11,6 +11,11 @@ import type {
   ShortsSceneManifest,
 } from '../types/shorts-manifest.types';
 import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
+import {
+  AiOnePickCrownIcon,
+  GoldLockSparkIcon,
+  MutedLockIcon,
+} from '../components/ShortsIcons';
 
 const FridaySceneView: React.FC<{
   manifest: ShortsManifest;
@@ -147,8 +152,10 @@ const FridaySceneView: React.FC<{
             isSummary || (activeGameIndex >= 0 && idx <= activeGameIndex);
           const isCurrentActive = activeGameIndex === idx || isSummary;
           const isBestPick = g.label === bestLabel;
+          const isLockedBestPick = !isUnlocked && isBestPick;
           const isPremium = g.tier === 'PREMIUM';
           const hasBadges = isUnlocked && (isPremium || isBestPick);
+          const lockedBestPulse = 0.86 + 0.14 * Math.sin(frame * 0.18);
           const rowScale =
             activeGameIndex === idx
               ? spring({ frame, fps, durationInFrames: 14 })
@@ -160,33 +167,39 @@ const FridaySceneView: React.FC<{
               style={{
                 padding: '20px 28px',
                 borderRadius: 30,
-                background: !isUnlocked
-                  ? 'rgba(15, 23, 42, 0.72)'
-                  : isPremium
-                    ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.24) 0%, rgba(139, 92, 246, 0.28) 52%, rgba(30, 41, 59, 0.94) 100%)'
-                    : isBestPick
-                      ? 'linear-gradient(135deg, rgba(250,204,21,0.22) 0%, rgba(30,41,59,0.92) 100%)'
-                      : isCurrentActive
-                        ? 'rgba(30, 41, 59, 0.95)'
-                        : 'rgba(15, 23, 42, 0.72)',
-                border: !isUnlocked
-                  ? '2px solid rgba(148, 163, 184, 0.25)'
-                  : isPremium
-                    ? isBestPick
-                      ? '4px solid #facc15'
-                      : '3px solid #a855f7'
-                    : isBestPick
-                      ? '4px solid #facc15'
-                      : isCurrentActive
-                        ? '3px solid #38bdf8'
-                        : '2px solid rgba(148, 163, 184, 0.25)',
-                boxShadow: !isUnlocked
-                  ? 'none'
-                  : isPremium
-                    ? '0 16px 42px rgba(139, 92, 246, 0.42), 0 0 22px rgba(250, 204, 21, 0.28)'
-                    : isBestPick || activeGameIndex === idx
-                      ? '0 16px 40px rgba(0, 0, 0, 0.45)'
-                      : 'none',
+                background: isLockedBestPick
+                  ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.14) 0%, rgba(30, 41, 59, 0.88) 58%, rgba(15, 23, 42, 0.94) 100%)'
+                  : !isUnlocked
+                    ? 'rgba(15, 23, 42, 0.72)'
+                    : isPremium
+                      ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.24) 0%, rgba(139, 92, 246, 0.28) 52%, rgba(30, 41, 59, 0.94) 100%)'
+                      : isBestPick
+                        ? 'linear-gradient(135deg, rgba(250,204,21,0.22) 0%, rgba(30,41,59,0.92) 100%)'
+                        : isCurrentActive
+                          ? 'rgba(30, 41, 59, 0.95)'
+                          : 'rgba(15, 23, 42, 0.72)',
+                border: isLockedBestPick
+                  ? '2.5px solid rgba(250, 204, 21, 0.65)'
+                  : !isUnlocked
+                    ? '2px solid rgba(148, 163, 184, 0.25)'
+                    : isPremium
+                      ? isBestPick
+                        ? '4px solid #facc15'
+                        : '3px solid #a855f7'
+                      : isBestPick
+                        ? '4px solid #facc15'
+                        : isCurrentActive
+                          ? '3px solid #38bdf8'
+                          : '2px solid rgba(148, 163, 184, 0.25)',
+                boxShadow: isLockedBestPick
+                  ? '0 10px 28px rgba(250, 204, 21, 0.16)'
+                  : !isUnlocked
+                    ? 'none'
+                    : isPremium
+                      ? '0 16px 42px rgba(139, 92, 246, 0.42), 0 0 22px rgba(250, 204, 21, 0.28)'
+                      : isBestPick || activeGameIndex === idx
+                        ? '0 16px 40px rgba(0, 0, 0, 0.45)'
+                        : 'none',
                 transform: `scale(${rowScale})`,
               }}
             >
@@ -221,13 +234,15 @@ const FridaySceneView: React.FC<{
                         fontWeight: 900,
                         whiteSpace: 'nowrap',
                         flexShrink: 0,
-                        color: !isUnlocked
-                          ? '#94a3b8'
-                          : isBestPick
-                            ? '#facc15'
-                            : isPremium
-                              ? '#e9d5ff'
-                              : '#38bdf8',
+                        color: isLockedBestPick
+                          ? '#facc15'
+                          : !isUnlocked
+                            ? '#94a3b8'
+                            : isBestPick
+                              ? '#facc15'
+                              : isPremium
+                                ? '#e9d5ff'
+                                : '#38bdf8',
                       }}
                     >
                       {g.label}
@@ -237,7 +252,11 @@ const FridaySceneView: React.FC<{
                         style={{
                           fontSize: 25,
                           fontWeight: 700,
-                          color: isUnlocked ? '#cbd5e1' : '#94a3b8',
+                          color: isLockedBestPick
+                            ? '#e2e8f0'
+                            : isUnlocked
+                              ? '#cbd5e1'
+                              : '#94a3b8',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -249,21 +268,50 @@ const FridaySceneView: React.FC<{
                     )}
                   </div>
                   {!isUnlocked ? (
-                    <span
-                      style={{
-                        padding: '6px 18px',
-                        borderRadius: 999,
-                        background: 'rgba(30, 41, 59, 0.9)',
-                        border: '1.5px solid rgba(148, 163, 184, 0.45)',
-                        color: '#cbd5e1',
-                        fontSize: 21,
-                        fontWeight: 800,
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0,
-                      }}
-                    >
-                      🔒 순서대로 공개
-                    </span>
+                    isLockedBestPick ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 20px',
+                          borderRadius: 999,
+                          background: 'rgba(250, 204, 21, 0.18)',
+                          border: '1.5px solid #facc15',
+                          color: '#fef08a',
+                          fontSize: 22,
+                          fontWeight: 900,
+                          letterSpacing: '0.03em',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                          opacity: lockedBestPulse,
+                          boxShadow: '0 4px 16px rgba(250, 204, 21, 0.22)',
+                        }}
+                      >
+                        <GoldLockSparkIcon size={22} />
+                        AI ONE-PICK
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 18px',
+                          borderRadius: 999,
+                          background: 'rgba(30, 41, 59, 0.9)',
+                          border: '1.5px solid rgba(148, 163, 184, 0.45)',
+                          color: '#cbd5e1',
+                          fontSize: 21,
+                          fontWeight: 800,
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <MutedLockIcon size={19} />
+                        순서대로 공개
+                      </span>
+                    )
                   ) : (
                     hasBadges && (
                       <div
@@ -297,6 +345,9 @@ const FridaySceneView: React.FC<{
                         {isBestPick && (
                           <span
                             style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 8,
                               padding: '6px 20px',
                               borderRadius: 999,
                               background: '#facc15',
@@ -306,6 +357,7 @@ const FridaySceneView: React.FC<{
                               whiteSpace: 'nowrap',
                             }}
                           >
+                            <AiOnePickCrownIcon size={21} />
                             AI ONE-PICK
                           </span>
                         )}
@@ -347,18 +399,22 @@ const FridaySceneView: React.FC<{
                           width: 118,
                           height: 118,
                           borderRadius: '50%',
-                          background:
-                            'linear-gradient(135deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%)',
-                          border: '3px solid rgba(148, 163, 184, 0.35)',
-                          color: '#94a3b8',
+                          background: isLockedBestPick
+                            ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.2) 0%, rgba(30, 41, 59, 0.96) 100%)'
+                            : 'linear-gradient(135deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%)',
+                          border: isLockedBestPick
+                            ? '3px dashed rgba(250, 204, 21, 0.68)'
+                            : '3px solid rgba(148, 163, 184, 0.35)',
+                          color: isLockedBestPick ? '#fde047' : '#94a3b8',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: 46,
                           fontWeight: 900,
                           opacity: pulseOpacity,
-                          boxShadow:
-                            'inset 0 2px 10px rgba(255, 255, 255, 0.08), 0 8px 18px rgba(0, 0, 0, 0.35)',
+                          boxShadow: isLockedBestPick
+                            ? 'inset 0 2px 10px rgba(250, 204, 21, 0.18), 0 8px 20px rgba(250, 204, 21, 0.15)'
+                            : 'inset 0 2px 10px rgba(255, 255, 255, 0.08), 0 8px 18px rgba(0, 0, 0, 0.35)',
                         }}
                       >
                         ?
