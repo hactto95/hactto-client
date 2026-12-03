@@ -208,6 +208,26 @@ export function buildDynamicStatsQuestions(
   return dynamicPool;
 }
 
+function shuffleQuestionOptions(question: QuizQuestion): QuizQuestion {
+  const options = question.options || [];
+  if (options.length < 2) {
+    return question;
+  }
+  // O/X 퀴즈는 관례상 O, X 순서 유지
+  if (options.length === 2 && options.includes('O') && options.includes('X')) {
+    return question;
+  }
+  const reordered = [...options];
+  for (let i = reordered.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [reordered[i], reordered[j]] = [reordered[j], reordered[i]];
+  }
+  return {
+    ...question,
+    options: reordered,
+  };
+}
+
 /**
  * 테마 필터링 및 부분 리셋(Partial Theme Reset)을 지원하는 비복원 셔플 큐(Deck Shuffle)
  * - recentExcludeIds: 부분 리셋 직후 직전 세트 문제가 곧바로 재출제되는 경계 조건 차단
@@ -260,5 +280,5 @@ export function drawQuizSet(
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
 
-  return shuffled.slice(0, count);
+  return shuffled.slice(0, count).map(shuffleQuestionOptions);
 }

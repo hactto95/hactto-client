@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RemotionFrameProvider } from './primitives';
+import { RemotionFrameProvider, Sequence } from './primitives';
 import {
   isTriviaDayType,
   type ShortsManifest,
@@ -9,6 +9,7 @@ import { FridayRecommendShorts } from './compositions/FridayRecommendShorts';
 import { SaturdayWeatherShorts } from './compositions/SaturdayWeatherShorts';
 import { SundayReviewShorts } from './compositions/SundayReviewShorts';
 import { ShortsProgressBar } from './components/ShortsProgressBar';
+import { WeeklyScheduleIntro } from './components/WeeklyScheduleIntro';
 import { resolveBgmTrackPath } from './utils/bgm';
 
 export const HacttoShortsComposition: React.FC<{
@@ -17,6 +18,15 @@ export const HacttoShortsComposition: React.FC<{
 }> = ({ manifest, frame }) => {
   const fps = manifest.fps || 30;
   const totalFrames = Math.max(manifest.totalFrames || 900, 150);
+  const weeklyIntroScene = manifest.scenes.find(
+    (s) =>
+      s.id === 'scene-weekly-intro' || s.visualData?.phase === 'WEEKLY_INTRO',
+  );
+  const isWeeklyIntroActive = Boolean(
+    weeklyIntroScene &&
+      frame >= weeklyIntroScene.startFrame &&
+      frame < weeklyIntroScene.startFrame + weeklyIntroScene.durationInFrames,
+  );
 
   return (
     <RemotionFrameProvider
@@ -29,17 +39,31 @@ export const HacttoShortsComposition: React.FC<{
       }}
     >
       <div style={{ position: 'relative', width: 1080, height: 1920 }}>
-        {isTriviaDayType(manifest.dayType) && (
-          <TuesdayTriviaShorts manifest={manifest} />
-        )}
-        {manifest.dayType === 'FRI_RECOMMEND' && (
-          <FridayRecommendShorts manifest={manifest} />
-        )}
-        {manifest.dayType === 'SAT_WEATHER' && (
-          <SaturdayWeatherShorts manifest={manifest} />
-        )}
-        {manifest.dayType === 'SUN_REVIEW' && (
-          <SundayReviewShorts manifest={manifest} />
+        {isWeeklyIntroActive && weeklyIntroScene ? (
+          <Sequence
+            from={weeklyIntroScene.startFrame}
+            durationInFrames={weeklyIntroScene.durationInFrames}
+          >
+            <WeeklyScheduleIntro
+              dayType={manifest.dayType}
+              episode={manifest.episode}
+            />
+          </Sequence>
+        ) : (
+          <>
+            {isTriviaDayType(manifest.dayType) && (
+              <TuesdayTriviaShorts manifest={manifest} />
+            )}
+            {manifest.dayType === 'FRI_RECOMMEND' && (
+              <FridayRecommendShorts manifest={manifest} />
+            )}
+            {manifest.dayType === 'SAT_WEATHER' && (
+              <SaturdayWeatherShorts manifest={manifest} />
+            )}
+            {manifest.dayType === 'SUN_REVIEW' && (
+              <SundayReviewShorts manifest={manifest} />
+            )}
+          </>
         )}
         <ShortsProgressBar />
       </div>
