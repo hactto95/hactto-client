@@ -16,6 +16,10 @@ import {
   PremiumInsightCard,
   type PremiumInsightData,
 } from '../../components/PremiumInsightCard';
+import {
+  PremiumSlipAnalysisSection,
+  type SlipGeometryAnalysis,
+} from '../../components/PremiumSlipAnalysisModal';
 
 export function History() {
   const location = useLocation();
@@ -33,6 +37,8 @@ export function History() {
     numbers: number[];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     analysis: any;
+    isPremium?: boolean;
+    geometry?: SlipGeometryAnalysis | null;
     insight?: PremiumInsightData | null;
     algorithmName?: string;
     episode: number;
@@ -164,10 +170,11 @@ export function History() {
                       제 {hist.episode}회차
                     </span>
                     <span className="rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold text-muted flex items-center gap-1.5">
-                      {activeSubTab === 'algorithm' &&
-                        isPremiumAlgorithm(hist.algorithm) && (
-                          <PremiumBadge showTooltip={false} />
-                        )}
+                      {((activeSubTab === 'algorithm' &&
+                        isPremiumAlgorithm(hist.algorithm)) ||
+                        (activeSubTab === 'personal' && hist.isPremium)) && (
+                        <PremiumBadge showTooltip={false} />
+                      )}
                       {activeSubTab === 'algorithm'
                         ? parseAlgorithmName(hist.algorithm)
                         : '개인 지정 조합'}
@@ -193,6 +200,8 @@ export function History() {
                         setSelectedAnalysis({
                           numbers: hist.numbers,
                           analysis: hist.analysis,
+                          isPremium: Boolean(hist.isPremium),
+                          geometry: hist.geometry || null,
                           insight: hist.insight || null,
                           algorithmName:
                             activeSubTab === 'algorithm'
@@ -246,7 +255,12 @@ export function History() {
             onClick={() => setSelectedAnalysis(null)}
           >
             <div
-              className="relative mx-auto my-auto w-full max-w-[680px]"
+              className={`relative mx-auto my-auto w-full ${
+                selectedAnalysis.type === 'personal' &&
+                selectedAnalysis.isPremium
+                  ? 'max-w-[780px]'
+                  : 'max-w-[680px]'
+              }`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-3 flex justify-end sticky top-0 z-10">
@@ -260,10 +274,22 @@ export function History() {
               </div>
 
               {selectedAnalysis.type === 'personal' ? (
-                <PersonalAnalysisCard
-                  numbers={selectedAnalysis.numbers}
-                  analysis={selectedAnalysis.analysis}
-                />
+                <div className="flex flex-col gap-4">
+                  {selectedAnalysis.isPremium &&
+                    selectedAnalysis.geometry &&
+                    selectedAnalysis.insight && (
+                      <PremiumSlipAnalysisSection
+                        gameLabel={`제 ${selectedAnalysis.episode}회 개인 분석`}
+                        numbers={selectedAnalysis.numbers}
+                        geometry={selectedAnalysis.geometry}
+                        insight={selectedAnalysis.insight}
+                      />
+                    )}
+                  <PersonalAnalysisCard
+                    numbers={selectedAnalysis.numbers}
+                    analysis={selectedAnalysis.analysis}
+                  />
+                </div>
               ) : (
                 <div className="flex flex-col gap-4">
                   {selectedAnalysis.insight && (
