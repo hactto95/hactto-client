@@ -17,6 +17,7 @@ import {
   PremiumInsightCard,
   type PremiumInsightData,
 } from '../../components/PremiumInsightCard';
+import { PremiumSlipAnalysisSection } from '../../components/PremiumSlipAnalysisModal';
 import { PaymentModal } from '../../components/PaymentModal';
 import type { LottoAnalysis } from '../../types';
 
@@ -50,10 +51,21 @@ export function Generate() {
   const [premiumAccess, setPremiumAccess] = useState<{
     gateEnabled: boolean;
     isSubscriber: boolean;
+    monthlyUsed?: number;
+    monthlyRemaining?: number;
+    monthlyLimit?: number;
+    slipAnalysisHon?: number;
     freeTrialUsed: number;
     freeTrialRemaining: number;
     freeTrialTotal: number;
   } | null>(null);
+  const [premiumGameFlags, setPremiumGameFlags] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentModalHighlight, setPaymentModalHighlight] = useState<
     'HON' | 'SUBSCRIPTION' | undefined
@@ -530,7 +542,26 @@ export function Generate() {
       next[gameIndex] = [];
       return next;
     });
+    setPremiumGameFlags((prev) => {
+      const next = [...prev];
+      next[gameIndex] = false;
+      return next;
+    });
   };
+
+  const handleTogglePremiumForGame = (gameIndex: number) => {
+    setPremiumGameFlags((prev) => {
+      const next = [...prev];
+      next[gameIndex] = !next[gameIndex];
+      return next;
+    });
+  };
+
+  const monthlyRemainingCount =
+    premiumAccess?.monthlyRemaining ?? premiumAccess?.freeTrialRemaining ?? 10;
+  const monthlyLimitCount =
+    premiumAccess?.monthlyLimit ?? premiumAccess?.freeTrialTotal ?? 10;
+  const slipAnalysisHonCost = premiumAccess?.slipAnalysisHon ?? 10;
 
   const handleAnalyzeClick = () => {
     const validGamesCount = selectedGames.filter(
@@ -561,24 +592,50 @@ export function Generate() {
           const prediction = selectedGames[i];
           if (prediction.length !== 6) continue;
 
-          const res = await fetch(
-            appendAuth(`${API_BASE_URL}/personal-analysis`),
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ prediction }),
-            },
-          );
-          if (!res.ok) {
-            const errData = await res.json();
-            throw new Error(errData.message || '번호 분석에 실패했습니다.');
-          }
-          const data = await res.json();
-          results.push({
-            originalIndex: i,
-            numbers: prediction,
-            analysis: data.data || data,
+          const isPremium = Boolean(premiumGameFlags[i]);
+          const endpoint = isPremium
+            ? `${API_BASE_URL}/personal-analysis/premium`
+            : `${API_BASE_URL}/personal-analysis`;
+
+          const res = await fetch(appendAuth(endpoint), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prediction }),
           });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const errCode = body?.code || body?.error?.code;
+            if (errCode === 'PREMIUM_SUBSCRIPTION_REQUIRED') {
+              setPaymentModalHighlight('SUBSCRIPTION');
+              setShowPaymentModal(true);
+            } else if (errCode === 'INSUFFICIENT_HON') {
+              setPaymentModalHighlight('HON');
+              setShowPaymentModal(true);
+            }
+            throw new Error(body.message || '번호 분석에 실패했습니다.');
+          }
+          const payload = body.data || body;
+          if (isPremium) {
+            if (payload.premiumAccess) {
+              setPremiumAccess(payload.premiumAccess);
+            }
+            results.push({
+              originalIndex: i,
+              isPremium: true,
+              numbers: payload.numbers || [...prediction].sort((a, b) => a - b),
+              analysis: payload.analysis,
+              geometry: payload.geometry,
+              insight: payload.insight,
+              chargedHon: payload.chargedHon ?? 0,
+            });
+          } else {
+            results.push({
+              originalIndex: i,
+              isPremium: false,
+              numbers: [...prediction].sort((a, b) => a - b),
+              analysis: payload,
+            });
+          }
         }
 
         setAnalyzedResults(results);
@@ -586,6 +643,7 @@ export function Generate() {
           'success',
           `${results.length}개의 예측 번호 분석이 완료되었습니다.`,
         );
+        fetchPremiumAccessStatus();
         checkIpStatus(true);
       } catch (err) {
         const error = err as Error;
@@ -612,6 +670,13 @@ export function Generate() {
             body: JSON.stringify({
               episode: latestEpisode + 1,
               prediction: current.numbers,
+              ...(current.isPremium
+                ? {
+                    isPremium: true,
+                    geometry: current.geometry,
+                    insight: current.insight,
+                  }
+                : {}),
             }),
           },
         );
@@ -631,6 +696,11 @@ export function Generate() {
           setSelectedGames((prev) => {
             const next = [...prev];
             next[current.originalIndex] = [];
+            return next;
+          });
+          setPremiumGameFlags((prev) => {
+            const next = [...prev];
+            next[current.originalIndex] = false;
             return next;
           });
         }
@@ -741,12 +811,17 @@ export function Generate() {
         <div className="flex justify-center items-stretch gap-2.5 py-2.5 w-full flex-wrap">
           {selectedGames.map((selectedNumbers, gameIndex) => {
             const isMobileActive = gameIndex === activeMobileGameIdx;
+            const isPremiumOn = Boolean(premiumGameFlags[gameIndex]);
             return (
               <div
                 key={gameIndex}
                 className={`${
                   isMobileActive ? 'flex' : 'hidden md:flex'
-                } w-full max-w-[300px] md:w-[180px] bg-[#faf8f2] border border-[#e0d9c3] border-t-[6px] border-t-[#c62828] rounded-[4px] pt-4 px-4 pb-3.5 md:px-3 md:pb-3 shadow-[0_6px_15px_rgba(0,0,0,0.35)] text-[#3e2723] font-mono relative overflow-hidden shrink-0 flex-col justify-between`}
+                } w-full max-w-[300px] md:w-[180px] bg-[#faf8f2] border ${
+                  isPremiumOn
+                    ? 'border-[#d97706] ring-2 ring-[#f59e0b]/45 border-t-[6px] border-t-[#d97706]'
+                    : 'border-[#e0d9c3] border-t-[6px] border-t-[#c62828]'
+                } rounded-[4px] pt-4 px-4 pb-3.5 md:px-3 md:pb-3 shadow-[0_6px_15px_rgba(0,0,0,0.35)] text-[#3e2723] font-mono relative overflow-hidden shrink-0 flex-col justify-between transition-all`}
               >
                 {/* Pink sidebar line pattern */}
                 <div className="absolute left-1 top-0 bottom-0 border-l border-dashed border-[#c62828]/15" />
@@ -754,8 +829,15 @@ export function Generate() {
 
                 <div>
                   {/* Header Text */}
-                  <div className="text-center mb-2.5 text-[0.88rem] md:text-[0.78rem] font-bold text-[#c62828] tracking-[0.5px]">
-                    HACTTO - GAME {String.fromCharCode(65 + gameIndex)}
+                  <div className="text-center mb-2.5 text-[0.88rem] md:text-[0.78rem] font-bold text-[#c62828] tracking-[0.5px] flex items-center justify-center gap-1">
+                    <span>
+                      HACTTO - GAME {String.fromCharCode(65 + gameIndex)}
+                    </span>
+                    {isPremiumOn && (
+                      <span className="px-1 py-0.5 rounded-[2px] bg-[#d97706] text-white text-[0.55rem] font-extrabold leading-none">
+                        PRO
+                      </span>
+                    )}
                   </div>
 
                   {/* Numbers Grid */}
@@ -819,6 +901,28 @@ export function Generate() {
                     </button>
                   </div>
 
+                  {/* PREMIUM Slip Analysis Toggle Section */}
+                  <div className="flex justify-between items-center">
+                    <span className="text-[0.74rem] md:text-[0.65rem] font-extrabold text-[#b45309]">
+                      PREMIUM
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isPremiumOn}
+                      onClick={() => handleTogglePremiumForGame(gameIndex)}
+                      disabled={isSaving || analyzing}
+                      title="ON 시 선택번호 분석하기에서 용지 선 연결 판독 + PREMIUM 정량 분석을 함께 실행합니다."
+                      className={`border rounded-[3px] md:rounded-[2px] px-2 py-1 md:px-1.5 md:py-0.5 text-[0.68rem] md:text-[0.58rem] font-extrabold tracking-tight transition-all cursor-pointer ${
+                        isPremiumOn
+                          ? 'bg-linear-to-r from-[#d97706] to-[#f59e0b] border-[#b45309] text-white shadow-sm'
+                          : 'bg-white border-[#d97706]/50 text-[#b45309] hover:bg-[#fef3c7]'
+                      }`}
+                    >
+                      {isPremiumOn ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
                   {/* Reset Section */}
                   <div className="flex justify-between items-center">
                     <span className="text-[0.76rem] md:text-[0.68rem] font-bold text-[#555]">
@@ -879,76 +983,160 @@ export function Generate() {
 
                 {/* HON Status Card */}
                 {(() => {
-                  const completedGameNames = selectedGames
+                  const completedEntries = selectedGames
                     .map((g, idx) =>
                       g.length === 6
-                        ? `GAME ${String.fromCharCode(65 + idx)}`
+                        ? {
+                            label: `GAME ${String.fromCharCode(65 + idx)}`,
+                            isPremium: Boolean(premiumGameFlags[idx]),
+                          }
                         : null,
                     )
-                    .filter(Boolean)
-                    .join(', ');
-                  const validGamesCount = selectedGames.filter(
-                    (game) => game.length === 6,
-                  ).length;
-                  const requiredHon = validGamesCount * 5;
+                    .filter(
+                      (item): item is { label: string; isPremium: boolean } =>
+                        item !== null,
+                    );
+
+                  const premiumEntries = completedEntries.filter(
+                    (e) => e.isPremium,
+                  );
+                  const basicEntries = completedEntries.filter(
+                    (e) => !e.isPremium,
+                  );
+                  const isSubscriber = Boolean(premiumAccess?.isSubscriber);
+                  const requiredHon = isSubscriber
+                    ? 0
+                    : basicEntries.length * 5 +
+                      premiumEntries.length * slipAnalysisHonCost;
                   const remainingHon = totalHon - requiredHon;
-                  const isInsufficient = totalHon < requiredHon;
+                  const isInsufficient =
+                    !isSubscriber && totalHon < requiredHon;
+                  const isMonthlyExceeded =
+                    Boolean(premiumAccess?.gateEnabled) &&
+                    !isSubscriber &&
+                    premiumEntries.length > monthlyRemainingCount;
 
                   return (
-                    <div className="bg-surface/80 rounded-xl p-3.5 mb-6 border border-glass-border flex flex-col gap-2 text-left">
-                      <div className="flex justify-between items-center text-[0.82rem]">
-                        <span className="text-muted">분석 대상 게임</span>
-                        <span className="font-bold text-primary-cyan">
-                          {completedGameNames}
-                        </span>
+                    <>
+                      <div className="bg-surface/80 rounded-xl p-3.5 mb-6 border border-glass-border flex flex-col gap-2 text-left">
+                        {premiumEntries.length > 0 && (
+                          <div className="flex justify-between items-center text-[0.82rem] gap-2">
+                            <span className="text-amber-400 font-bold flex items-center gap-1.5">
+                              <PremiumBadge />
+                              <span>분석 ({premiumEntries.length}게임)</span>
+                            </span>
+                            <span className="font-bold text-amber-400 text-right">
+                              {premiumEntries.map((e) => e.label).join(', ')}
+                            </span>
+                          </div>
+                        )}
+                        {basicEntries.length > 0 && (
+                          <div className="flex justify-between items-center text-[0.82rem] gap-2">
+                            <span className="text-muted font-semibold">
+                              기본 분석 ({basicEntries.length}게임)
+                            </span>
+                            <span className="font-bold text-primary-cyan text-right">
+                              {basicEntries.map((e) => e.label).join(', ')}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-center text-[0.85rem] border-t border-glass-border/40 pt-2">
+                          <span className="text-muted">현재 보유 HON</span>
+                          <span className="font-semibold text-main">
+                            {totalHon.toLocaleString()} HON
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center text-[0.85rem]">
+                          <span className="text-muted">차감 예정 HON</span>
+                          <span
+                            className={`font-bold ${
+                              isSubscriber
+                                ? 'text-amber-400'
+                                : 'text-primary-purple'
+                            }`}
+                          >
+                            {isSubscriber
+                              ? '0 HON (구독자 무료)'
+                              : `-${requiredHon} HON`}
+                          </span>
+                        </div>
+                        {!isSubscriber && (
+                          <div className="flex justify-between items-center text-[0.85rem] border-t border-glass-border/40 pt-2">
+                            <span className="text-muted">차감 후 잔여 HON</span>
+                            <span
+                              className={`font-bold ${
+                                isInsufficient ? 'text-error' : 'text-main'
+                              }`}
+                            >
+                              {Math.max(0, remainingHon).toLocaleString()} HON
+                            </span>
+                          </div>
+                        )}
+                        {premiumAccess?.gateEnabled &&
+                          !isSubscriber &&
+                          premiumEntries.length > 0 && (
+                            <div className="flex justify-between items-center text-[0.76rem] pt-1">
+                              <span className="text-dim">
+                                이번 달 PREMIUM 잔여 한도
+                              </span>
+                              <span
+                                className={`font-bold ${
+                                  isMonthlyExceeded
+                                    ? 'text-error'
+                                    : 'text-amber-400'
+                                }`}
+                              >
+                                {monthlyRemainingCount} / {monthlyLimitCount}회
+                              </span>
+                            </div>
+                          )}
+                        {isInsufficient && (
+                          <p className="text-[0.75rem] text-error font-medium mt-1 mb-0 text-center">
+                            ※ 보유 HON이 부족합니다.
+                          </p>
+                        )}
+                        {isMonthlyExceeded && (
+                          <p className="text-[0.75rem] text-error font-medium mt-1 mb-0 text-center">
+                            ※ 선택한 PREMIUM 게임 수({premiumEntries.length}
+                            개)가 이번 달 잔여 한도({monthlyRemainingCount}회)를
+                            초과했습니다.
+                          </p>
+                        )}
                       </div>
-                      <div className="flex justify-between items-center text-[0.85rem]">
-                        <span className="text-muted">현재 보유 HON</span>
-                        <span className="font-semibold text-main">
-                          {totalHon.toLocaleString()} HON
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center text-[0.85rem]">
-                        <span className="text-muted">차감 예정 HON</span>
-                        <span className="font-bold text-primary-purple">
-                          -{requiredHon} HON
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center text-[0.85rem] border-t border-glass-border/40 pt-2">
-                        <span className="text-muted">차감 후 잔여 HON</span>
-                        <span
-                          className={`font-bold ${
-                            isInsufficient ? 'text-error' : 'text-main'
-                          }`}
+
+                      <div className="flex gap-2.5 w-full">
+                        {isMonthlyExceeded ? (
+                          <button
+                            type="button"
+                            className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-r from-amber-500 to-yellow-500 text-slate-950 font-extrabold border-none rounded-lg cursor-pointer transition-all hover:brightness-105"
+                            onClick={() => {
+                              setShowConfirmModal(false);
+                              setPaymentModalHighlight('SUBSCRIPTION');
+                              setShowPaymentModal(true);
+                            }}
+                          >
+                            구독하고 무제한 이용하기
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-purple to-[#7c3aed] text-white shadow-[0_4px_15px_var(--primary-purple-glow)] font-semibold border-none rounded-lg cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
+                            onClick={handlePerformAnalysis}
+                          >
+                            분석하기
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn-neon btn-outline flex-1 p-0! h-[42px] flex items-center justify-center m-0 rounded-lg! cursor-pointer"
+                          onClick={() => setShowConfirmModal(false)}
                         >
-                          {Math.max(0, remainingHon).toLocaleString()} HON
-                        </span>
+                          취소
+                        </button>
                       </div>
-                      {isInsufficient && (
-                        <p className="text-[0.75rem] text-error font-medium mt-1 mb-0 text-center">
-                          ※ 보유 HON이 부족합니다.
-                        </p>
-                      )}
-                    </div>
+                    </>
                   );
                 })()}
-
-                <div className="flex gap-2.5 w-full">
-                  <button
-                    type="button"
-                    className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-purple to-[#7c3aed] text-white shadow-[0_4px_15px_var(--primary-purple-glow)] font-semibold border-none rounded-lg cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
-                    onClick={handlePerformAnalysis}
-                  >
-                    분석하기
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-neon btn-outline flex-1 p-0! h-[42px] flex items-center justify-center m-0 rounded-lg! cursor-pointer"
-                    onClick={() => setShowConfirmModal(false)}
-                  >
-                    취소
-                  </button>
-                </div>
               </div>
             </div>,
             document.body,
@@ -964,7 +1152,7 @@ export function Generate() {
                   setCurrentAnalysisIndex((prev) => Math.max(0, prev - 1))
                 }
                 disabled={currentAnalysisIndex === 0}
-                className={`hidden md:flex absolute left-[calc(50%-410px)] top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-glass-border text-[1.2rem] font-bold items-center justify-center z-[1010] transition-all duration-200 ${
+                className={`hidden md:flex absolute left-[calc(50%-460px)] top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-glass-border text-[1.2rem] font-bold items-center justify-center z-[1010] transition-all duration-200 ${
                   currentAnalysisIndex === 0
                     ? 'bg-surface text-dim/40 cursor-not-allowed shadow-none'
                     : 'bg-surface-hover text-main cursor-pointer shadow-glass hover:bg-surface-elevated'
@@ -974,10 +1162,10 @@ export function Generate() {
               </button>
 
               {/* Main Content Box */}
-              <div className="max-w-[680px] w-[94%] sm:w-[90%] max-h-[88dvh] overflow-y-auto relative mx-auto z-[1005] py-4 px-1">
+              <div className="max-w-[780px] w-[94%] sm:w-[90%] max-h-[88dvh] overflow-y-auto relative mx-auto z-[1005] py-4 px-1">
                 {/* Header Row: Contains Inline Mobile Pagination + Result Indicator (Center) and Close Button (Right) */}
                 <div className="flex justify-between sm:justify-center items-center relative mb-3 px-1 w-full">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={() =>
@@ -993,8 +1181,26 @@ export function Generate() {
                     >
                       &lt;
                     </button>
-                    <div className="text-muted text-[0.9rem] sm:text-[0.95rem] font-semibold">
-                      결과 {currentAnalysisIndex + 1} / {analyzedResults.length}
+                    <div className="flex items-center gap-2 text-muted text-[0.9rem] sm:text-[0.95rem] font-semibold">
+                      <span>
+                        결과 {currentAnalysisIndex + 1} /{' '}
+                        {analyzedResults.length}
+                      </span>
+                      <span className="text-xs font-bold text-main">
+                        GAME{' '}
+                        {String.fromCharCode(
+                          65 +
+                            (analyzedResults[currentAnalysisIndex]
+                              ?.originalIndex ?? currentAnalysisIndex),
+                        )}
+                      </span>
+                      {analyzedResults[currentAnalysisIndex]?.isPremium ? (
+                        <PremiumBadge />
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[0.68rem] font-bold bg-surface border border-glass-border text-muted">
+                          기본 분석
+                        </span>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -1047,6 +1253,21 @@ export function Generate() {
                   </button>
                 </div>
 
+                {analyzedResults[currentAnalysisIndex]?.isPremium &&
+                  analyzedResults[currentAnalysisIndex]?.geometry &&
+                  analyzedResults[currentAnalysisIndex]?.insight && (
+                    <PremiumSlipAnalysisSection
+                      gameLabel={`GAME ${String.fromCharCode(
+                        65 +
+                          (analyzedResults[currentAnalysisIndex]
+                            ?.originalIndex ?? currentAnalysisIndex),
+                      )}`}
+                      numbers={analyzedResults[currentAnalysisIndex].numbers}
+                      geometry={analyzedResults[currentAnalysisIndex].geometry}
+                      insight={analyzedResults[currentAnalysisIndex].insight}
+                    />
+                  )}
+
                 <PersonalAnalysisCard
                   numbers={analyzedResults[currentAnalysisIndex].numbers}
                   analysis={analyzedResults[currentAnalysisIndex].analysis}
@@ -1067,7 +1288,7 @@ export function Generate() {
                   )
                 }
                 disabled={currentAnalysisIndex === analyzedResults.length - 1}
-                className={`hidden md:flex absolute right-[calc(50%-410px)] top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-glass-border text-[1.2rem] font-bold items-center justify-center z-[1010] transition-all duration-200 ${
+                className={`hidden md:flex absolute right-[calc(50%-460px)] top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-glass-border text-[1.2rem] font-bold items-center justify-center z-[1010] transition-all duration-200 ${
                   currentAnalysisIndex === analyzedResults.length - 1
                     ? 'bg-surface text-dim/40 cursor-not-allowed shadow-none'
                     : 'bg-surface-hover text-main cursor-pointer shadow-glass hover:bg-surface-elevated'
@@ -1530,12 +1751,12 @@ export function Generate() {
                     <PremiumBadge />
                     <span className="text-xs font-bold text-amber-400">
                       {premiumAccess?.isSubscriber
-                        ? '정기 구독 혜택 적용 중 · 모든 PREMIUM 알고리즘 무제한 이용 가능'
+                        ? '정기 구독 혜택 적용 중 · 모든 PREMIUM 알고리즘 무제한 무료 이용 가능'
                         : premiumAccess?.gateEnabled
-                          ? premiumAccess.freeTrialRemaining > 0
-                            ? `PREMIUM 무료 체험 ${premiumAccess.freeTrialRemaining}/${premiumAccess.freeTrialTotal}회 남음`
-                            : '무료 체험 5회를 모두 사용하셨습니다 · 월간/연간 정기 구독 전용'
-                          : '고도화 수학·연결성 심층 분석 알고리즘'}
+                          ? monthlyRemainingCount > 0
+                            ? `비구독자 월간 PREMIUM 한도 ${monthlyRemainingCount}/${monthlyLimitCount}회 남음 (매월 1일 초기화)`
+                            : `이번 달 PREMIUM 이용 한도(${monthlyLimitCount}회)를 모두 사용하셨습니다 · 정기 구독 시 무제한 무료`
+                          : '고도화 수학·연결성 심층 분석 알고리즘 (5~15 HON)'}
                     </span>
                   </div>
                   <span className="text-[0.68rem] text-dim">
@@ -1549,13 +1770,6 @@ export function Generate() {
                   <span className="text-amber-400 font-bold">
                     구독자 무제한 무료 혜택이 적용됩니다. (0 HON)
                   </span>
-                ) : isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) &&
-                  premiumAccess?.gateEnabled &&
-                  premiumAccess.freeTrialRemaining > 0 ? (
-                  <span className="text-amber-400 font-bold">
-                    PREMIUM 무료 체험 적용 ({premiumAccess.freeTrialRemaining}회
-                    남음 · 0 HON)
-                  </span>
                 ) : (
                   <>
                     번호 생성 시{' '}
@@ -1563,6 +1777,14 @@ export function Generate() {
                       {currentAlgoComplexity} HON
                     </span>
                     이 차감됩니다.
+                    {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) &&
+                      premiumAccess?.gateEnabled &&
+                      monthlyRemainingCount > 0 && (
+                        <span className="text-amber-400 font-semibold ml-1.5">
+                          (이번 달 잔여 {monthlyRemainingCount}/
+                          {monthlyLimitCount}회)
+                        </span>
+                      )}
                   </>
                 )}
               </p>
@@ -1570,7 +1792,7 @@ export function Generate() {
               {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) &&
               premiumAccess?.gateEnabled &&
               !premiumAccess.isSubscriber &&
-              premiumAccess.freeTrialRemaining === 0 ? (
+              monthlyRemainingCount === 0 ? (
                 <button
                   className="btn-neon btn-cyan h-12"
                   onClick={() => {
@@ -1580,7 +1802,7 @@ export function Generate() {
                     });
                   }}
                 >
-                  월간/연간 구독하고 계속 이용하기
+                  월간/연간 구독하고 무제한 이용하기
                 </button>
               ) : (
                 <button

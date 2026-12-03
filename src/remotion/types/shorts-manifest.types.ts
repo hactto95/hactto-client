@@ -106,6 +106,22 @@ export interface ShortsReviewPayload {
   gameComparisons: ShortsGameMatchComparison[];
 }
 
+export interface ShortsWeatherMatchItem {
+  rank: number;
+  episode: number;
+  drawDate: string;
+  similarityPercent: number;
+  weather: {
+    minTemp: number;
+    maxTemp: number;
+    avgHumidity: number;
+    conditionLabel: string;
+    skyCode?: 'CLEAR' | 'PARTLY_CLOUDY' | 'OVERCAST';
+  };
+  winningNumbers: number[];
+  bonusNumber: number;
+}
+
 export interface ShortsWeatherPayload {
   episode: number;
   todayDate: string;
@@ -134,6 +150,8 @@ export interface ShortsWeatherPayload {
     tier?: 'PREMIUM' | 'STANDARD';
   };
   overlappingNumbers: number[];
+  topMatches?: ShortsWeatherMatchItem[];
+  topThreeCommonNumbers?: Array<{ number: number; count: number }>;
 }
 
 export interface ShortsManifest {
