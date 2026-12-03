@@ -138,6 +138,63 @@ export const PREMIUM_METRIC_LABELS: Record<
     guide:
       '값이 낮을수록(음수가 클수록) 연결성이 강하고 안정적인 저에너지 상태입니다.',
   },
+  avgPmi: {
+    label: '평균 상호정보량 (PMI)',
+    unit: '',
+    description:
+      '선택된 6개 번호(15개 쌍)의 과거 시간감쇠 동반출현 점별 상호정보량(PMI) 평균입니다.',
+    guide: '0보다 클수록 우연 기대치 대비 함께 등장한 빈도가 높은 조합입니다.',
+  },
+  avgLift: {
+    label: '평균 동반출현 Lift',
+    unit: 'x',
+    description:
+      '15개 번호 쌍의 독립 출현 확률 대비 실제 과거 동반출현 배율(Lift) 평균입니다.',
+    guide: '1.00x보다 클수록 양(+)의 동반출현 시너지가 존재합니다.',
+  },
+  avgPhi: {
+    label: '평균 파이 상관계수 (φ)',
+    unit: '',
+    description:
+      '2×2 분할표 기반 번호 쌍 간 이진 상관계수(Phi Coefficient)의 평균값입니다.',
+    guide:
+      '양(+)의 값일수록 두 번호가 같은 회차에 동반 출현하는 경향이 큽니다.',
+  },
+  totalMi: {
+    label: '총 상호정보량 (MI)',
+    unit: 'bits',
+    description:
+      '15개 번호 쌍이 공유하는 섀넌 상호정보량(Mutual Information)의 총합입니다.',
+    guide: '수치가 클수록 과거 당첨 이력상 번호 간 정보 결합도가 높습니다.',
+  },
+  tripletSupport: {
+    label: '3수 삼중항 지지도',
+    unit: '%',
+    description:
+      '조합 내 20개 3수 묶음(Triplet)이 과거 회차에서 시간감쇠 가중치 기준으로 동반 출현한 누적 지지도입니다.',
+    guide: '수치가 높을수록 3개 번호가 함께 등장했던 이력이 풍부합니다.',
+  },
+  bayesianLogScore: {
+    label: '베이지안 사후 로그점수',
+    unit: '',
+    description:
+      '개별 번호의 시간감쇠 주변확률과 쌍별 PMI를 결합한 베이지안 로그 우도 점수입니다.',
+    guide: '0에 가까울수록(덜 음수일수록) 사후 결합확률이 높은 조합입니다.',
+  },
+  graphDensity: {
+    label: '시너지 그래프 밀도',
+    unit: '%',
+    description:
+      '15개 번호 쌍 중 동반출현 Lift가 1.05x 이상인 유의미한 연결 간선(Edge)의 비율입니다.',
+    guide: '비율이 높을수록 조합 전체가 촘촘한 시너지 네트워크를 이룹니다.',
+  },
+  sumZScore: {
+    label: '합계 Z-Score',
+    unit: 'σ',
+    description:
+      '역대 당첨번호 평균 합계(138, 표준편차 31) 대비 현재 조합 합계의 표준화 편차입니다.',
+    guide: '-1.0σ ~ +1.0σ 구간일수록 역대 당첨번호의 중심 분포에 가깝습니다.',
+  },
   acceptanceRate: {
     label: 'MCMC 전이 수락률',
     unit: '%',
