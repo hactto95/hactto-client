@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../utils';
 import { LottoBall, LottoBalls } from '../../components/LottoBall';
+import { SpeedLottoCatcher } from '../../components/minigame/SpeedLottoCatcher';
 import { SEO } from '../../components/SEO';
 import {
   drawQuizSet,
@@ -121,7 +122,7 @@ const MINIGAME_LIST: MinigameMeta[] = [
     difficulty: '난이도 보통',
     playTime: '25초 제한',
     description:
-      '추첨 챔버에서 솟아오르는 로또 볼 중에서 오늘의 타겟 당첨번호 6개를 제한시간 25초 안에 빠르게 터치하여 포획하세요!',
+      '추첨 챔버 안에서 실시간으로 튕기며 움직이는 로또 볼 중 타겟 당첨번호 6개를 25초 안에 포획하세요! 잡을수록 속도가 빨라지고 콤보가 터집니다.',
     ruleSummary: '25초 이내에 타겟 볼 6개 모두 포획 시 클리어',
     accentClass: 'from-emerald-500/20 via-emerald-500/5 to-transparent',
     icon: (
@@ -232,13 +233,6 @@ function getBallDecadeRange(num: number): {
     max: 45,
     colorBadge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
   };
-}
-
-interface FloatingBall {
-  uid: string;
-  number: number;
-  xPercent: number;
-  yPercent: number;
 }
 
 export function Minigame() {
@@ -352,12 +346,7 @@ export function Minigame() {
   // 4. 스피드 로또 캐처 (CATCHER) 상태
   // =========================================================================
   const [catcherTargets, setCatcherTargets] = useState<number[]>([]);
-  const [catcherCaught, setCatcherCaught] = useState<number[]>([]);
-  const [catcherTimeLeftMs, setCatcherTimeLeftMs] = useState<number>(25000);
-  const [catcherBalls, setCatcherBalls] = useState<FloatingBall[]>([]);
-  const [catcherPenaltyFlash, setCatcherPenaltyFlash] =
-    useState<boolean>(false);
-  const catcherTimerRef = useRef<number | null>(null);
+  const [catcherSessionKey, setCatcherSessionKey] = useState<number>(0);
 
   const recommendedGame = getRecommendedGameOfToday(kstDate);
 
@@ -568,32 +557,6 @@ export function Minigame() {
     }
   }, []);
 
-  // 스피드 로또 캐처 볼 배열 생성 헬퍼
-  const spawnCatcherWave = useCallback(
-    (targets: number[], caught: number[]): FloatingBall[] => {
-      const remainingTargets = targets.filter((n) => !caught.includes(n));
-      const guaranteedTargets = remainingTargets.slice(0, 2);
-      const distractors = generateUniqueNumbers(14).filter(
-        (n) => !guaranteedTargets.includes(n),
-      );
-      const combined = [...guaranteedTargets, ...distractors.slice(0, 7)];
-
-      return combined.map((num, idx) => {
-        const col = idx % 3;
-        const row = Math.floor(idx / 3);
-        const jitterX = (Math.random() - 0.5) * 14;
-        const jitterY = (Math.random() - 0.5) * 12;
-        return {
-          uid: `${num}-${idx}-${Date.now()}-${Math.random()}`,
-          number: num,
-          xPercent: Math.min(86, Math.max(14, 22 + col * 28 + jitterX)),
-          yPercent: Math.min(84, Math.max(16, 22 + row * 28 + jitterY)),
-        };
-      });
-    },
-    [],
-  );
-
   // 게임 시작 / 재도전 초기화
   const startGame = useCallback(
     (gameType: MinigameType, customTheme?: QuizTheme) => {
@@ -654,19 +617,10 @@ export function Minigame() {
       } else if (gameType === 'CATCHER') {
         const targets = generateUniqueNumbers(6);
         setCatcherTargets(targets);
-        setCatcherCaught([]);
-        setCatcherTimeLeftMs(25000);
-        setCatcherPenaltyFlash(false);
-        setCatcherBalls(spawnCatcherWave(targets, []));
+        setCatcherSessionKey((prev) => prev + 1);
       }
     },
-    [
-      ballStatsList,
-      fetchStartTicket,
-      quizQuestions,
-      selectedQuizTheme,
-      spawnCatcherWave,
-    ],
+    [ballStatsList, fetchStartTicket, quizQuestions, selectedQuizTheme],
   );
 
   // 인게임 중 테마만 전환 (기존 activeTicket 유지, 티켓 API 중복 호출 방지)
@@ -839,44 +793,6 @@ export function Minigame() {
     ],
   );
 
-  // 스피드 로또 캐처 타이머 및 웨이브 갱신
-  useEffect(() => {
-    if (activeGame !== 'CATCHER' || gameResult !== null) return;
-
-    const tick = window.setInterval(() => {
-      setCatcherTimeLeftMs((prev) => {
-        if (prev <= 100) {
-          window.clearInterval(tick);
-          completeGame(
-            'LOSE',
-            'CATCHER',
-            `제한시간 25초가 종료되었습니다! (${catcherCaught.length} / 6개 포획)`,
-            catcherTargets,
-          );
-          return 0;
-        }
-        return prev - 100;
-      });
-    }, 100);
-
-    const wave = window.setInterval(() => {
-      setCatcherBalls(spawnCatcherWave(catcherTargets, catcherCaught));
-    }, 1600);
-
-    catcherTimerRef.current = tick;
-    return () => {
-      window.clearInterval(tick);
-      window.clearInterval(wave);
-    };
-  }, [
-    activeGame,
-    catcherCaught,
-    catcherTargets,
-    completeGame,
-    gameResult,
-    spawnCatcherWave,
-  ]);
-
   // =========================================================================
   // 게임 1: 로또 지식 퀴즈 핸들러
   // =========================================================================
@@ -1032,35 +948,6 @@ export function Minigame() {
         `5번의 추리 기회를 모두 사용했습니다. 정답 번호는 [${detectiveTargets.join(', ')}]번이었습니다!`,
         fullSix,
       );
-    }
-  };
-
-  // =========================================================================
-  // 게임 4: 스피드 로또 캐처 핸들러
-  // =========================================================================
-  const handleCatcherBallTap = (ball: FloatingBall) => {
-    if (gameResult) return;
-
-    if (catcherTargets.includes(ball.number)) {
-      if (catcherCaught.includes(ball.number)) return;
-      const nextCaught = [...catcherCaught, ball.number];
-      setCatcherCaught(nextCaught);
-
-      if (nextCaught.length === catcherTargets.length) {
-        completeGame(
-          'WIN',
-          'CATCHER',
-          `남은 시간 ${(catcherTimeLeftMs / 1000).toFixed(1)}초를 남기고 타겟 당첨볼 6개를 모두 포획했습니다!`,
-          catcherTargets,
-        );
-      } else {
-        setCatcherBalls(spawnCatcherWave(catcherTargets, nextCaught));
-      }
-    } else {
-      setCatcherPenaltyFlash(true);
-      window.setTimeout(() => setCatcherPenaltyFlash(false), 350);
-      setCatcherTimeLeftMs((prev) => Math.max(0, prev - 1500));
-      setCatcherBalls(spawnCatcherWave(catcherTargets, catcherCaught));
     }
   };
 
@@ -2145,88 +2032,13 @@ export function Minigame() {
               4. 스피드 로또 캐처 (CATCHER)
              ----------------------------------------------------------------- */}
           {activeGame === 'CATCHER' && !gameResult && (
-            <div className="mx-auto flex max-w-2xl flex-col gap-5">
-              {/* 상단 타겟 볼 & 타이머 */}
-              <div className="flex flex-col gap-3 rounded-2xl border border-glass-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-extrabold text-muted">
-                    포획해야 할 타겟 당첨번호 ({catcherCaught.length} / 6개
-                    완료)
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {catcherTargets.map((num) => {
-                      const isCaught = catcherCaught.includes(num);
-                      return (
-                        <div
-                          key={num}
-                          className={`relative transition-all ${
-                            isCaught
-                              ? 'scale-95 opacity-35 grayscale'
-                              : 'scale-105 rounded-full ring-2 ring-primary-cyan'
-                          }`}
-                        >
-                          <LottoBall number={num} size="sm" disableTooltip />
-                          {isCaught && (
-                            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-emerald-500/80 text-xs font-extrabold text-white">
-                              ✓
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-end gap-1">
-                  <span className="text-xs font-bold text-muted">
-                    남은 제한시간
-                  </span>
-                  <span
-                    className={`font-display text-2xl font-extrabold ${
-                      catcherTimeLeftMs <= 7000
-                        ? 'animate-pulse text-error'
-                        : 'text-primary-cyan'
-                    }`}
-                  >
-                    {(catcherTimeLeftMs / 1000).toFixed(1)}s
-                  </span>
-                </div>
-              </div>
-
-              {/* 추첨 챔버 터치 스테이지 */}
-              <div
-                className={`relative h-[340px] w-full overflow-hidden rounded-3xl border-2 transition-colors select-none sm:h-[380px] ${
-                  catcherPenaltyFlash
-                    ? 'border-error bg-error/10'
-                    : 'border-glass-border bg-gradient-to-b from-surface/90 to-card'
-                }`}
-              >
-                <div className="pointer-events-none absolute top-3 left-4 text-[0.72rem] font-semibold text-dim">
-                  타겟 번호만 터치하세요! (다른 번호 터치 시 -1.5초)
-                </div>
-
-                {catcherBalls.map((b) => {
-                  const isAlreadyCaught = catcherCaught.includes(b.number);
-                  if (isAlreadyCaught) return null;
-
-                  return (
-                    <button
-                      key={b.uid}
-                      type="button"
-                      onClick={() => handleCatcherBallTap(b)}
-                      style={{
-                        left: `${b.xPercent}%`,
-                        top: `${b.yPercent}%`,
-                        transform: 'translate(-50%, -50%)',
-                      }}
-                      className="absolute cursor-pointer rounded-full border-none bg-transparent p-1.5 transition-transform hover:scale-110 active:scale-90"
-                    >
-                      <LottoBall number={b.number} size="lg" disableTooltip />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <SpeedLottoCatcher
+              key={catcherSessionKey}
+              targets={catcherTargets}
+              onComplete={(status, summaryText, luckyNumbers) =>
+                completeGame(status, 'CATCHER', summaryText, luckyNumbers)
+              }
+            />
           )}
 
           {/* -----------------------------------------------------------------
