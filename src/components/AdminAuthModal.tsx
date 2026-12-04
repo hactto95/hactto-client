@@ -70,9 +70,14 @@ export function AdminAuthModal({ isOpen, onClose }: AdminAuthModalProps) {
             <input
               ref={inputRef}
               type="password"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
               value={adminKey}
-              onChange={(e) => setAdminKey(e.target.value)}
-              placeholder="Admin Key"
+              onChange={(e) =>
+                setAdminKey(e.target.value.replace(/\D/g, '').slice(0, 6))
+              }
+              placeholder="6자리 OTP"
               className="input-glow w-full box-border"
             />
             {adminError && (
