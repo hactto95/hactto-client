@@ -8,6 +8,9 @@ import { API_BASE_URL } from '../../utils';
 import { UserProfileModal } from '../../components/UserProfileModal';
 import { AiBadge } from '../../components/AiBadge';
 import { CustomSelect } from '../../components/CustomSelect';
+import { AiKnowhowMetaCard } from '../../components/AiKnowhowMetaCard';
+import { AiQuantReportView } from '../../components/AiQuantReportView';
+import { parseAiPostMetadata } from '../../types/aiPostMetadata';
 
 interface PostComment {
   id: number;
@@ -40,6 +43,8 @@ interface Post {
   isLiked?: boolean;
   isAdmin?: boolean;
   isAi?: boolean;
+  aiPostType?: 'WEEKLY_KNOWHOW' | 'QUANT_ANALYSIS' | null;
+  aiMetadata?: string | null;
   comments?: PostComment[];
   attachments?: {
     id: number;
@@ -59,7 +64,28 @@ const cleanMarkdownSyntax = (text: string) => {
     .replace(/^-{3,}\s*$/gm, '');
 };
 
-const renderContentWithImages = (content: string) => {
+const renderHighlightedDeltaText = (text: string) => {
+  const tokens = text.split(/(▲\([^)]+\)|▼\([^)]+\))/g);
+  return tokens.map((tok, i) => {
+    if (tok.startsWith('▲(')) {
+      return (
+        <span key={i} className="text-red-500 font-bold">
+          {tok}
+        </span>
+      );
+    }
+    if (tok.startsWith('▼(')) {
+      return (
+        <span key={i} className="text-blue-500 font-bold">
+          {tok}
+        </span>
+      );
+    }
+    return <React.Fragment key={i}>{tok}</React.Fragment>;
+  });
+};
+
+const renderContentWithImages = (content: string, highlightDeltas = false) => {
   const parts = content.split(/(!\[[^\]]*\]\([^)]+\))/g);
   return parts.map((part, index) => {
     const match = part.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
@@ -73,7 +99,12 @@ const renderContentWithImages = (content: string) => {
         />
       );
     }
-    return <span key={index}>{cleanMarkdownSyntax(part)}</span>;
+    const cleaned = cleanMarkdownSyntax(part);
+    return (
+      <span key={index}>
+        {highlightDeltas ? renderHighlightedDeltaText(cleaned) : cleaned}
+      </span>
+    );
   });
 };
 
@@ -1971,8 +2002,22 @@ export function Board() {
             </button>
           </div>
 
+          {(() => {
+            const parsedAiMeta = parseAiPostMetadata(activePost.aiMetadata);
+            if (parsedAiMeta?.type === 'WEEKLY_KNOWHOW') {
+              return <AiKnowhowMetaCard metadata={parsedAiMeta} />;
+            }
+            if (parsedAiMeta?.type === 'QUANT_ANALYSIS') {
+              return <AiQuantReportView metadata={parsedAiMeta} />;
+            }
+            return null;
+          })()}
+
           <p className="text-muted whitespace-pre-wrap leading-[1.6] text-[0.9rem] text-left">
-            {renderContentWithImages(activePost.content)}
+            {renderContentWithImages(
+              activePost.content,
+              activePost.aiPostType === 'QUANT_ANALYSIS',
+            )}
           </p>
 
           {activePost.isAi && (
