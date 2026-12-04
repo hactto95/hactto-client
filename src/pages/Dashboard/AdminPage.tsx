@@ -4,15 +4,148 @@ import { useApp } from '../../context/AppContext';
 import { API_BASE_URL, parseAlgorithmName } from '../../utils';
 import { Alert } from '../../components/Alert';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AdminPolicyManagement } from '../../components/AdminPolicyManagement';
 import { AdminYoutubeShortsTab } from '../../components/AdminYoutubeShortsTab';
 import { CustomSelect } from '../../components/CustomSelect';
 
-export function AdminPage() {
+const ALLOWED_ADMIN_TABS = [
+  'algo',
+  'system',
+  'AI_POSTS',
+  'YOUTUBE_SHORTS',
+  'notices',
+  'inquiries',
+  'users',
+  'NICKNAME_REPORTS',
+  'BANNED_WORDS',
+  'HON_EVENTS',
+  'NOTIFICATIONS',
+  'POLICIES',
+] as const;
+
+type AdminTab = (typeof ALLOWED_ADMIN_TABS)[number];
+
+function resolveWhitelistedTab(rawTab: string | null): AdminTab {
+  if (rawTab && (ALLOWED_ADMIN_TABS as readonly string[]).includes(rawTab)) {
+    return rawTab as AdminTab;
+  }
+  return 'algo';
+}
+
+function AdminMobileOtpGate() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { loadAdminData, adminError, setAdminError, showAlert } = useApp();
+  const [otpInput, setOtpInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const requestedTab = searchParams.get('tab');
+  const validTab =
+    requestedTab &&
+    (ALLOWED_ADMIN_TABS as readonly string[]).includes(requestedTab)
+      ? requestedTab
+      : null;
+
+  const handleOtpChange = (raw: string) => {
+    const digitsOnly = raw.replace(/\D/g, '').slice(0, 6);
+    setOtpInput(digitsOnly);
+    if (adminError) setAdminError('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otpInput.length !== 6) {
+      setAdminError('6자리 OTP 숫자를 입력해 주세요.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await loadAdminData(otpInput);
+      showAlert('success', '관리자 OTP 인증에 성공했습니다.');
+    } catch {
+      // Error state is handled by loadAdminData
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-[70vh] w-full flex items-center justify-center px-4 py-8">
+      <div className="glass-card w-full max-w-[380px] p-6 bg-card border border-primary-cyan/30 rounded-2xl flex flex-col gap-4 shadow-[0_8px_32px_0_rgba(0,240,255,0.1)]">
+        <div className="flex flex-col gap-1 text-left">
+          <span className="text-[0.72rem] font-bold text-primary-cyan uppercase tracking-wider">
+            Hactto Admin Access
+          </span>
+          <h2 className="m-0 text-xl font-extrabold text-main">
+            관리자 OTP 인증
+          </h2>
+          <p className="m-0 text-xs text-dim leading-relaxed">
+            Authenticator 앱의 6자리 OTP 코드를 입력하면 모바일에서도 바로
+            관리자 제어판에 진입할 수 있습니다.
+          </p>
+          {validTab && (
+            <div className="mt-1 text-[0.72rem] text-primary-cyan bg-primary-cyan/10 border border-primary-cyan/25 rounded-lg px-2.5 py-1.5">
+              인증 후 이동할 탭: <strong>{validTab}</strong>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <div>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              autoFocus
+              value={otpInput}
+              onChange={(e) => handleOtpChange(e.target.value)}
+              placeholder="000000"
+              disabled={submitting}
+              className="input-glow w-full box-border text-center text-2xl tracking-[0.45em] font-mono py-3"
+              aria-label="6자리 관리자 OTP"
+            />
+            {adminError && (
+              <div className="text-error text-xs mt-1.5 text-left">
+                {adminError}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || otpInput.length !== 6}
+            className="w-full py-3 bg-primary-cyan text-white border-none rounded-xl cursor-pointer font-bold text-sm hover:opacity-90 disabled:opacity-50 transition-opacity"
+          >
+            {submitting ? '인증 확인 중...' : 'OTP 인증 및 관리자 진입'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/home')}
+            className="w-full py-2.5 bg-surface hover:bg-surface-hover border border-glass-border text-dim hover:text-main rounded-xl cursor-pointer text-xs transition-colors"
+          >
+            홈으로 돌아가기
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function AdminPage() {
+  const { isAdminMode } = useApp();
+  if (!isAdminMode) {
+    return <AdminMobileOtpGate />;
+  }
+  return <AdminDashboardContent />;
+}
+
+function AdminDashboardContent() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
-    isAdminMode,
     adminKey,
     showAlert,
     appendAuth,
@@ -26,28 +159,24 @@ export function AdminPage() {
     navigate('/home');
   };
 
+  const [activeTab, setActiveTabState] = useState<AdminTab>(() =>
+    resolveWhitelistedTab(searchParams.get('tab')),
+  );
+
+  const setActiveTab = (tab: AdminTab) => {
+    setActiveTabState(tab);
+    setSearchParams({ tab }, { replace: true });
+  };
+
   useEffect(() => {
-    if (!isAdminMode) {
-      navigate('/home');
+    const paramTab = searchParams.get('tab');
+    if (paramTab) {
+      const resolved = resolveWhitelistedTab(paramTab);
+      if (resolved !== activeTab) {
+        setActiveTabState(resolved);
+      }
     }
-  }, [isAdminMode, navigate]);
-
-  if (!isAdminMode) return null;
-
-  const [activeTab, setActiveTab] = useState<
-    | 'algo'
-    | 'system'
-    | 'AI_POSTS'
-    | 'YOUTUBE_SHORTS'
-    | 'notices'
-    | 'inquiries'
-    | 'users'
-    | 'NICKNAME_REPORTS'
-    | 'BANNED_WORDS'
-    | 'HON_EVENTS'
-    | 'NOTIFICATIONS'
-    | 'POLICIES'
-  >('algo');
+  }, [searchParams]);
 
   const [notiTargetType, setNotiTargetType] = useState<'NICKNAME' | 'USER_ID'>(
     'NICKNAME',
@@ -336,6 +465,10 @@ export function AdminPage() {
   const [loadingAiPosts, setLoadingAiPosts] = useState(false);
   const [aiTargetRoundInput, setAiTargetRoundInput] = useState('');
   const [aiForceGenerate, setAiForceGenerate] = useState(false);
+  const [aiGenerateType, setAiGenerateType] = useState<
+    'WEEKLY_KNOWHOW' | 'QUANT_ANALYSIS'
+  >('WEEKLY_KNOWHOW');
+  const [aiModelOverride, setAiModelOverride] = useState('');
   const [generatingAiPost, setGeneratingAiPost] = useState(false);
   const [manualAiRound, setManualAiRound] = useState('');
   const [manualAiTitle, setManualAiTitle] = useState('');
@@ -384,6 +517,8 @@ export function AdminPage() {
           body: JSON.stringify({
             round: roundVal,
             force: aiForceGenerate,
+            aiPostType: aiGenerateType,
+            modelOverride: aiModelOverride.trim() || undefined,
           }),
         },
       );
@@ -1120,11 +1255,11 @@ export function AdminPage() {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      <div className="bg-primary-cyan/5 border border-primary-cyan/30 rounded-2xl p-6 shadow-[0_8px_32px_0_rgba(0,240,255,0.1)] flex flex-col flex-1 overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 overflow-hidden">
+      <div className="bg-primary-cyan/5 border border-primary-cyan/30 rounded-2xl p-3 sm:p-6 shadow-[0_8px_32px_0_rgba(0,240,255,0.1)] flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* Modal Header */}
-        <div className="flex justify-between items-center mb-4 shrink-0">
-          <h2 className="access-title text-[1.4rem] m-0 text-primary-cyan">
+        <div className="flex justify-between items-center mb-3 sm:mb-4 shrink-0">
+          <h2 className="access-title text-[1.15rem] sm:text-[1.4rem] m-0 text-primary-cyan">
             {'관리자 제어판'}
           </h2>
           <button
@@ -1592,20 +1727,54 @@ export function AdminPage() {
                       onSubmit={handleGenerateAiPost}
                       className="flex flex-col gap-3"
                     >
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAiGenerateType('WEEKLY_KNOWHOW')}
+                          disabled={generatingAiPost}
+                          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                            aiGenerateType === 'WEEKLY_KNOWHOW'
+                              ? 'bg-primary-cyan/20 text-primary-cyan border-primary-cyan'
+                              : 'bg-bg/50 text-dim border-glass-border hover:text-main'
+                          }`}
+                        >
+                          토요일 AI 노하우 (원픽+날씨)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAiGenerateType('QUANT_ANALYSIS')}
+                          disabled={generatingAiPost}
+                          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+                            aiGenerateType === 'QUANT_ANALYSIS'
+                              ? 'bg-primary-purple/20 text-primary-purple border-primary-purple'
+                              : 'bg-bg/50 text-dim border-glass-border hover:text-main'
+                          }`}
+                        >
+                          일요일 정량 분석 (AC·홀짝·차트)
+                        </button>
+                      </div>
                       <div className="flex flex-wrap items-center gap-2.5">
                         <input
                           type="number"
                           min="1"
-                          className="input-glow h-9 w-[220px] text-[0.82rem] px-3"
+                          className="input-glow h-9 w-full sm:w-[220px] text-[0.82rem] px-3"
                           placeholder={
                             aiLatestRound
-                              ? `회차 번호 (미입력 시 ${aiLatestRound}회)`
-                              : '회차 번호 (미입력 시 최신 회차)'
+                              ? `회차 번호 (미입력 시 자동)`
+                              : '회차 번호 (미입력 시 자동)'
                           }
                           value={aiTargetRoundInput}
                           onChange={(e) =>
                             setAiTargetRoundInput(e.target.value)
                           }
+                          disabled={generatingAiPost}
+                        />
+                        <input
+                          type="text"
+                          className="input-glow h-9 w-full sm:w-[200px] text-[0.82rem] px-3"
+                          placeholder="모델 오버라이드 (선택, 기본 gemini-4-hydrogen)"
+                          value={aiModelOverride}
+                          onChange={(e) => setAiModelOverride(e.target.value)}
                           disabled={generatingAiPost}
                         />
                         <label className="flex items-center gap-1.5 text-[0.78rem] text-muted cursor-pointer select-none">
@@ -1625,11 +1794,13 @@ export function AdminPage() {
                         <button
                           type="submit"
                           disabled={generatingAiPost}
-                          className="btn-submit h-9 px-4 text-[0.82rem] bg-primary-cyan text-white border-none font-bold rounded-lg cursor-pointer hover:opacity-90 disabled:opacity-50"
+                          className="btn-submit w-full sm:w-auto h-10 sm:h-9 px-4 text-[0.82rem] bg-primary-cyan text-white border-none font-bold rounded-lg cursor-pointer hover:opacity-90 disabled:opacity-50"
                         >
                           {generatingAiPost
-                            ? 'Gemini AI가 분석글 작성 중... (약 5~15초)'
-                            : 'AI 분석글 자동 생성 및 발행 실행'}
+                            ? 'Gemini AI가 분석글 작성 중... (최대 3회 시도)'
+                            : aiGenerateType === 'QUANT_ANALYSIS'
+                              ? '일요일 정량 분석 리포트 생성 및 발행'
+                              : '토요일 AI 노하우 글 생성 및 발행'}
                         </button>
                       </div>
                     </form>

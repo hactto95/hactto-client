@@ -31,7 +31,11 @@ const shouldBypassDefaultTimeout = (
   init?: RequestInit,
 ): boolean => {
   if (init?.body instanceof FormData) return true;
-  if (urlString.includes('/shorts') || urlString.includes('/upload')) {
+  if (
+    urlString.includes('/shorts') ||
+    urlString.includes('/upload') ||
+    urlString.includes('/ai-posts/generate')
+  ) {
     return true;
   }
   return false;
