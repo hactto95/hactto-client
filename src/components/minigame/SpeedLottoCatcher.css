@@ -1,0 +1,89 @@
+@keyframes catcher-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  45% {
+    transform: translate3d(6px, 0, 0);
+  }
+  70% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  88% {
+    transform: translate3d(3px, 0, 0);
+  }
+}
+
+@keyframes catcher-ball-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes catcher-particle-burst {
+  0% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(-50% + var(--dx, 0px)),
+        calc(-50% + var(--dy, 0px)),
+        0
+      )
+      scale(0.2);
+  }
+}
+
+@keyframes catcher-popup-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 4px, 0) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-50%, -8px, 0) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -36px, 0) scale(1);
+  }
+}
+
+.catcher-chamber-shake {
+  animation: catcher-shake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.catcher-ball-enter {
+  animation: catcher-ball-enter 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.catcher-particle {
+  animation: catcher-particle-burst 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.catcher-popup {
+  animation: catcher-popup-rise 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catcher-chamber-shake,
+  .catcher-ball-enter,
+  .catcher-particle,
+  .catcher-popup {
+    animation-duration: 0.01ms !important;
+  }
+}
