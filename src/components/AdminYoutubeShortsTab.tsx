@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '../utils';
+import { useApp } from '../context/AppContext';
 import { HacttoShortsPlayer } from '../remotion/HacttoShortsPlayer';
 import {
   isTriviaDayType,
@@ -223,6 +224,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
   appendAuth,
   showAlert,
 }) => {
+  const { showConfirm } = useApp();
   const [jobs, setJobs] = useState<YoutubeShortsJobRecord[]>([]);
   const [latestDrawnEpisode, setLatestDrawnEpisode] = useState<number | null>(
     null,
@@ -371,9 +373,13 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
   };
 
   const handleDeleteJob = async (jobId: string, title: string) => {
-    if (
-      !window.confirm(`정말 이 숏츠 에피소드를 삭제하시겠습니까?\n[${title}]`)
-    ) {
+    const confirmed = await showConfirm({
+      title: '숏츠 에피소드 삭제',
+      message: `정말 이 숏츠 에피소드를 삭제하시겠습니까?\n[${title}]`,
+      confirmLabel: '삭제',
+      variant: 'danger',
+    });
+    if (!confirmed) {
       return;
     }
 

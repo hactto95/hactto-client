@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 export interface CustomSelectOption {
   value: string;
   label: string;
+  labelClassName?: string;
 }
 
 export interface CustomSelectGroup {
@@ -88,8 +89,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         }}
         className={`w-full px-3 py-2 rounded-lg text-xs sm:text-[0.82rem] text-left flex items-center justify-between gap-2.5 cursor-pointer border-none transition-colors ${
           isSelected
-            ? 'bg-primary-cyan/15 text-primary-cyan font-bold'
-            : 'bg-transparent text-main font-medium hover:bg-surface-hover'
+            ? `bg-primary-cyan/15 font-bold ${opt.labelClassName || 'text-primary-cyan'}`
+            : `bg-transparent font-medium hover:bg-surface-hover ${opt.labelClassName || 'text-main'}`
         }`}
       >
         <span className="truncate">{opt.label}</span>
@@ -125,7 +126,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
             : 'border-glass-border hover:border-glass-border-strong text-main'
         } ${buttonClassName}`}
       >
-        <span className="truncate">{currentOption?.label ?? ''}</span>
+        <span className={`truncate ${currentOption?.labelClassName || ''}`}>
+          {currentOption?.label ?? ''}
+        </span>
         <svg
           className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
             open ? 'rotate-180 text-primary-cyan' : 'text-dim'

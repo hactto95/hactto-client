@@ -2,11 +2,13 @@
 import React, { useState, useEffect } from 'react';
 import DOMPurify from 'dompurify';
 import { API_BASE_URL } from '../utils';
+import { useApp } from '../context/AppContext';
 import { Alert } from './Alert';
 import { CustomSelect } from './CustomSelect';
 import type { AlertState } from '../types';
 
 export const AdminPolicyManagement: React.FC = () => {
+  const { showConfirm } = useApp();
   const [policyType, setPolicyType] = useState('privacy');
   const [version, setVersion] = useState('');
   const [content, setContent] = useState('');
@@ -116,7 +118,13 @@ export const AdminPolicyManagement: React.FC = () => {
 
   const handleDelete = async () => {
     if (selectedVersionId === 'new') return;
-    if (!confirm('정말로 이 정책 버전을 삭제하시겠습니까?')) return;
+    const confirmed = await showConfirm({
+      title: '정책 버전 삭제',
+      message: '정말로 이 정책 버전을 삭제하시겠습니까?',
+      confirmLabel: '삭제',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
 
     const token =
       localStorage.getItem('token') || sessionStorage.getItem('token');
