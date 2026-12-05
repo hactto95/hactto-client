@@ -9,6 +9,10 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import type { AlertState, SubscriptionStatus, LotteryBallStat } from '../types';
+import {
+  ConfirmDialog,
+  type ConfirmDialogOptions,
+} from '../components/ConfirmDialog';
 import { API_BASE_URL, fetchAndCacheAlgorithms } from '../utils';
 import { isTokenExpired, refreshAccessToken, useAuth } from './AuthContext';
 
@@ -57,6 +61,7 @@ interface AppContextType {
   alert: AlertState | null;
   setAlert: (alert: AlertState | null) => void;
   showAlert: (type: 'success' | 'error', text: string) => void;
+  showConfirm: (options: ConfirmDialogOptions | string) => Promise<boolean>;
   submitting: boolean;
   setSubmitting: (val: boolean) => void;
   checkIpStatus: (silent?: boolean) => Promise<void>;
@@ -133,6 +138,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // UI state
   const [alert, setAlert] = useState<AlertState | null>(null);
+  const [confirmState, setConfirmState] = useState<
+    (ConfirmDialogOptions & { isOpen: boolean }) | null
+  >(null);
+  const confirmResolverRef = useRef<((result: boolean) => void) | null>(null);
+
+  const showConfirm = useCallback(
+    (options: ConfirmDialogOptions | string): Promise<boolean> => {
+      const normalized: ConfirmDialogOptions =
+        typeof options === 'string' ? { message: options } : options;
+      return new Promise<boolean>((resolve) => {
+        confirmResolverRef.current = resolve;
+        setConfirmState({ ...normalized, isOpen: true });
+      });
+    },
+    [],
+  );
+
+  const handleConfirmResolve = useCallback((result: boolean) => {
+    setConfirmState(null);
+    const resolver = confirmResolverRef.current;
+    confirmResolverRef.current = null;
+    resolver?.(result);
+  }, []);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   // HON / Billing status states
@@ -888,6 +916,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         alert,
         setAlert,
         showAlert,
+        showConfirm,
         submitting,
         setSubmitting,
         checkIpStatus,
@@ -925,6 +954,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      <ConfirmDialog
+        isOpen={Boolean(confirmState?.isOpen)}
+        title={confirmState?.title}
+        message={confirmState?.message ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        cancelLabel={confirmState?.cancelLabel}
+        variant={confirmState?.variant}
+        onConfirm={() => handleConfirmResolve(true)}
+        onCancel={() => handleConfirmResolve(false)}
+      />
     </AppContext.Provider>
   );
 }

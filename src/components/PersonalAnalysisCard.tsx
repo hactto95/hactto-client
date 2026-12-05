@@ -6,17 +6,11 @@ import { BallHoverTooltip } from './BallHoverTooltip';
 interface PersonalAnalysisCardProps {
   numbers: number[]; // 선택한 6개 번호
   analysis: PersonalAnalysis; // 분석 결과
-  onSave?: () => void; // 정하기 버튼 콜백
-  isSaving?: boolean;
-  isSaved?: boolean; // 저장 완료 여부 (버튼 비활성)
 }
 
 export function PersonalAnalysisCard({
   numbers,
   analysis,
-  onSave,
-  isSaving = false,
-  isSaved = false,
 }: PersonalAnalysisCardProps) {
   const [hoveredNumbers, setHoveredNumbers] = useState<Set<number> | null>(
     null,
@@ -137,23 +131,6 @@ export function PersonalAnalysisCard({
             선택 번호 심층 분석 결과
           </h3>
         </div>
-        {onSave && (
-          <button
-            onClick={onSave}
-            disabled={isSaving || isSaved}
-            className={`action-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 ${
-              isSaved
-                ? 'bg-success/15 text-success border border-success/30 cursor-default shadow-none'
-                : 'bg-primary-cyan hover:bg-primary-cyan/90 text-white border-none cursor-pointer shadow-sm'
-            } ${isSaving ? 'opacity-70' : 'opacity-100'}`}
-          >
-            {isSaved
-              ? '✓ 저장 완료'
-              : isSaving
-                ? '저장 중...'
-                : '예측번호 저장하기'}
-          </button>
-        )}
       </div>
 
       {/* Lotto Balls Display */}

@@ -148,6 +148,7 @@ function AdminDashboardContent() {
   const {
     adminKey,
     showAlert,
+    showConfirm,
     appendAuth,
     alert,
     setIsSystemAnalyzing,
@@ -656,12 +657,14 @@ function AdminDashboardContent() {
   }, [handleAdminLogout, navigate]);
 
   const blockNicknameReport = async (id: string) => {
-    if (
-      !window.confirm(
+    const confirmed = await showConfirm({
+      title: '닉네임 금지어 등록',
+      message:
         '이 닉네임을 금지어로 등록하고, 해당 유저의 닉네임을 초기화하시겠습니까?',
-      )
-    )
-      return;
+      confirmLabel: '차단 및 초기화',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(
         appendAuth(`${API_BASE_URL}/manager/nickname-reports/${id}/block`),
@@ -679,7 +682,13 @@ function AdminDashboardContent() {
   };
 
   const rejectNicknameReport = async (id: string) => {
-    if (!window.confirm('신고를 반려하시겠습니까?')) return;
+    const confirmed = await showConfirm({
+      title: '신고 반려',
+      message: '신고를 반려하시겠습니까?',
+      confirmLabel: '반려',
+      variant: 'warning',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(
         appendAuth(`${API_BASE_URL}/manager/nickname-reports/${id}/reject`),
@@ -715,8 +724,13 @@ function AdminDashboardContent() {
   };
 
   const removeBannedWord = async (word: string) => {
-    if (!window.confirm(`'${word}' 단어를 금지어에서 삭제하시겠습니까?`))
-      return;
+    const confirmed = await showConfirm({
+      title: '금지어 삭제',
+      message: `'${word}' 단어를 금지어에서 삭제하시겠습니까?`,
+      confirmLabel: '삭제',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(
         appendAuth(

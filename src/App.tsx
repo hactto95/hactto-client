@@ -20,6 +20,7 @@ import { BallAnalysis } from './pages/Dashboard/BallAnalysis';
 import { Stats } from './pages/Dashboard/Stats';
 import { AnalysisCharts } from './pages/Dashboard/AnalysisCharts';
 import { Generate } from './pages/Dashboard/Generate';
+import { Analyze } from './pages/Dashboard/Analyze';
 import { LotteryDraw } from './pages/Dashboard/LotteryDraw';
 import { Minigame } from './pages/Dashboard/Minigame';
 import { History } from './pages/Dashboard/History';
@@ -158,6 +159,7 @@ function AppContent() {
           <Route path="/stats" element={<Stats />} />
           <Route path="/analysis-charts" element={<AnalysisCharts />} />
           <Route path="/generate" element={<Generate />} />
+          <Route path="/analyze" element={<Analyze />} />
           <Route path="/draw" element={<LotteryDraw />} />
           <Route path="/minigame" element={<Minigame />} />
           <Route path="/history" element={<History />} />

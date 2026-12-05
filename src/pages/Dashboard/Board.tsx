@@ -235,14 +235,14 @@ export function Board() {
         }),
       });
       if (res.ok) {
-        alert('닉네임 신고가 접수되었습니다.');
+        showAlert('success', '닉네임 신고가 접수되었습니다.');
       } else {
         const data = await res.json();
-        alert(`신고 실패: ${data.message}`);
+        showAlert('error', `신고 실패: ${data.message}`);
       }
     } catch (e) {
       console.error(e);
-      alert('신고 중 오류가 발생했습니다.');
+      showAlert('error', '신고 중 오류가 발생했습니다.');
     } finally {
       setNicknameToReport(null);
       setNicknameReportReason('');
@@ -1942,8 +1942,8 @@ export function Board() {
                                 a.click();
                                 a.remove();
                                 window.URL.revokeObjectURL(blobUrl);
-                              } catch (err) {
-                                alert('다운로드에 실패했습니다.');
+                              } catch {
+                                showAlert('error', '다운로드에 실패했습니다.');
                               }
                             };
 

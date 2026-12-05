@@ -59,13 +59,14 @@ export const SaveDrawModal: React.FC<SaveDrawModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // 예측번호 분석기로 보내기 (/generate -> 예측번호 분석 탭 GAME A)
+  // 예측번호 분석 페이지로 보내기 (/analyze GAME A)
   const handleSendToAnalyzer = () => {
     onClose();
-    navigate('/generate', {
+    navigate('/analyze', {
       state: {
-        tab: 'analyze',
         prefillGameA: sortedNumbers,
+        prefillSourceLabel:
+          `3D 추첨 (${LOTTO_MACHINES[machineModel].name})`.slice(0, 40),
       },
     });
   };
