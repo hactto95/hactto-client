@@ -37,7 +37,8 @@ const MENU_GROUPS = [
   {
     title: '예측 시스템',
     items: [
-      { path: '/generate', label: '예측번호 분석기' },
+      { path: '/generate', label: '예측번호 생성' },
+      { path: '/analyze', label: '예측번호 분석' },
       { path: '/draw', label: '예측번호 추첨기' },
     ],
   },
@@ -46,7 +47,7 @@ const MENU_GROUPS = [
     items: [{ path: '/minigame', label: '일일 로또 미니게임' }],
   },
   {
-    title: '마이페이지',
+    title: '보관함',
     items: [{ path: '/history', label: '내 당첨이력' }],
   },
   {
