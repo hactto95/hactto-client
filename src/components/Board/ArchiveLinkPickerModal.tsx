@@ -161,7 +161,7 @@ const ArchiveLinkPickerModalContent: React.FC<
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card w-full sm:max-w-[600px] max-h-[85vh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden text-left shadow-2xl border border-glass-border">
+      <div className="glass-card p-0! w-full sm:max-w-[600px] max-h-[85vh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden text-left shadow-2xl border border-glass-border">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-glass-border shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -247,7 +247,7 @@ const ArchiveLinkPickerModalContent: React.FC<
         </div>
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col gap-2.5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3 flex flex-col gap-2.5">
           {loading ? (
             <div className="py-12 text-center text-sm text-muted">
               보관함 목록을 불러오는 중...
@@ -274,7 +274,7 @@ const ArchiveLinkPickerModalContent: React.FC<
                   disabled={isDisabled}
                   onClick={() => toggleItem(item.itemKey)}
                   aria-pressed={isSelected}
-                  className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-3 rounded-2xl border text-left transition-all ${
+                  className={`w-full shrink-0 min-h-[44px] flex items-center gap-3 px-3.5 py-3 rounded-2xl border text-left transition-all ${
                     isSelected
                       ? 'bg-primary-cyan/10 border-primary-cyan/50 shadow-sm cursor-pointer'
                       : isDisabled

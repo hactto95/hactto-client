@@ -35,12 +35,12 @@
   --board-color-gray: #cbd5e1;
 
   /* Background Highlight Colors (WCAG AA with light text #f9fafb) */
-  --board-bg-yellow: rgba(234, 179, 8, 0.28);
-  --board-bg-green: rgba(34, 197, 94, 0.26);
-  --board-bg-blue: rgba(59, 130, 246, 0.3);
-  --board-bg-purple: rgba(168, 85, 247, 0.3);
-  --board-bg-red: rgba(239, 68, 68, 0.28);
-  --board-bg-gray: rgba(148, 163, 184, 0.24);
+  --board-bg-yellow: rgba(250, 204, 21, 0.36);
+  --board-bg-green: rgba(34, 197, 94, 0.34);
+  --board-bg-blue: rgba(59, 130, 246, 0.38);
+  --board-bg-purple: rgba(168, 85, 247, 0.38);
+  --board-bg-red: rgba(239, 68, 68, 0.36);
+  --board-bg-gray: rgba(148, 163, 184, 0.32);
 }
 
 /* Text Color Tokens */
@@ -71,8 +71,10 @@
 
 /* Background Highlight Tokens */
 .board-rich-content [data-bg] {
-  padding: 0 3px;
+  padding: 1px 4px;
   border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 .board-rich-content [data-bg="yellow"] {
   background-color: var(--board-bg-yellow);

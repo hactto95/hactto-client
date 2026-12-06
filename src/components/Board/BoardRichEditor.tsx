@@ -578,6 +578,12 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
       {/* ==================== TOOLBAR CONTAINER ==================== */}
       <div
         ref={toolbarRef}
+        onMouseDown={(e) => {
+          const tag = (e.target as HTMLElement).tagName;
+          if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+            e.preventDefault();
+          }
+        }}
         className="relative border-b border-glass-border bg-surface/70 rounded-t-2xl"
       >
         {/* ---------- DESKTOP TOOLBAR (>= sm) ---------- */}
