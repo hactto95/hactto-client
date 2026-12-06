@@ -3,12 +3,13 @@ import type { FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
+import { exportWinningNumbersCsv } from '../../utils/statsUtils';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import type { WinningNumber } from '../../types';
 
 export function Search() {
-  const { appendAuth } = useApp();
+  const { appendAuth, showAlert } = useApp();
   const [searchEpisode, setSearchEpisode] = useState('');
   const [searchResult, setSearchResult] = useState<WinningNumber | null>(null);
   const [searchError, setSearchError] = useState('');
@@ -114,14 +115,49 @@ export function Search() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight text-main sm:text-3xl">
-          역대 당첨번호 조회
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          원하는 회차를 검색하거나 최근 회차를 클릭해 상세 패턴 분석을
-          확인하세요.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-main sm:text-3xl">
+            역대 당첨번호 조회
+          </h1>
+          <p className="mt-1 text-xs text-muted sm:text-sm">
+            원하는 회차를 검색하거나 역대 추첨 결과를 클릭해 상세 분석을
+            확인하세요.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={allWinningNumbers.length === 0}
+          onClick={() => {
+            exportWinningNumbersCsv(
+              allWinningNumbers,
+              'hactto-winning-numbers',
+            );
+            showAlert(
+              'success',
+              `역대 당첨번호 ${allWinningNumbers.length}회차 CSV 파일을 다운로드했습니다.`,
+            );
+          }}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-glass-border bg-card px-3.5 py-2 text-xs font-bold text-main shadow-xs transition-colors hover:border-primary-cyan/40 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-primary-cyan"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>CSV 다운로드</span>
+        </button>
       </div>
 
       {/* Search Bar Bento Card */}

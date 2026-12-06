@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { getBallStyle, getTemperatureMeta } from '../../utils';
+import { exportBallStatsCsv } from '../../utils/statsUtils';
 import type { LotteryBallStat } from '../../types';
 
 const POSITION_LABELS = [
@@ -17,7 +18,7 @@ type TempFilter = 'ALL' | 'HOT' | 'WARM' | 'COLD';
 type SortOption = 'NUMBER' | 'COUNT_DESC' | 'SKIP_DESC';
 
 export function BallAnalysis() {
-  const { ballStatsList, ballStatsMap, refreshBallStats } = useApp();
+  const { ballStatsList, ballStatsMap, refreshBallStats, showAlert } = useApp();
   const [tempFilter, setTempFilter] = useState<TempFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('NUMBER');
   const [selectedBall, setSelectedBall] = useState<number | null>(null);
@@ -100,6 +101,33 @@ export function BallAnalysis() {
             )}
           </p>
         </div>
+
+        <button
+          type="button"
+          disabled={filteredAndSortedBalls.length === 0}
+          onClick={() => {
+            exportBallStatsCsv(filteredAndSortedBalls);
+            showAlert('success', '추첨 번호 분석 CSV 파일을 다운로드했습니다.');
+          }}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-glass-border bg-card px-3.5 py-2 text-xs font-bold text-main shadow-xs transition-colors hover:border-primary-cyan/40 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-primary-cyan"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>CSV 다운로드</span>
+        </button>
       </div>
 
       {/* Filter & Sort Controls */}

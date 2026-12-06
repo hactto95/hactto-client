@@ -1,76 +1,80 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp } from '../../context/AppContext';
 import {
-  API_BASE_URL,
-  parseAlgorithmName,
-  getAlgorithmDescription,
-  getBallStyle,
-} from '../../utils';
+  ResponsiveContainer,
+  ComposedChart,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
+import { useApp } from '../../context/AppContext';
+import { API_BASE_URL, parseAlgorithmName, getBallStyle } from '../../utils';
+import {
+  type AlgorithmOverviewItem,
+  CHART_SERIES_COLORS,
+  calcMovingAverage,
+  exportAlgorithmOverviewCsv,
+} from '../../utils/statsUtils';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { BallHoverTooltip } from '../../components/BallHoverTooltip';
-import { CustomSelect } from '../../components/CustomSelect';
+import { SEO } from '../../components/SEO';
+
+type SortKey =
+  | 'average'
+  | 'recentAverage'
+  | 'momentum'
+  | 'stdDev'
+  | 'bestScore'
+  | 'highScoreRate'
+  | 'sampleCount';
+
+interface HistoryPoint {
+  episode: number;
+  averageScore: number;
+}
 
 export function Stats() {
   const { appendAuth, showAlert } = useApp();
-  const [activeSubTab, setActiveSubTab] = useState<
-    'leaderboard' | 'weekly' | 'champion' | 'detail'
-  >('leaderboard');
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [algorithmTypes, setAlgorithmTypes] = useState<any[]>([]);
+  const [overview, setOverview] = useState<AlgorithmOverviewItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Tab 1: Overview States
-  const [leaderboard, setLeaderboard] = useState<
-    { algorithm: string; average: number }[]
-  >([]);
-  const [upcomingCounts, setUpcomingCounts] = useState<
-    { algorithm: string; count: number }[]
-  >([]);
-  const [overviewLoading, setOverviewLoading] = useState(true);
+  // Table sort state
+  const [sortKey, setSortKey] = useState<SortKey>('average');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
-  // Tab 2: Champion States
-  const [championData, setChampionData] = useState<{
-    prediction: {
-      id: number;
-      algorithm: string;
-      episode: number;
-      weights: number[];
-      numbers: number[];
-      reliabilityScore: number;
-    };
-    winningNumber: {
-      episode: number;
-      numbers: number[];
-    };
-  } | null>(null);
-  const [championLoading, setChampionLoading] = useState(false);
+  // Multi-algorithm comparison chart state
+  const [comparedAlgorithms, setComparedAlgorithms] = useState<string[]>([]);
+  const [historyPeriod, setHistoryPeriod] = useState<10 | 20 | 50>(20);
+  const [showMA5, setShowMA5] = useState(true);
+  const [historyByAlgo, setHistoryByAlgo] = useState<
+    Record<string, HistoryPoint[]>
+  >({});
+  const [historyLoading, setHistoryLoading] = useState(false);
 
-  // Tab 3: Detailed Trend States
-  const [selectedAlgorithm, setSelectedAlgorithm] =
-    useState<string>('MIN_COUNT');
-  const [historyData, setHistoryData] = useState<
-    { episode: number; averageScore: number }[]
-  >([]);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [hoveredPoint, setHoveredPoint] = useState<{
-    x: number;
-    y: number;
-    episode: number;
-    score: number;
-    index: number;
-  } | null>(null);
-  const lastChartPointerTypeRef = useRef<string>('mouse');
-
+  // Episode detail modal state
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [clickedPointData, setClickedPointData] = useState<any | null>(null);
   const [clickedPointLoading, setClickedPointLoading] = useState(false);
+
+  const getDisplayName = useCallback(
+    (algoCode: string) =>
+      parseAlgorithmName(
+        algorithmTypes.find((a) => a.type === algoCode) || algoCode,
+      ),
+    [algorithmTypes],
+  );
 
   // Prevent body scroll when modal is open
   useEffect(() => {
     const scrollContainer = document.querySelector(
       '.scroll-y-container',
-    ) as HTMLElement;
+    ) as HTMLElement | null;
     if (clickedPointLoading || clickedPointData) {
       document.body.style.overflow = 'hidden';
       if (scrollContainer) scrollContainer.style.overflowY = 'hidden';
@@ -84,19 +88,147 @@ export function Stats() {
     };
   }, [clickedPointLoading, clickedPointData]);
 
+  // Initial parallel fetch for unified dashboard
+  useEffect(() => {
+    const fetchAll = async () => {
+      setLoading(true);
+      try {
+        const [algoRes, overviewRes] = await Promise.all([
+          fetch(appendAuth(`${API_BASE_URL}/algorithms`)),
+          fetch(appendAuth(`${API_BASE_URL}/Analysis/overview`)),
+        ]);
+
+        if (algoRes.ok) {
+          const d = await algoRes.json();
+          setAlgorithmTypes(d.data || d || []);
+        }
+
+        let overviewList: AlgorithmOverviewItem[] = [];
+        if (overviewRes.ok) {
+          const d = await overviewRes.json();
+          overviewList = d.data || d || [];
+        } else {
+          // Graceful fallback to legacy /Analysis/averages if overview is not yet deployed
+          const avgRes = await fetch(
+            appendAuth(`${API_BASE_URL}/Analysis/averages`),
+          );
+          if (avgRes.ok) {
+            const d = await avgRes.json();
+            const legacy: { algorithm: string; average: number }[] =
+              d.data || d || [];
+            overviewList = legacy.map((item) => ({
+              algorithm: item.algorithm,
+              average: item.average,
+              recentAverage: item.average,
+              momentum: 0,
+              stdDev: 0,
+              bestScore: item.average,
+              worstScore: item.average,
+              sampleCount: 0,
+              episodeCount: 0,
+              highScoreRate: 0,
+              sparkline: [],
+            }));
+          }
+        }
+
+        setOverview(overviewList);
+        if (overviewList.length > 0) {
+          setComparedAlgorithms(
+            overviewList.slice(0, 2).map((item) => item.algorithm),
+          );
+        }
+      } catch (err) {
+        console.error('Stats overview fetch failed', err);
+        showAlert('error', '통계 데이터를 불러오지 못했습니다.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAll();
+  }, [appendAuth, showAlert]);
+
+  // Fetch multi-algorithm history whenever comparedAlgorithms or historyPeriod changes
+  useEffect(() => {
+    if (comparedAlgorithms.length === 0) return;
+
+    let cancelled = false;
+    const fetchHistories = async () => {
+      setHistoryLoading(true);
+      try {
+        const entries = await Promise.all(
+          comparedAlgorithms.map(async (algo) => {
+            const res = await fetch(
+              appendAuth(
+                `${API_BASE_URL}/Analysis/history?algorithm=${encodeURIComponent(algo)}&limit=${historyPeriod}`,
+              ),
+            );
+            if (!res.ok) return [algo, [] as HistoryPoint[]] as const;
+            const d = await res.json();
+            return [algo, (d.data || d || []) as HistoryPoint[]] as const;
+          }),
+        );
+        if (!cancelled) {
+          const map: Record<string, HistoryPoint[]> = {};
+          for (const [algo, points] of entries) {
+            map[algo] = points;
+          }
+          setHistoryByAlgo(map);
+        }
+      } catch (err) {
+        console.error('Multi-algorithm history fetch failed', err);
+      } finally {
+        if (!cancelled) setHistoryLoading(false);
+      }
+    };
+
+    fetchHistories();
+    return () => {
+      cancelled = true;
+    };
+  }, [comparedAlgorithms, historyPeriod, appendAuth]);
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setSortKey(key);
+      // Lower stdDev is better (more stable), default ascending for stdDev
+      setSortDir(key === 'stdDev' ? 'asc' : 'desc');
+    }
+  };
+
+  const toggleComparedAlgorithm = (algo: string) => {
+    setComparedAlgorithms((prev) => {
+      if (prev.includes(algo)) {
+        if (prev.length === 1) return prev; // Keep at least 1 selected
+        return prev.filter((a) => a !== algo);
+      }
+      if (prev.length >= 3) {
+        return [...prev.slice(1), algo];
+      }
+      return [...prev, algo];
+    });
+  };
+
   const handlePointClick = async (episode: number, algorithm: string) => {
     setClickedPointLoading(true);
     setClickedPointData(null);
     try {
       const res = await fetch(
         appendAuth(
-          `${API_BASE_URL}/Analysis/best?episode=${episode}&algorithm=${algorithm}`,
+          `${API_BASE_URL}/Analysis/best?episode=${episode}&algorithm=${encodeURIComponent(algorithm)}`,
         ),
       );
       if (res.ok) {
         const d = await res.json();
-        console.log('Stats point click data loaded:', d.data || d);
         setClickedPointData(d.data || d);
+      } else {
+        showAlert(
+          'error',
+          '해당 회차 최고 분석 점수 조합 정보를 불러오지 못했습니다.',
+        );
       }
     } catch (err) {
       console.error('Failed to fetch clicked episode best prediction', err);
@@ -109,1044 +241,656 @@ export function Stats() {
     }
   };
 
-  // Reset clicked details when algorithm or sub-tab changes
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setClickedPointData(null);
-    setHoveredPoint(null);
-  }, [activeSubTab, selectedAlgorithm]);
+  // Sorted table rows
+  const sortedOverview = useMemo(() => {
+    return [...overview].sort((a, b) => {
+      const diff = a[sortKey] - b[sortKey];
+      return sortDir === 'desc' ? -diff : diff;
+    });
+  }, [overview, sortKey, sortDir]);
 
-  // Mount logic to load overview data
-  useEffect(() => {
-    const fetchOverviewData = async () => {
-      setOverviewLoading(true);
-      try {
-        const algoRes = await fetch(appendAuth(`${API_BASE_URL}/algorithms`));
-        if (algoRes.ok) {
-          const d = await algoRes.json();
-          setAlgorithmTypes(d.data || d);
-        }
-
-        const avgRes = await fetch(
-          appendAuth(`${API_BASE_URL}/Analysis/averages`),
-        );
-        let leaderboardData = [];
-        if (avgRes.ok) {
-          const d = await avgRes.json();
-          leaderboardData = d.data || d;
-        }
-
-        const countRes = await fetch(
-          appendAuth(`${API_BASE_URL}/Analysis/upcoming-counts`),
-        );
-        let upcomingData = [];
-        if (countRes.ok) {
-          const d = await countRes.json();
-          upcomingData = d.data || d;
-        }
-
-        setLeaderboard(leaderboardData);
-        setUpcomingCounts(upcomingData);
-
-        // Auto-set the initial selected algorithm for Detailed Analysis
-        if (leaderboardData.length > 0) {
-          setSelectedAlgorithm(leaderboardData[0].algorithm);
-        }
-      } catch (err) {
-        console.error('Overview data fetch failed', err);
-        showAlert('error', '통계 데이터를 불러오지 못했습니다.');
-      } finally {
-        setOverviewLoading(false);
-      }
-    };
-
-    fetchOverviewData();
-  }, [appendAuth, showAlert]);
-
-  // Handle Tab Switch & Selected Algorithm Change
-  useEffect(() => {
-    const fetchChampionData = async () => {
-      setChampionLoading(true);
-      try {
-        const res = await fetch(
-          appendAuth(`${API_BASE_URL}/Analysis/latest-best`),
-        );
-        if (res.ok) {
-          const d = await res.json();
-          setChampionData(d.data ?? null);
-        }
-      } catch (err) {
-        console.error('Champion data fetch failed', err);
-        showAlert('error', '최고 분석 점수 데이터를 불러오지 못했습니다.');
-      } finally {
-        setChampionLoading(false);
-      }
-    };
-
-    const fetchHistoryData = async (algo: string) => {
-      setDetailLoading(true);
-      try {
-        const res = await fetch(
-          appendAuth(`${API_BASE_URL}/Analysis/history?algorithm=${algo}`),
-        );
-        if (res.ok) {
-          const d = await res.json();
-          setHistoryData(d.data || d);
-        }
-      } catch (err) {
-        console.error('History data fetch failed', err);
-        showAlert('error', '알고리즘 히스토리 데이터를 불러오지 못했습니다.');
-      } finally {
-        setDetailLoading(false);
-      }
-    };
-
-    if (activeSubTab === 'champion' && !championData) {
-      fetchChampionData();
-    } else if (activeSubTab === 'detail') {
-      fetchHistoryData(selectedAlgorithm);
-    }
-  }, [activeSubTab, selectedAlgorithm, championData, appendAuth, showAlert]);
-
-  // Rank badge mapping helper for Leaderboard
-  const getRankBadge = (index: number) => {
-    switch (index) {
-      case 0:
-        return {
-          text: '1ST',
-          badgeClass:
-            'text-amber-600 dark:text-[#ffd700] bg-[#ffd700]/15 border border-[#ffd700]/30',
-          scoreClass: 'text-amber-600 dark:text-[#ffd700]',
-          barClass:
-            'bg-linear-to-r from-surface to-[#ffd700] shadow-[0_0_8px_#ffd700]',
-        };
-      case 1:
-        return {
-          text: '2ND',
-          badgeClass:
-            'text-slate-600 dark:text-[#c0c0c0] bg-[#c0c0c0]/15 border border-[#c0c0c0]/30',
-          scoreClass: 'text-slate-600 dark:text-[#c0c0c0]',
-          barClass:
-            'bg-linear-to-r from-surface to-[#c0c0c0] shadow-[0_0_8px_#c0c0c0]',
-        };
-      case 2:
-        return {
-          text: '3RD',
-          badgeClass:
-            'text-amber-700 dark:text-[#cd7f32] bg-[#cd7f32]/15 border border-[#cd7f32]/30',
-          scoreClass: 'text-amber-700 dark:text-[#cd7f32]',
-          barClass:
-            'bg-linear-to-r from-surface to-[#cd7f32] shadow-[0_0_8px_#cd7f32]',
-        };
-      default:
-        return {
-          text: `${index + 1}TH`,
-          badgeClass: 'text-muted bg-surface-hover border border-glass-border',
-          scoreClass: 'text-muted',
-          barClass: 'bg-linear-to-r from-surface to-muted shadow-none',
-        };
-    }
-  };
-
-  // Render sub-tabs navigation
-  const renderSubTabs = () => {
-    const tabs = [
-      { id: 'leaderboard', label: '평균 분석 점수 순위' },
-      { id: 'weekly', label: '금주 생성 분포' },
-      { id: 'champion', label: '최고 분석 점수 조합' },
-      { id: 'detail', label: '상세 분석' },
-    ] as const;
-
-    return (
-      <div className="stats-sub-tabs inline-flex bg-surface border border-glass-border p-1 rounded-xl mb-6 gap-1 flex-wrap">
-        {tabs.map((tab) => {
-          const isActive = activeSubTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveSubTab(tab.id)}
-              className={`border-none font-sans text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-lg cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0 ${
-                isActive
-                  ? 'bg-card text-primary-cyan font-bold shadow-xs'
-                  : 'bg-transparent text-muted font-semibold hover:text-main'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-    );
-  };
-
-  // Render Leaderboard (평균 분석 점수 순위)
-  const renderLeaderboard = () => {
-    if (overviewLoading) {
-      return <p className="text-dim py-5">통계 데이터를 불러오는 중...</p>;
-    }
-
-    return (
-      <div className="flex flex-col gap-4 animate-[fadeIn_0.3s_ease-out]">
-        {/* Top 5 Leaderboard */}
-        <div>
-          <div className="flex flex-col gap-3">
-            {leaderboard.length === 0 ? (
-              <p className="text-dim text-[0.85rem]">
-                분석 가능한 알고리즘 결과가 없습니다.
-              </p>
-            ) : (
-              leaderboard.map((item, index) => {
-                const badge = getRankBadge(index);
-                return (
-                  <div
-                    key={item.algorithm}
-                    className="bento-card bento-card-interactive px-3.5 py-3.5 sm:px-5 sm:py-4 cursor-pointer"
-                    onClick={() => {
-                      setSelectedAlgorithm(item.algorithm);
-                      setActiveSubTab('detail');
-                    }}
-                  >
-                    <div className="flex justify-between items-center gap-2 mb-2.5">
-                      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                        <span
-                          className={`text-[0.7rem] max-[480px]:text-[0.62rem] font-extrabold px-1.5 py-0.5 rounded font-mono whitespace-nowrap shrink-0 ${badge.badgeClass}`}
-                        >
-                          {badge.text}
-                        </span>
-                        <span className="font-bold text-main text-sm sm:text-[0.95rem] truncate">
-                          {parseAlgorithmName(
-                            algorithmTypes.find(
-                              (a) => a.type === item.algorithm,
-                            ) || item.algorithm,
-                          )}
-                        </span>
-                      </div>
-                      <span
-                        className={`font-bold text-sm sm:text-base font-mono whitespace-nowrap shrink-0 ${badge.scoreClass}`}
-                      >
-                        {item.average.toFixed(2)} %
-                      </span>
-                    </div>
-
-                    <div className="w-full h-1.5 bg-surface-hover rounded-[3px] overflow-hidden">
-                      <div
-                        className={`h-full rounded-[3px] ${badge.barClass}`}
-                        style={{ width: `${item.average}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  // Render Weekly (금주 생성 분포)
-  const renderWeekly = () => {
-    if (overviewLoading) {
-      return <p className="text-dim py-5">통계 데이터를 불러오는 중...</p>;
-    }
-
-    const totalUpcomingGenerated = upcomingCounts.reduce(
-      (acc, c) => acc + c.count,
+  // Executive KPIs
+  const kpis = useMemo(() => {
+    const valid = overview.filter((item) => item.episodeCount > 0);
+    const pool = valid.length > 0 ? valid : overview;
+    const topAvg =
+      pool.length > 0
+        ? [...pool].sort((a, b) => b.average - a.average)[0]
+        : null;
+    const topMomentum =
+      pool.length > 0
+        ? [...pool].sort((a, b) => b.momentum - a.momentum)[0]
+        : null;
+    const mostStable =
+      pool.length > 0 ? [...pool].sort((a, b) => a.stdDev - b.stdDev)[0] : null;
+    const totalSamples = overview.reduce(
+      (acc, item) => acc + item.sampleCount,
       0,
     );
-    const maxUpcomingCount = Math.max(...upcomingCounts.map((c) => c.count), 1);
 
-    return (
-      <div className="flex flex-col gap-4 animate-[fadeIn_0.3s_ease-out]">
-        {/* Weekly Activity Counts Chart */}
-        <div className="bento-card p-4 sm:p-6">
-          <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
-            <h3 className="text-[1.05rem] font-semibold text-main flex items-center gap-2">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-primary-cyan shrink-0"
-              >
-                <line x1="18" y1="20" x2="18" y2="10"></line>
-                <line x1="12" y1="20" x2="12" y2="4"></line>
-                <line x1="6" y1="20" x2="6" y2="14"></line>
-              </svg>
-              금주 알고리즘 생성 횟수 분포
-            </h3>
-            <span className="text-xs bg-primary-purple/10 text-primary-purple px-2 py-0.5 rounded border border-primary-purple/20 whitespace-nowrap shrink-0">
-              총 {totalUpcomingGenerated}회 생성됨
-            </span>
-          </div>
+    return { topAvg, topMomentum, mostStable, totalSamples };
+  }, [overview]);
 
-          <div className="flex flex-col gap-3.5">
-            {[...upcomingCounts]
-              .sort((a, b) => b.count - a.count)
-              .map((c, index, sortedArr) => {
-                const percentage = (c.count / maxUpcomingCount) * 100;
-                const opacity =
-                  sortedArr.length > 1
-                    ? 1 - (index / (sortedArr.length - 1)) * 0.6
-                    : 1.0;
-                return (
-                  <div key={c.algorithm} className="flex flex-col gap-1.5">
-                    <div className="flex justify-between items-center gap-2 text-[0.8rem]">
-                      <span className="text-main font-medium min-w-0 truncate">
-                        {parseAlgorithmName(
-                          algorithmTypes.find((a) => a.type === c.algorithm) ||
-                            c.algorithm,
-                        )}
-                      </span>
-                      <span
-                        className="font-bold text-main transition-opacity duration-200 whitespace-nowrap shrink-0"
-                        style={{ opacity }}
-                      >
-                        {c.count}회
-                      </span>
-                    </div>
-                    <div
-                      className="w-full h-3.5 bg-surface-hover rounded overflow-hidden flex transition-opacity duration-200"
-                      style={{ opacity }}
-                    >
-                      <div
-                        className="h-full bg-linear-to-r from-primary-cyan/20 to-primary-purple rounded shadow-[0_0_8px_var(--primary-purple-glow)] transition-[width] duration-800 ease-in-out"
-                        style={{
-                          width: `${Math.max(percentage, c.count > 0 ? 5 : 0)}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  // Tab 2: Render Champion Prediction Combo (최고 분석 점수)
-  const renderChampion = () => {
-    if (championLoading) {
-      return (
-        <p className="text-dim py-5">
-          최고 분석 점수 번호 분석을 불러오는 중...
-        </p>
-      );
-    }
-    if (!championData) {
-      return (
-        <div className="text-center py-10 px-5 text-dim animate-[fadeIn_0.3s_ease-out]">
-          <p className="mb-3">
-            최근 회차의 데이터 분석 결과가 조회되지 않습니다.
-          </p>
-          <button
-            className="btn-neon btn-outline w-auto! inline-flex! px-4! py-2!"
-            onClick={() => setChampionData(null)}
-          >
-            새로고침
-          </button>
-        </div>
-      );
-    }
-
-    const { prediction, winningNumber } = championData;
-    const algoType =
-      typeof prediction.algorithm === 'object' && prediction.algorithm !== null
-        ? (prediction.algorithm as { type: string }).type
-        : prediction.algorithm;
-    const mainNumbers = winningNumber?.numbers?.slice(0, 6) ?? [];
-    const bonusNumber = winningNumber?.numbers?.[6];
-
-    const isMatched = (num: number) => mainNumbers.includes(num);
-    const isBonusMatched = (num: number) =>
-      bonusNumber !== undefined && bonusNumber === num;
-
-    return (
-      <div className="flex flex-col gap-5 animate-[fadeIn_0.3s_ease-out]">
-        <div className="stats-card champ-card bg-linear-to-br from-primary-cyan/[0.04] to-primary-purple/[0.04] border border-primary-cyan/20 p-4 sm:p-6 rounded-[20px] shadow-glass">
-          {/* Header Info */}
-          <div className="flex justify-between items-start gap-2 mb-5 border-b border-glass-border pb-4">
-            <div className="min-w-0">
-              <span className="inline-block text-xs bg-primary-cyan/15 text-primary-cyan px-2 py-0.5 rounded border border-primary-cyan/25 font-bold whitespace-nowrap shrink-0">
-                CHAMPION COMBO
-              </span>
-              <h3 className="text-[1.2rem] max-[480px]:text-[1.05rem] font-bold text-main mt-2 break-keep">
-                {winningNumber?.episode ?? prediction?.episode}회차 최고 분석
-                점수 예측
-              </h3>
-            </div>
-            <div className="text-right shrink-0">
-              <div className="text-[1.6rem] max-[480px]:text-[1.35rem] font-extrabold text-primary-cyan font-mono whitespace-nowrap drop-shadow-[0_0_10px_var(--primary-cyan-glow)]">
-                {prediction.reliabilityScore.toFixed(2)}%
-              </div>
-              <span className="text-[0.72rem] text-muted whitespace-nowrap">
-                분석 스코어
-              </span>
-            </div>
-          </div>
-
-          {/* Algorithm Info */}
-          <div className="text-[0.85rem] text-muted mb-6 flex flex-wrap justify-between items-center gap-2 bg-surface px-3.5 py-2.5 rounded-lg">
-            <span className="whitespace-nowrap shrink-0">적용 알고리즘</span>
-            <span className="text-main font-bold">
-              {parseAlgorithmName(
-                algorithmTypes.find((a) => a.type === algoType) || algoType,
-              )}
-            </span>
-          </div>
-
-          {/* 적용 알고리즘 설명 박스 */}
-          {(() => {
-            const algoObj = algorithmTypes.find((a) => a.type === algoType);
-            const desc = getAlgorithmDescription(algoObj || algoType);
-            if (!desc) return null;
-            return (
-              <div className="text-[0.78rem] text-muted bg-surface border border-dashed border-glass-border px-3.5 py-3 rounded-lg mb-6 text-left leading-[1.4]">
-                💡 <strong>알고리즘 설명:</strong> {desc}
-              </div>
-            );
-          })()}
-
-          {/* Prediction Numbers (Lotto Balls) */}
-          <div className="mb-6 text-left">
-            <div className="text-[0.8rem] text-dim mb-2 font-semibold">
-              생성된 예측번호
-            </div>
-            <div className="flex gap-2 flex-wrap items-center">
-              {prediction.numbers.slice(0, 6).map((num, i) => {
-                const matched = isMatched(num);
-                const bonusMatched = isBonusMatched(num);
-
-                return (
-                  <BallHoverTooltip key={i} ball={num}>
-                    <div
-                      className={`lotto-ball relative ${
-                        matched
-                          ? 'border-2! border-emerald-500! shadow-[0_0_15px_rgba(16,185,129,0.6)]!'
-                          : bonusMatched
-                            ? 'border-2! border-purple-400! shadow-[0_0_15px_rgba(192,132,252,0.6)]!'
-                            : 'border border-white/15'
-                      }`}
-                      style={getBallStyle(num)}
-                    >
-                      {num}
-                      {(matched || bonusMatched) && (
-                        <div
-                          className={`absolute -top-1 -right-1 text-white rounded-full w-3.5 h-3.5 flex items-center justify-center text-[8px] font-bold ${
-                            matched ? 'bg-emerald-500' : 'bg-purple-400'
-                          }`}
-                        >
-                          ✓
-                        </div>
-                      )}
-                    </div>
-                  </BallHoverTooltip>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Actual Winning Numbers */}
-          <div className="mb-6 text-left bg-surface border border-dashed border-glass-border p-3 sm:p-4 rounded-xl">
-            <div className="text-[0.8rem] text-dim mb-2 font-semibold">
-              실제 발표 당첨번호
-            </div>
-            <div className="flex gap-1 sm:gap-2 flex-nowrap items-center">
-              {winningNumber?.numbers ? (
-                <>
-                  {winningNumber.numbers.slice(0, 6).map((num, i) => (
-                    <BallHoverTooltip key={i} ball={num}>
-                      <div
-                        className="lotto-ball w-7! h-7! text-xs! sm:w-10! sm:h-10! sm:text-sm! shrink-0 opacity-85"
-                        style={getBallStyle(num)}
-                      >
-                        {num}
-                      </div>
-                    </BallHoverTooltip>
-                  ))}
-                  <div className="text-sm sm:text-[1.1rem] font-bold text-muted px-0.5 shrink-0">
-                    +
-                  </div>
-                  <BallHoverTooltip ball={winningNumber.numbers[6] ?? 0}>
-                    <div
-                      className="lotto-ball w-7! h-7! text-xs! sm:w-10! sm:h-10! sm:text-sm! shrink-0 opacity-85"
-                      style={getBallStyle(winningNumber.numbers[6] ?? 0)}
-                    >
-                      {winningNumber.numbers[6] ?? 0}
-                    </div>
-                  </BallHoverTooltip>
-                </>
-              ) : (
-                <div className="text-muted text-[0.85rem] py-1">
-                  당첨번호가 아직 발표되지 않았습니다.
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Prediction Weights Breakdown */}
-          {algoType.includes('WEIGHTS') && (
-            <div className="text-left">
-              <div className="text-[0.8rem] text-dim mb-2 font-semibold">
-                설정된 가중치 조합
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(() => {
-                  const weights = (prediction.weights || []).slice(0, 6);
-                  const maxWeight = Math.max(...weights, 1);
-                  const items = weights.map((w, idx) => ({
-                    val: w,
-                    label: `${idx + 1}구`,
-                  }));
-                  const sorted = [...items].sort((a, b) => b.val - a.val);
-
-                  return sorted.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-surface px-2.5 py-2 rounded-md border border-glass-border text-xs flex justify-between"
-                    >
-                      <span className="text-muted font-mono">{item.label}</span>
-                      <span
-                        className="text-primary-purple font-bold"
-                        style={{
-                          opacity: 0.35 + (item.val / maxWeight) * 0.65,
-                        }}
-                      >
-                        {item.val}%
-                      </span>
-                    </div>
-                  ));
-                })()}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  // Tab 3: Render Detailed Trend (에피소드별 분석 점수)
-  const renderDetail = () => {
-    if (detailLoading) {
-      return <p className="text-dim py-5">상세 통계 추이를 집계하는 중...</p>;
-    }
-
-    const getGroupKey = (type: string) => {
-      const parts = type.split('_');
-      return parts[parts.length - 1]; // 마지막 단어 (WEIGHTS, FREQUENCY 등)
-    };
-
-    const groupedLeaderboard: Record<string, typeof leaderboard> = {};
-    leaderboard.forEach((item) => {
-      const groupKey = getGroupKey(item.algorithm);
-      if (!groupedLeaderboard[groupKey]) {
-        groupedLeaderboard[groupKey] = [];
-      }
-      groupedLeaderboard[groupKey].push(item);
+  // Merged chart data for Recharts ComposedChart
+  const mergedChartData = useMemo(() => {
+    const episodeSet = new Set<number>();
+    comparedAlgorithms.forEach((algo) => {
+      (historyByAlgo[algo] || []).forEach((pt) => episodeSet.add(pt.episode));
     });
+    const episodes = Array.from(episodeSet).sort((a, b) => a - b);
 
-    const hasHistory = historyData.length > 0;
-    const scores = historyData.map((h) => h.averageScore);
-    const minScore = hasHistory ? Math.max(0, Math.min(...scores) - 5) : 0;
-    const maxScore = hasHistory ? Math.min(100, Math.max(...scores) + 5) : 100;
-    const finalMin =
-      minScore === maxScore ? Math.max(0, minScore - 10) : minScore;
-    const finalMax =
-      minScore === maxScore ? Math.min(100, maxScore + 10) : maxScore;
+    const primaryAlgo = comparedAlgorithms[0];
+    const primaryScores = episodes.map((ep) => {
+      const found = (historyByAlgo[primaryAlgo] || []).find(
+        (p) => p.episode === ep,
+      );
+      return found ? found.averageScore : NaN;
+    });
+    const validPrimaryScores = primaryScores.map((s) =>
+      Number.isNaN(s) ? 0 : s,
+    );
+    const ma5Values = calcMovingAverage(validPrimaryScores, 5);
 
-    // SVG Layout Configuration
-    const svgWidth = 520;
-    const svgHeight = 220;
-    const paddingLeft = 40;
-    const paddingRight = 20;
-    const paddingTop = 20;
-    const paddingBottom = 30;
-
-    const plotWidth = svgWidth - paddingLeft - paddingRight;
-    const plotHeight = svgHeight - paddingTop - paddingBottom;
-
-    // Map database points to SVG points
-    const points = historyData.map((item, idx) => {
-      const x = paddingLeft + (idx / (historyData.length - 1)) * plotWidth;
-      const range = finalMax - finalMin;
-      const ratio = range === 0 ? 0.5 : (item.averageScore - finalMin) / range;
-      const y = svgHeight - paddingBottom - ratio * plotHeight;
-      return {
-        x,
-        y,
-        episode: item.episode,
-        score: item.averageScore,
-        index: idx,
+    return episodes.map((ep, idx) => {
+      const row: Record<string, number | string | null> = {
+        episode: ep,
+        label: `${ep}회`,
       };
-    });
-
-    // Calculate dynamically to prevent tooltip overflow/horizontal scrollbar
-    const tooltipTranslateX = hoveredPoint
-      ? hoveredPoint.index === 0
-        ? '0%'
-        : hoveredPoint.index === points.length - 1
-          ? '-100%'
-          : '-50%'
-      : '-50%';
-
-    // Create Path String for the line
-    const linePath = points
-      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
-      .join(' ');
-
-    // Create Area Path String under the line
-    const areaPath = hasHistory
-      ? `${linePath} L ${points[points.length - 1].x} ${svgHeight - paddingBottom} L ${points[0].x} ${svgHeight - paddingBottom} Z`
-      : '';
-
-    // Stats calculations
-    const peakScore = hasHistory ? Math.max(...scores) : 0;
-    const lowestScore = hasHistory ? Math.min(...scores) : 0;
-    const avgScore = hasHistory
-      ? scores.reduce((a, b) => a + b, 0) / scores.length
-      : 0;
-
-    const getReliabilityColor = (score: number) => {
-      if (peakScore === lowestScore) return '#00f0ff';
-      const p = (score - lowestScore) / (peakScore - lowestScore);
-      let r, g, b;
-      if (p < 0.5) {
-        const t = p / 0.5;
-        r = Math.round(239 + t * (0 - 239));
-        g = Math.round(68 + t * (240 - 68));
-        b = Math.round(68 + t * (255 - 68));
+      comparedAlgorithms.forEach((algo) => {
+        const found = (historyByAlgo[algo] || []).find((p) => p.episode === ep);
+        row[algo] = found ? found.averageScore : null;
+      });
+      if (primaryAlgo && !Number.isNaN(primaryScores[idx])) {
+        row.__ma5 = ma5Values[idx];
       } else {
-        const t = (p - 0.5) / 0.5;
-        r = Math.round(0 + t * (16 - 0));
-        g = Math.round(240 + t * (185 - 240));
-        b = Math.round(255 + t * (129 - 255));
+        row.__ma5 = null;
       }
-      return `rgb(${r}, ${g}, ${b})`;
-    };
+      return row;
+    });
+  }, [comparedAlgorithms, historyByAlgo]);
 
+  const handleExportCsv = () => {
+    if (sortedOverview.length === 0) return;
+    exportAlgorithmOverviewCsv(sortedOverview, getDisplayName);
+    showAlert('success', '알고리즘 성과표 CSV 파일을 다운로드했습니다.');
+  };
+
+  const renderSortIndicator = (key: SortKey) => {
+    if (sortKey !== key) {
+      return <span className="ml-1 text-[0.65rem] opacity-35">↕</span>;
+    }
     return (
-      <div className="flex flex-col gap-5 animate-[fadeIn_0.3s_ease-out]">
-        {/* Selector Dropdown */}
-        <div className="stats-selector-container flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-3">
-          <span className="text-[0.9rem] text-main font-bold whitespace-nowrap">
-            상세 분석 알고리즘 선택
-          </span>
-          <CustomSelect
-            value={selectedAlgorithm}
-            onChange={(val) => setSelectedAlgorithm(val)}
-            align="right"
-            className="w-full sm:w-auto sm:min-w-[210px]"
-            buttonClassName="py-2 px-3.5 rounded-xl bg-modal text-xs sm:text-sm shadow-xs"
-            groups={Object.entries(groupedLeaderboard).map(
-              ([groupName, items]) => ({
-                label:
-                  groupName === 'WEIGHTS'
-                    ? '가중치 분석형'
-                    : groupName === 'FREQUENCY'
-                      ? '빈도 분석형'
-                      : '균형 분석형',
-                options: items.map((item) => ({
-                  value: item.algorithm,
-                  label: parseAlgorithmName(
-                    algorithmTypes.find((a) => a.type === item.algorithm) ||
-                      item.algorithm,
-                  ),
-                })),
-              }),
-            )}
-          />
-        </div>
-
-        {/* Custom SVG Line Chart Container */}
-        <div className="bento-card p-5 sm:p-6 relative">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
-            <div className="text-left">
-              <span className="text-[0.78rem] text-dim uppercase tracking-[0.05em]">
-                RELIABILITY TREND (LAST 20 ROUNDS)
-              </span>
-              <h4 className="text-base font-bold text-main">
-                회차별 분석 점수 변동 추이
-              </h4>
-            </div>
-
-            {/* Sticky Summary Action Bar for Touch & Quick Inspection (Zero Clipping) */}
-            {hasHistory && (
-              <div className="flex items-center justify-between sm:justify-end gap-2.5 rounded-xl border border-glass-border bg-surface px-3 py-2 text-xs">
-                {hoveredPoint ? (
-                  <>
-                    <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
-                      <span className="font-bold text-main">
-                        제 {hoveredPoint.episode}회
-                      </span>
-                      <span
-                        className="font-mono font-extrabold"
-                        style={{
-                          color: getReliabilityColor(hoveredPoint.score),
-                        }}
-                      >
-                        {hoveredPoint.score.toFixed(2)}%
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePointClick(
-                          hoveredPoint.episode,
-                          selectedAlgorithm,
-                        )
-                      }
-                      className="cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/15 px-2.5 py-1 text-[0.72rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan hover:text-white whitespace-nowrap shrink-0"
-                    >
-                      상세 조합 보기 →
-                    </button>
-                  </>
-                ) : (
-                  <span className="text-[0.72rem] text-dim">
-                    포인트를 탭하거나 클릭하면 해당 회차 최고 조합을 볼 수
-                    있습니다
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          {!hasHistory ? (
-            <div className="h-[220px] flex items-center justify-center text-dim text-[0.85rem]">
-              해당 알고리즘에 대한 과거 분석 결과 데이터가 존재하지 않습니다.
-            </div>
-          ) : (
-            <div className="relative">
-              <svg
-                width="100%"
-                height={svgHeight}
-                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                className="overflow-visible"
-              >
-                <defs>
-                  {/* Gradient for area fill under line */}
-                  <linearGradient id="area-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="0%"
-                      stopColor="var(--primary-cyan)"
-                      stopOpacity="0.15"
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="var(--primary-cyan)"
-                      stopOpacity="0.0"
-                    />
-                  </linearGradient>
-
-                  {/* Filter for glowing line effect */}
-                  <filter
-                    id="glow"
-                    x="-20%"
-                    y="-20%"
-                    width="140%"
-                    height="140%"
-                  >
-                    <feGaussianBlur stdDeviation="4" result="blur" />
-                    <feComposite
-                      in="SourceGraphic"
-                      in2="blur"
-                      operator="over"
-                    />
-                  </filter>
-                </defs>
-
-                {/* Grid Lines & Y-axis ticks */}
-                {[0, 0.25, 0.5, 0.75, 1].map((val, idx) => {
-                  const y = svgHeight - paddingBottom - val * plotHeight;
-                  const scoreLabel = Math.round(
-                    finalMin + val * (finalMax - finalMin),
-                  );
-                  return (
-                    <g key={idx}>
-                      <line
-                        x1={paddingLeft}
-                        y1={y}
-                        x2={svgWidth - paddingRight}
-                        y2={y}
-                        stroke="var(--border-glass-color)"
-                        strokeDasharray="3 3"
-                      />
-                      <text
-                        x={paddingLeft - 8}
-                        y={y + 4}
-                        fill={getReliabilityColor(scoreLabel)}
-                        fontSize="9px"
-                        fontFamily="monospace"
-                        textAnchor="end"
-                        className="font-semibold"
-                      >
-                        {scoreLabel}%
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* X-axis ticks (episodes) */}
-                {points.map((p, idx) => {
-                  // Only display label for first, last, and every 4th node to avoid overlap
-                  const showLabel =
-                    idx === 0 || idx === points.length - 1 || idx % 4 === 0;
-                  if (!showLabel) return null;
-
-                  return (
-                    <g key={idx}>
-                      <line
-                        x1={p.x}
-                        y1={svgHeight - paddingBottom}
-                        x2={p.x}
-                        y2={svgHeight - paddingBottom + 5}
-                        stroke="var(--border-glass-strong)"
-                      />
-                      <text
-                        x={p.x}
-                        y={svgHeight - paddingBottom + 18}
-                        fill="var(--text-dim)"
-                        fontSize="9px"
-                        fontFamily="monospace"
-                        textAnchor="middle"
-                      >
-                        {p.episode}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* Area under the line */}
-                <path d={areaPath} fill="url(#area-grad)" />
-
-                {/* Core Line Plot */}
-                <path
-                  d={linePath}
-                  fill="none"
-                  stroke="var(--primary-cyan)"
-                  strokeWidth="2.5"
-                />
-                <path
-                  d={linePath}
-                  fill="none"
-                  stroke="var(--primary-cyan)"
-                  strokeWidth="5"
-                  filter="url(#glow)"
-                  opacity="0.4"
-                />
-
-                {/* Interactive Data Nodes */}
-                {points.map((p, idx) => {
-                  const isHovered = hoveredPoint?.index === idx;
-                  return (
-                    <g key={idx}>
-                      {/* Visual Dot */}
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r={isHovered ? '6' : '3.5'}
-                        fill={
-                          isHovered
-                            ? 'var(--bg-elevated)'
-                            : 'var(--primary-cyan)'
-                        }
-                        stroke={
-                          isHovered
-                            ? getReliabilityColor(p.score)
-                            : 'var(--bg-dark)'
-                        }
-                        strokeWidth={isHovered ? '3' : '1.5'}
-                        className="transition-[r,stroke-width] duration-150 ease-in-out"
-                      />
-
-                      {/* Invisible Hover Area (larger hitbox) */}
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r="16"
-                        fill="transparent"
-                        className="cursor-pointer"
-                        onPointerEnter={(e) => {
-                          lastChartPointerTypeRef.current = e.pointerType;
-                          if (e.pointerType === 'mouse') {
-                            setHoveredPoint(p);
-                          }
-                        }}
-                        onPointerLeave={(e) => {
-                          if (e.pointerType === 'mouse') {
-                            setHoveredPoint(null);
-                          }
-                        }}
-                        onPointerDown={(e) => {
-                          lastChartPointerTypeRef.current = e.pointerType;
-                        }}
-                        onClick={() => {
-                          if (lastChartPointerTypeRef.current !== 'mouse') {
-                            if (hoveredPoint?.episode === p.episode) {
-                              handlePointClick(p.episode, selectedAlgorithm);
-                            } else {
-                              setHoveredPoint(p);
-                            }
-                          } else {
-                            handlePointClick(p.episode, selectedAlgorithm);
-                          }
-                        }}
-                      />
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {/* HTML Absolute Tooltip */}
-              {hoveredPoint && (
-                <div
-                  className="absolute bg-modal backdrop-blur-md px-3 py-1.5 rounded-lg pointer-events-none z-[2] text-[0.78rem] text-center whitespace-nowrap"
-                  style={{
-                    left: `${(hoveredPoint.x / svgWidth) * 100}%`,
-                    top: `${hoveredPoint.y - 48}px`,
-                    transform: `translateX(${tooltipTranslateX})`,
-                    border: `1px solid ${getReliabilityColor(hoveredPoint.score)}`,
-                    boxShadow: `0 5px 15px rgba(0, 0, 0, 0.25), 0 0 10px ${getReliabilityColor(hoveredPoint.score)}55`,
-                  }}
-                >
-                  <div className="text-muted text-[0.68rem]">
-                    {hoveredPoint.episode}회차
-                  </div>
-                  <div className="font-bold text-main">
-                    분석 점수:{' '}
-                    <span
-                      className="font-mono font-bold"
-                      style={{
-                        color: getReliabilityColor(hoveredPoint.score),
-                      }}
-                    >
-                      {hoveredPoint.score.toFixed(2)}%
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* KPI Summaries */}
-        <div className="stats-kpi-container grid grid-cols-3 gap-2 sm:gap-2.5">
-          <div className="bg-surface border border-glass-border py-3 px-1.5 sm:px-2 rounded-xl text-center">
-            <div className="kpi-label text-[0.66rem] sm:text-[0.72rem] text-dim mb-1 break-keep">
-              최고 분석 점수 (PEAK)
-            </div>
-            <div className="kpi-value text-[1rem] sm:text-[1.1rem] font-extrabold text-success">
-              {peakScore.toFixed(1)}%
-            </div>
-          </div>
-          <div className="bg-surface border border-glass-border py-3 px-1.5 sm:px-2 rounded-xl text-center">
-            <div className="kpi-label text-[0.66rem] sm:text-[0.72rem] text-dim mb-1 break-keep">
-              평균 분석 점수 (AVG)
-            </div>
-            <div className="kpi-value text-[1rem] sm:text-[1.1rem] font-extrabold text-primary-cyan">
-              {avgScore.toFixed(1)}%
-            </div>
-          </div>
-          <div className="bg-surface border border-glass-border py-3 px-1.5 sm:px-2 rounded-xl text-center">
-            <div className="kpi-label text-[0.66rem] sm:text-[0.72rem] text-dim mb-1 break-keep">
-              최저 분석 점수 (LOW)
-            </div>
-            <div className="kpi-value text-[1rem] sm:text-[1.1rem] font-extrabold text-error">
-              {lowestScore.toFixed(1)}%
-            </div>
-          </div>
-        </div>
-
-        {/* Description Info */}
-        <div className="bg-surface border border-glass-border p-4 rounded-xl text-[0.82rem] text-muted leading-[1.5] text-left">
-          💡 <strong>분석 점수(Analysis Score)란?</strong>
-          <div className="mt-1">
-            각 회차별로 실제 발표된 당첨 번호 분포와 해당 알고리즘의 예측 번호가
-            수학적으로 얼마나 근사했는지를 나타내는 점수입니다. 100%에
-            가까울수록 실제 당첨 분포와 높은 연관성을 가짐을 의미합니다.
-          </div>
-        </div>
-      </div>
+      <span className="ml-1 text-[0.65rem] text-primary-cyan">
+        {sortDir === 'desc' ? '↓' : '↑'}
+      </span>
     );
   };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[380px] flex-col items-center justify-center gap-3">
+        <div className="h-11 w-11 animate-spin rounded-full border-[3px] border-primary-cyan/15 border-t-primary-cyan" />
+        <p className="text-sm font-medium text-muted">
+          알고리즘 퀀트 통계를 집계하고 있습니다...
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col">
-      <div className="mb-4">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-main tracking-tight m-0">
-          알고리즘 분석 통계 대시보드
-        </h1>
-        <p className="text-sm text-dim mt-1.5 m-0">
-          당첨 데이터 분포 시뮬레이션 분석 정보 및 다가오는 회차의 생성 통계를
-          제공합니다.
-        </p>
+    <div className="flex flex-col gap-6 pb-8 text-main">
+      <SEO
+        title="알고리즘 통계"
+        description="Hactto AI 로또 알고리즘별 평균 신뢰도, 최근 10회 모멘텀, 안정성(표준편차), 시계열 비교 차트 및 주간 생성 분포를 한눈에 확인하세요."
+      />
+
+      {/* 1. Header Bar */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full border border-primary-cyan/25 bg-primary-cyan/10 px-2.5 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
+              QUANT ANALYTICS
+            </span>
+            <span className="inline-flex items-center rounded-full border border-glass-border bg-surface px-2.5 py-0.5 text-[0.7rem] font-medium text-muted">
+              과거 회차 기반 통계 · 매 추첨은 독립시행
+            </span>
+          </div>
+          <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-main sm:text-3xl">
+            알고리즘 통계 대시보드
+          </h1>
+          <p className="mt-1 text-xs text-muted sm:text-sm">
+            알고리즘별 누적 평균, 최근 10회 모멘텀, 안정성(표준편차)과 회차별
+            추이를 단일 화면에서 비교 분석합니다.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={sortedOverview.length === 0}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-glass-border bg-card px-3.5 py-2 text-xs font-bold text-main shadow-xs transition-colors hover:border-primary-cyan/40 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-primary-cyan"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>CSV 다운로드</span>
+        </button>
       </div>
 
-      {/* Sub tabs navigation */}
-      {renderSubTabs()}
+      {/* 2. Executive 4-KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            평균 신뢰도 1위
+          </div>
+          <div className="mt-1.5 font-mono text-xl font-extrabold text-primary-cyan sm:text-2xl tabular-nums">
+            {kpis.topAvg ? `${kpis.topAvg.average.toFixed(2)}%` : '-'}
+          </div>
+          <div className="mt-1 truncate text-xs font-semibold text-main">
+            {kpis.topAvg
+              ? getDisplayName(kpis.topAvg.algorithm)
+              : '데이터 없음'}
+          </div>
+        </div>
 
-      {/* Selected Tab rendering */}
-      {activeSubTab === 'leaderboard' && renderLeaderboard()}
-      {activeSubTab === 'weekly' && renderWeekly()}
-      {activeSubTab === 'champion' && renderChampion()}
-      {activeSubTab === 'detail' && renderDetail()}
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            최근 10회 모멘텀 1위
+          </div>
+          <div
+            className={`mt-1.5 font-mono text-xl font-extrabold sm:text-2xl tabular-nums ${
+              kpis.topMomentum && kpis.topMomentum.momentum >= 0
+                ? 'text-emerald-500'
+                : 'text-rose-500'
+            }`}
+          >
+            {kpis.topMomentum
+              ? `${kpis.topMomentum.momentum >= 0 ? '+' : ''}${kpis.topMomentum.momentum.toFixed(2)}%p`
+              : '-'}
+          </div>
+          <div className="mt-1 truncate text-xs font-semibold text-main">
+            {kpis.topMomentum
+              ? getDisplayName(kpis.topMomentum.algorithm)
+              : '데이터 없음'}
+          </div>
+        </div>
 
-      {/* Modal Popup */}
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            최고 안정성 (최저 σ)
+          </div>
+          <div className="mt-1.5 font-mono text-xl font-extrabold text-primary-purple sm:text-2xl tabular-nums">
+            {kpis.mostStable ? `±${kpis.mostStable.stdDev.toFixed(2)}` : '-'}
+          </div>
+          <div className="mt-1 truncate text-xs font-semibold text-main">
+            {kpis.mostStable
+              ? getDisplayName(kpis.mostStable.algorithm)
+              : '데이터 없음'}
+          </div>
+        </div>
+
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            총 누적 분석 샘플
+          </div>
+          <div className="mt-1.5 font-mono text-xl font-extrabold text-main sm:text-2xl tabular-nums">
+            {kpis.totalSamples.toLocaleString()}건
+          </div>
+          <div className="mt-1 truncate text-xs font-semibold text-muted">
+            활성 알고리즘 {overview.length}종 집계
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Sortable Algorithm Quant Comparison Table */}
+      <div className="bento-card overflow-hidden p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-main sm:text-lg">
+              알고리즘 성과 비교표
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              행을 클릭하면 아래 시계열 비교 차트에 최대 3개 알고리즘을 동시에
+              오버레이합니다.
+            </p>
+          </div>
+          <span className="rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-[0.72rem] font-semibold text-muted">
+            비교 선택: {comparedAlgorithms.length} / 3
+          </span>
+        </div>
+
+        {sortedOverview.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">
+            분석 가능한 알고리즘 통계가 아직 없습니다.
+          </p>
+        ) : (
+          <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[780px] border-collapse text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-glass-border text-[0.72rem] font-bold text-muted">
+                  <th className="py-2.5 pr-3">순위</th>
+                  <th className="py-2.5 pr-3">알고리즘</th>
+                  <th className="py-2.5 px-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('average')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit hover:text-main"
+                    >
+                      전체 평균{renderSortIndicator('average')}
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('recentAverage')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit hover:text-main"
+                    >
+                      최근 10회{renderSortIndicator('recentAverage')}
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('momentum')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit hover:text-main"
+                    >
+                      모멘텀(Δ){renderSortIndicator('momentum')}
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('stdDev')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit hover:text-main"
+                    >
+                      안정성(σ){renderSortIndicator('stdDev')}
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('bestScore')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit hover:text-main"
+                    >
+                      최고점{renderSortIndicator('bestScore')}
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('highScoreRate')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit hover:text-main"
+                    >
+                      50점+ 비율{renderSortIndicator('highScoreRate')}
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort('sampleCount')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-inherit hover:text-main"
+                    >
+                      샘플{renderSortIndicator('sampleCount')}
+                    </button>
+                  </th>
+                  <th className="py-2.5 pl-3 text-right">최근 12회 추이</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-glass-border/60">
+                {sortedOverview.map((row, idx) => {
+                  const selectedIdx = comparedAlgorithms.indexOf(row.algorithm);
+                  const isSelected = selectedIdx !== -1;
+                  const seriesColor = isSelected
+                    ? CHART_SERIES_COLORS[
+                        selectedIdx % CHART_SERIES_COLORS.length
+                      ]
+                    : '#06b6d4';
+
+                  return (
+                    <tr
+                      key={row.algorithm}
+                      onClick={() => toggleComparedAlgorithm(row.algorithm)}
+                      className={`cursor-pointer transition-colors hover:bg-surface-hover/70 ${
+                        isSelected ? 'bg-primary-cyan/[0.04]' : ''
+                      }`}
+                    >
+                      <td className="py-3 pr-3 font-mono text-xs font-extrabold">
+                        <span
+                          className={`inline-flex w-9 justify-center rounded px-1.5 py-0.5 ${
+                            idx === 0
+                              ? 'border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : idx === 1
+                                ? 'border border-slate-400/30 bg-slate-400/15 text-slate-600 dark:text-slate-300'
+                                : idx === 2
+                                  ? 'border border-orange-500/30 bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                                  : 'bg-surface text-muted'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-glass-border"
+                            style={{
+                              backgroundColor: isSelected
+                                ? seriesColor
+                                : 'transparent',
+                            }}
+                          />
+                          <span className="font-bold text-main">
+                            {getDisplayName(row.algorithm)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono font-bold text-main tabular-nums">
+                        {row.average.toFixed(2)}%
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono font-semibold text-main tabular-nums">
+                        {row.recentAverage.toFixed(2)}%
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono font-bold tabular-nums">
+                        <span
+                          className={`inline-flex rounded px-1.5 py-0.5 text-[0.72rem] ${
+                            row.momentum > 0
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              : row.momentum < 0
+                                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                                : 'bg-surface text-muted'
+                          }`}
+                        >
+                          {row.momentum >= 0 ? '+' : ''}
+                          {row.momentum.toFixed(2)}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono text-muted tabular-nums">
+                        ±{row.stdDev.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono font-semibold text-primary-cyan tabular-nums">
+                        {row.bestScore.toFixed(1)}%
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono text-muted tabular-nums">
+                        {row.highScoreRate.toFixed(1)}%
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono text-muted tabular-nums">
+                        {row.sampleCount.toLocaleString()}
+                      </td>
+                      <td className="py-2 pl-3">
+                        <div className="ml-auto h-7 w-24">
+                          {row.sparkline.length > 1 ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={row.sparkline}>
+                                <Line
+                                  type="monotone"
+                                  dataKey="score"
+                                  stroke={seriesColor}
+                                  strokeWidth={2}
+                                  dot={false}
+                                  isAnimationActive={false}
+                                />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          ) : (
+                            <div className="flex h-full items-center justify-end text-[0.7rem] text-dim">
+                              -
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Multi-Algorithm Recharts Trend Comparison */}
+      <div className="bento-card p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-main sm:text-lg">
+              회차별 신뢰도 시계열 비교
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              차트 포인트를 클릭하면 첫 번째 선택 알고리즘의 해당 회차 최고 분석
+              조합을 확인할 수 있습니다.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* MA5 Toggle with Hover Tooltip */}
+            <div className="group relative inline-flex">
+              <button
+                type="button"
+                onClick={() => setShowMA5((prev) => !prev)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  showMA5
+                    ? 'border-primary-cyan/40 bg-primary-cyan/12 text-primary-cyan'
+                    : 'border-glass-border bg-surface text-muted hover:text-main'
+                }`}
+              >
+                <span>MA5 추세선</span>
+                <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-current text-[0.6rem] leading-none opacity-75">
+                  ?
+                </span>
+              </button>
+              <div className="pointer-events-none absolute right-0 bottom-full z-30 mb-2 w-64 rounded-xl border border-glass-border bg-card/95 p-3 text-left text-[0.72rem] leading-relaxed text-muted opacity-0 shadow-xl backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 sm:left-1/2 sm:right-auto sm:-translate-x-1/2">
+                <div className="mb-1 font-bold text-main">
+                  MA5 (5회 이동평균선)
+                </div>
+                최근 5개 회차 점수의 평균을 이어 그린 추세선입니다. 단기 회차별
+                변동(노이즈)을 완화해 알고리즘 성과가 상승·하락 중인지 쉽게
+                파악할 수 있습니다.
+              </div>
+            </div>
+
+            {/* Period Selector */}
+            <div className="inline-flex rounded-xl border border-glass-border bg-surface p-0.5">
+              {([10, 20, 50] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setHistoryPeriod(p)}
+                  className={`cursor-pointer rounded-lg border-none px-2.5 py-1 text-xs font-bold transition-all ${
+                    historyPeriod === p
+                      ? 'bg-card text-primary-cyan shadow-xs'
+                      : 'bg-transparent text-muted hover:text-main'
+                  }`}
+                >
+                  최근 {p}회
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Active Compared Algorithm Chips */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {comparedAlgorithms.map((algo, idx) => (
+            <button
+              key={algo}
+              type="button"
+              onClick={() => toggleComparedAlgorithm(algo)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-glass-border bg-surface px-3 py-1 text-xs font-bold text-main transition-colors hover:bg-surface-hover"
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{
+                  backgroundColor:
+                    CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length],
+                }}
+              />
+              <span>{getDisplayName(algo)}</span>
+              {comparedAlgorithms.length > 1 && (
+                <span className="ml-0.5 text-muted">×</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Chart Area */}
+        <div className="h-[290px] w-full sm:h-[340px]">
+          {historyLoading ? (
+            <div className="flex h-full items-center justify-center text-sm text-muted">
+              시계열 데이터를 불러오는 중...
+            </div>
+          ) : mergedChartData.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-sm text-muted">
+              표시할 회차 히스토리 데이터가 없습니다.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={mergedChartData}
+                margin={{ top: 10, right: 16, left: -12, bottom: 5 }}
+                onClick={(state) => {
+                  const idx =
+                    typeof state?.activeTooltipIndex === 'number'
+                      ? state.activeTooltipIndex
+                      : -1;
+                  const row = idx >= 0 ? mergedChartData[idx] : undefined;
+                  if (
+                    row &&
+                    typeof row.episode === 'number' &&
+                    comparedAlgorithms[0]
+                  ) {
+                    handlePointClick(row.episode, comparedAlgorithms[0]);
+                  }
+                }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-subtle, rgba(148,163,184,0.18))"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={18}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                  tickLine={false}
+                  axisLine={false}
+                  domain={['auto', 'auto']}
+                  tickFormatter={(v) => `${v}%`}
+                />
+                <Tooltip
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload || payload.length === 0)
+                      return null;
+                    return (
+                      <div className="rounded-xl border border-glass-border bg-card/95 p-3 text-xs shadow-lg backdrop-blur-md">
+                        <div className="mb-1.5 font-mono font-bold text-main">
+                          {label}
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          {payload.map((entry) => (
+                            <div
+                              key={String(entry.dataKey)}
+                              className="flex items-center justify-between gap-4"
+                            >
+                              <span className="flex items-center gap-1.5 text-muted">
+                                <span
+                                  className="h-2 w-2 rounded-full"
+                                  style={{ backgroundColor: entry.color }}
+                                />
+                                {entry.dataKey === '__ma5'
+                                  ? `${getDisplayName(comparedAlgorithms[0])} (MA5)`
+                                  : getDisplayName(String(entry.dataKey))}
+                              </span>
+                              <span className="font-mono font-bold text-main">
+                                {typeof entry.value === 'number'
+                                  ? `${entry.value.toFixed(2)}%`
+                                  : '-'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-2 border-t border-glass-border pt-1.5 text-[0.68rem] text-primary-cyan">
+                          클릭하여 {getDisplayName(comparedAlgorithms[0])} 최고
+                          조합 보기
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+
+                {comparedAlgorithms.map((algo, idx) => (
+                  <Line
+                    key={algo}
+                    type="monotone"
+                    dataKey={algo}
+                    stroke={
+                      CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length]
+                    }
+                    strokeWidth={idx === 0 ? 2.6 : 2}
+                    dot={{ r: idx === 0 ? 3.5 : 2.5, strokeWidth: 0 }}
+                    activeDot={{ r: 6, cursor: 'pointer' }}
+                    connectNulls
+                  />
+                ))}
+
+                {showMA5 && comparedAlgorithms.length > 0 && (
+                  <Line
+                    type="monotone"
+                    dataKey="__ma5"
+                    stroke="#94a3b8"
+                    strokeWidth={1.6}
+                    strokeDasharray="5 4"
+                    dot={false}
+                    connectNulls
+                  />
+                )}
+              </ComposedChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </div>
+
+      {/* Clicked Episode Detail Modal */}
       {(clickedPointLoading || clickedPointData) &&
         createPortal(
           <div
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
             onClick={() => {
-              setClickedPointData(null);
-              setClickedPointLoading(false);
+              if (!clickedPointLoading) setClickedPointData(null);
             }}
-            className="fixed top-0 left-0 w-screen h-screen bg-overlay backdrop-blur-md grid place-items-center z-[9999] py-6 px-3 sm:py-10 sm:px-5 box-border animate-[backdropFadeIn_0.3s_ease-out_forwards] overflow-y-auto"
           >
-            <style>{`
-            @keyframes modalFadeIn {
-              from {
-                opacity: 0;
-                transform: scale(0.95) translateY(10px);
-              }
-              to {
-                opacity: 1;
-                transform: scale(1) translateY(0);
-              }
-            }
-            @keyframes backdropFadeIn {
-              from {
-                opacity: 0;
-              }
-              to {
-                opacity: 1;
-              }
-            }
-            @keyframes spinner {
-              to { transform: rotate(360deg); }
-            }
-          `}</style>
             <div
+              className="relative max-h-[88dvh] w-full max-w-[540px] overflow-y-auto rounded-2xl border border-glass-border bg-card p-5 shadow-2xl sm:p-6"
               onClick={(e) => e.stopPropagation()}
-              className="bg-modal backdrop-blur-xl border border-primary-purple/25 shadow-glass rounded-3xl py-5 px-3 sm:py-7 sm:px-6 w-full max-w-[600px] relative animate-[modalFadeIn_0.3s_cubic-bezier(0.34,1.56,0.64,1)_forwards] box-border text-left"
             >
-              {/* Close Button */}
               <button
-                onClick={() => {
-                  setClickedPointData(null);
-                  setClickedPointLoading(false);
-                }}
-                className="absolute top-5 right-5 bg-surface hover:bg-surface-hover border border-glass-border rounded-full w-8 h-8 flex items-center justify-center text-muted hover:text-main hover:rotate-90 cursor-pointer text-base leading-none transition-all duration-200"
+                type="button"
+                aria-label="닫기"
+                onClick={() => setClickedPointData(null)}
+                className="absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-glass-border bg-surface text-muted transition-colors hover:bg-surface-hover hover:text-main"
               >
                 ✕
               </button>
 
               {clickedPointLoading && (
-                <div className="flex flex-col items-center justify-center min-h-[200px]">
-                  <div className="w-10 h-10 border-[3px] border-primary-purple/10 border-t-primary-purple rounded-full animate-[spinner_0.8s_linear_infinite] mb-4" />
-                  <p className="text-dim text-[0.9rem]">
+                <div className="flex flex-col items-center justify-center py-12">
+                  <div className="mb-3 h-9 w-9 animate-spin rounded-full border-[3px] border-primary-purple/20 border-t-primary-purple" />
+                  <p className="text-sm text-muted">
                     최고 분석 점수 데이터를 불러오는 중...
                   </p>
                 </div>
@@ -1157,138 +901,123 @@ export function Stats() {
                 (() => {
                   const prediction = clickedPointData.prediction;
                   const winningNumber = clickedPointData.winningNumber;
-                  const algoType =
-                    prediction &&
-                    typeof prediction.algorithm === 'object' &&
-                    prediction.algorithm !== null
-                      ? (prediction.algorithm as { type: string }).type
-                      : prediction
-                        ? prediction.algorithm
-                        : '';
-
                   if (!prediction) {
                     return (
-                      <div className="text-main py-5 px-2.5 text-center">
-                        <p className="font-bold mb-3 text-[1.1rem]">
-                          ⚠️ 상세 정보가 없습니다.
-                        </p>
-                        <p className="text-[0.82rem] text-muted mb-4">
-                          데이터를 정상적으로 처리하지 못했습니다.
-                        </p>
-                        <pre className="text-xs text-left overflow-auto bg-surface p-3 rounded-lg border border-glass-border text-muted max-h-[150px]">
-                          {JSON.stringify(clickedPointData, null, 2)}
-                        </pre>
+                      <div className="py-6 text-center text-sm text-muted">
+                        상세 데이터가 존재하지 않습니다.
                       </div>
                     );
                   }
 
-                  const predictionNumbers = Array.isArray(prediction.numbers)
+                  const algoType =
+                    typeof prediction.algorithm === 'object' &&
+                    prediction.algorithm !== null
+                      ? prediction.algorithm.type
+                      : prediction.algorithm || '';
+                  const predictionNumbers: number[] = Array.isArray(
+                    prediction.numbers,
+                  )
                     ? prediction.numbers
                     : [];
-                  const winningNumbers =
-                    winningNumber && Array.isArray(winningNumber.numbers)
-                      ? winningNumber.numbers
-                      : [];
+                  const winningNumbers: number[] = Array.isArray(
+                    winningNumber?.numbers,
+                  )
+                    ? winningNumber.numbers
+                    : [];
                   const mainNumbers = winningNumbers.slice(0, 6);
                   const bonusNumber = winningNumbers[6];
-
                   const isMatched = (num: number) => mainNumbers.includes(num);
                   const isBonusMatched = (num: number) =>
                     bonusNumber !== undefined && bonusNumber === num;
 
                   return (
                     <div className="text-main">
-                      {/* Title / Header */}
-                      <div className="flex justify-between items-start gap-2 mb-5 border-b border-glass-border pb-4 pr-9">
+                      <div className="mb-5 flex items-start justify-between gap-2 border-b border-glass-border pb-4 pr-9">
                         <div className="min-w-0">
-                          <span className="inline-block text-xs bg-primary-purple/15 text-primary-purple px-2 py-0.5 rounded border border-primary-purple/25 font-bold whitespace-nowrap shrink-0">
+                          <span className="inline-block rounded border border-primary-purple/25 bg-primary-purple/15 px-2 py-0.5 text-xs font-bold text-primary-purple">
                             EPISODE DETAIL
                           </span>
-                          <h3 className="text-base sm:text-[1.15rem] font-bold text-main mt-2 break-keep">
+                          <h3 className="mt-2 text-base font-bold text-main sm:text-lg">
                             {prediction.episode}회차 최고 분석 점수 예측
                           </h3>
+                          <div className="mt-0.5 text-xs text-muted">
+                            {getDisplayName(algoType)}
+                          </div>
                         </div>
-                        <div className="text-right shrink-0">
-                          <div className="text-xl sm:text-2xl font-extrabold text-primary-purple font-mono whitespace-nowrap drop-shadow-[0_0_10px_var(--primary-purple-glow)]">
+                        <div className="shrink-0 text-right">
+                          <div className="font-mono text-xl font-extrabold text-primary-purple sm:text-2xl">
                             {typeof prediction.reliabilityScore === 'number'
                               ? prediction.reliabilityScore.toFixed(2)
                               : '0.00'}
                             %
                           </div>
-                          <span className="text-[0.7rem] text-muted whitespace-nowrap">
+                          <span className="text-[0.7rem] text-muted">
                             분석 스코어
                           </span>
                         </div>
                       </div>
 
-                      {/* Generated prediction numbers */}
                       <div className="mb-5">
-                        <div className="text-[0.8rem] text-muted mb-2 font-semibold">
+                        <div className="mb-2 text-xs font-semibold text-muted">
                           생성된 예측번호
                         </div>
-                        <div className="flex gap-1.5 sm:gap-2 flex-nowrap items-center">
-                          {predictionNumbers
-                            .slice(0, 6)
-                            .map((num: number, i: number) => {
-                              const matched = isMatched(num);
-                              const bonusMatched = isBonusMatched(num);
-
-                              return (
-                                <BallHoverTooltip key={i} ball={num}>
-                                  <div
-                                    className={`lotto-ball relative w-8! h-8! text-xs! sm:w-9! sm:h-9! sm:text-[0.95rem]! shrink-0 ${
-                                      matched
-                                        ? 'border-2! border-emerald-500! shadow-[0_0_15px_rgba(16,185,129,0.6)]!'
-                                        : bonusMatched
-                                          ? 'border-2! border-purple-400! shadow-[0_0_15px_rgba(192,132,252,0.6)]!'
-                                          : 'border border-white/15'
-                                    }`}
-                                    style={getBallStyle(num)}
-                                  >
-                                    {num}
-                                    {(matched || bonusMatched) && (
-                                      <div
-                                        className={`absolute -top-1 -right-1 text-white rounded-full w-3.5 h-3.5 flex items-center justify-center text-[8px] font-bold ${
-                                          matched
-                                            ? 'bg-emerald-500'
-                                            : 'bg-purple-400'
-                                        }`}
-                                      >
-                                        ✓
-                                      </div>
-                                    )}
-                                  </div>
-                                </BallHoverTooltip>
-                              );
-                            })}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {predictionNumbers.slice(0, 6).map((num, i) => {
+                            const matched = isMatched(num);
+                            const bonusMatched = isBonusMatched(num);
+                            return (
+                              <BallHoverTooltip key={i} ball={num}>
+                                <div
+                                  className={`lotto-ball relative h-8! w-8! text-xs! sm:h-9! sm:w-9! sm:text-sm! ${
+                                    matched
+                                      ? 'border-2! border-emerald-500! shadow-[0_0_15px_rgba(16,185,129,0.6)]!'
+                                      : bonusMatched
+                                        ? 'border-2! border-purple-400! shadow-[0_0_15px_rgba(192,132,252,0.6)]!'
+                                        : 'border border-white/15'
+                                  }`}
+                                  style={getBallStyle(num)}
+                                >
+                                  {num}
+                                  {(matched || bonusMatched) && (
+                                    <div
+                                      className={`absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold text-white ${
+                                        matched
+                                          ? 'bg-emerald-500'
+                                          : 'bg-purple-400'
+                                      }`}
+                                    >
+                                      ✓
+                                    </div>
+                                  )}
+                                </div>
+                              </BallHoverTooltip>
+                            );
+                          })}
                         </div>
                       </div>
 
-                      {/* Actual Winning Numbers */}
-                      {winningNumber && winningNumbers.length > 0 && (
-                        <div className="mb-5 bg-surface border border-dashed border-glass-border py-3 px-2.5 sm:py-3.5 sm:px-4 rounded-xl">
-                          <div className="text-[0.8rem] text-muted mb-2 font-semibold">
+                      {winningNumbers.length > 0 && (
+                        <div className="mb-5 rounded-xl border border-dashed border-glass-border bg-surface p-3.5">
+                          <div className="mb-2 text-xs font-semibold text-muted">
                             실제 발표 당첨번호
                           </div>
-                          <div className="flex gap-1 sm:gap-2 flex-nowrap items-center">
-                            {winningNumbers
-                              .slice(0, 6)
-                              .map((num: number, i: number) => (
-                                <BallHoverTooltip key={i} ball={num}>
-                                  <div
-                                    className="lotto-ball w-7! h-7! text-xs! sm:w-9! sm:h-9! sm:text-[0.95rem]! shrink-0 opacity-85"
-                                    style={getBallStyle(num)}
-                                  >
-                                    {num}
-                                  </div>
-                                </BallHoverTooltip>
-                              ))}
-                            <div className="text-sm sm:text-[1.1rem] font-bold text-dim px-0.5 shrink-0">
+                          <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
+                            {winningNumbers.slice(0, 6).map((num, i) => (
+                              <BallHoverTooltip key={i} ball={num}>
+                                <div
+                                  className="lotto-ball h-7! w-7! shrink-0 text-xs! opacity-85 sm:h-9! sm:w-9! sm:text-sm!"
+                                  style={getBallStyle(num)}
+                                >
+                                  {num}
+                                </div>
+                              </BallHoverTooltip>
+                            ))}
+                            <span className="px-0.5 text-sm font-bold text-dim">
                               +
-                            </div>
+                            </span>
                             <BallHoverTooltip ball={winningNumbers[6] ?? 0}>
                               <div
-                                className="lotto-ball w-7! h-7! text-xs! sm:w-9! sm:h-9! sm:text-[0.95rem]! shrink-0 opacity-85"
+                                className="lotto-ball h-7! w-7! shrink-0 text-xs! opacity-85 sm:h-9! sm:w-9! sm:text-sm!"
                                 style={getBallStyle(winningNumbers[6] ?? 0)}
                               >
                                 {winningNumbers[6] ?? 0}
@@ -1305,52 +1034,6 @@ export function Stats() {
                             analysis={prediction.analysis}
                             title="예측 번호 심층 분석"
                           />
-                        </div>
-                      )}
-
-                      {/* Weights breakdown */}
-                      {algoType.includes('WEIGHTS') && (
-                        <div>
-                          <div className="text-[0.8rem] text-muted mb-2 font-semibold">
-                            설정된 가중치 조합
-                          </div>
-                          <div className="grid grid-cols-3 gap-2">
-                            {(() => {
-                              const weights = Array.isArray(prediction.weights)
-                                ? prediction.weights.slice(0, 6)
-                                : [];
-                              const maxWeight = Math.max(...weights, 1);
-                              const items = weights.map(
-                                (w: number, idx: number) => ({
-                                  val: w,
-                                  label: `${idx + 1}구`,
-                                }),
-                              );
-                              const sorted = [...items].sort(
-                                (a, b) => b.val - a.val,
-                              );
-
-                              return sorted.map((item, idx) => (
-                                <div
-                                  key={idx}
-                                  className="bg-surface px-2.5 py-2 rounded-md border border-glass-border text-[0.72rem] flex justify-between"
-                                >
-                                  <span className="text-muted font-mono">
-                                    {item.label}
-                                  </span>
-                                  <span
-                                    className="text-primary-purple font-bold"
-                                    style={{
-                                      opacity:
-                                        0.35 + (item.val / maxWeight) * 0.65,
-                                    }}
-                                  >
-                                    {item.val}%
-                                  </span>
-                                </div>
-                              ));
-                            })()}
-                          </div>
                         </div>
                       )}
                     </div>
