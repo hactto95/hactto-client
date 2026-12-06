@@ -122,7 +122,7 @@ export const MachineInfoModal: React.FC<MachineInfoModalProps> = ({
                 <span className="text-[0.68rem] text-dim block mb-0.5">
                   운영 기간
                 </span>
-                <span className="font-bold text-main whitespace-nowrap">
+                <span className="font-bold text-main break-keep">
                   {currentSpec.operatingPeriod}
                 </span>
               </div>

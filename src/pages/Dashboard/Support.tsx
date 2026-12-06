@@ -195,7 +195,7 @@ export function Support() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Inquiry Form */}
-        <div className="bento-card p-6 sm:p-7 flex flex-col">
+        <div className="bento-card p-4 sm:p-6 flex flex-col">
           <h2 className="text-lg font-bold text-main mb-4 mt-0">
             새 문의 작성
           </h2>
@@ -269,7 +269,7 @@ export function Support() {
         </div>
 
         {/* Inquiry List */}
-        <div className="bento-card p-6 sm:p-7 flex flex-col">
+        <div className="bento-card p-4 sm:p-6 flex flex-col">
           <h2 className="text-lg font-bold text-main mb-4 mt-0">
             내 문의 내역
           </h2>
@@ -299,10 +299,10 @@ export function Support() {
                         isExpanded ? 'bg-surface-hover' : 'bg-transparent'
                       }`}
                     >
-                      <div className="flex flex-col gap-1 items-start overflow-hidden">
-                        <div className="flex gap-1.5 items-center">
+                      <div className="flex flex-col gap-1 items-start min-w-0 flex-1 overflow-hidden">
+                        <div className="flex gap-1.5 items-center min-w-0 w-full">
                           <span
-                            className={`text-[0.65rem] py-px px-1 rounded ${
+                            className={`text-[0.65rem] py-px px-1 rounded whitespace-nowrap shrink-0 ${
                               inq.type === 'REFUND'
                                 ? 'bg-error/15 text-error'
                                 : inq.type === 'BLOCK'
@@ -316,7 +316,7 @@ export function Support() {
                                 ? '제재'
                                 : '일반'}
                           </span>
-                          <span className="text-[0.85rem] font-semibold text-main whitespace-nowrap overflow-hidden text-ellipsis max-w-[150px]">
+                          <span className="text-[0.85rem] font-semibold text-main min-w-0 flex-1 truncate">
                             {inq.title}
                           </span>
                         </div>
@@ -326,7 +326,7 @@ export function Support() {
                       </div>
 
                       <span
-                        className={`text-[0.7rem] font-bold py-0.5 px-1.5 rounded shrink-0 ${
+                        className={`text-[0.7rem] font-bold py-0.5 px-1.5 rounded whitespace-nowrap shrink-0 ${
                           inq.status === 'ANSWERED'
                             ? 'bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25'
                             : 'bg-surface-hover text-dim border border-glass-border'

@@ -114,7 +114,7 @@ export function BlockedPage() {
   };
 
   return (
-    <div className="access-container mx-auto my-[60px] box-border w-full max-w-[560px] px-5 text-center">
+    <div className="access-container mx-auto my-[60px] box-border w-full max-w-[560px] px-4 sm:px-5 text-center">
       {/* Theme Toggle */}
       <div className="fixed top-6 right-6 z-20">
         <ThemeToggle className="h-10 w-10" />
@@ -129,7 +129,7 @@ export function BlockedPage() {
       <div
         className="
           glass-card relative overflow-hidden rounded-2xl border
-          border-error/20 bg-card px-6 py-9 shadow-glass
+          border-error/20 bg-card px-4 sm:px-6 py-7 sm:py-9 shadow-glass
         "
       >
         <div

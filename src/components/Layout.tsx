@@ -259,7 +259,7 @@ export function Layout() {
           STICKY GLOBAL NAVIGATION BAR (TOSS / LINEAR STYLE)
          ===================================================================== */}
       <header className="sticky top-0 z-40 w-full border-b border-glass-border bg-card/85 backdrop-blur-xl transition-colors">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6 lg:px-8">
           {/* Left: Brand Logo & Desktop Navigation */}
           <div className="flex shrink-0 items-center gap-4 sm:gap-8">
             <button
@@ -397,11 +397,11 @@ export function Layout() {
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-cyan/15 text-[0.7rem] font-bold text-primary-cyan">
                     {(user?.nickname || user?.email || 'U')[0].toUpperCase()}
                   </span>
-                  <span className="max-w-[72px] sm:max-w-[110px] truncate font-semibold">
+                  <span className="max-w-[56px] sm:max-w-[72px] md:max-w-[110px] truncate font-semibold">
                     {user?.nickname || user?.email?.split('@')[0]}
                   </span>
                   {unreadNotiCount > 0 && (
-                    <span className="rounded-full bg-error px-1.5 py-0.5 text-[0.68rem] leading-none font-bold text-white">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-error px-1.5 py-0.5 text-[0.68rem] leading-none font-bold text-white">
                       {unreadNotiCount}
                     </span>
                   )}
@@ -486,7 +486,7 @@ export function Layout() {
                   to={sub.path}
                   onClick={(e) => handleTabClick(e, sub.path)}
                   className={({ isActive }) =>
-                    `shrink-0 rounded-lg px-3 py-1 text-[0.82rem] font-semibold no-underline transition-all ${
+                    `shrink-0 whitespace-nowrap rounded-lg px-3 py-1 text-[0.82rem] font-semibold no-underline transition-all ${
                       isActive
                         ? 'bg-card text-primary-cyan shadow-xs ring-1 ring-glass-border'
                         : 'text-muted hover:text-main'
@@ -656,7 +656,7 @@ export function Layout() {
           <div className="flex flex-col items-center gap-1.5 text-center sm:items-start sm:text-left">
             <div className="flex items-center gap-2 font-display text-sm font-extrabold text-main">
               <span>Hactto</span>
-              <span className="text-xs font-normal text-dim">
+              <span className="shrink-0 whitespace-nowrap text-xs font-normal text-dim">
                 © {new Date().getFullYear()} All rights reserved.
               </span>
             </div>
@@ -673,7 +673,7 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setShowPrivacyModal(true)}
-              className={`cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
+              className={`shrink-0 whitespace-nowrap cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
                 showPrivacyModal ? 'font-bold text-primary-cyan' : 'text-muted'
               }`}
             >
@@ -683,7 +683,7 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setShowTermsModal(true)}
-              className={`cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
+              className={`shrink-0 whitespace-nowrap cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
                 showTermsModal ? 'font-bold text-primary-cyan' : 'text-muted'
               }`}
             >
@@ -693,7 +693,7 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setShowRefundModal(true)}
-              className={`cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
+              className={`shrink-0 whitespace-nowrap cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
                 showRefundModal ? 'font-bold text-primary-cyan' : 'text-muted'
               }`}
             >

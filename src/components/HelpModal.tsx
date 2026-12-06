@@ -95,7 +95,7 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
   return (
     <div className="admin-modal-overlay z-[1000]" onClick={onClose}>
       <div
-        className="glass-card max-w-[680px] w-[90%] max-h-[85vh] flex flex-col px-[30px] py-6 relative overflow-hidden animate-[fadeIn_0.3s_ease-out]"
+        className="glass-card max-w-[680px] w-[90%] max-h-[85vh] flex flex-col px-4 sm:px-[30px] py-6 relative overflow-hidden animate-[fadeIn_0.3s_ease-out]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

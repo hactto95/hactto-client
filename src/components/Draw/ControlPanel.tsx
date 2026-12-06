@@ -140,7 +140,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <button
               type="button"
               onClick={() => setIsMobileMachineOpen((prev) => !prev)}
-              className="lg:hidden flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface border border-glass-border text-[0.7rem] font-semibold text-muted cursor-pointer"
+              className="lg:hidden flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-lg bg-surface border border-glass-border text-[0.7rem] font-semibold text-muted cursor-pointer"
             >
               <span>{isMobileMachineOpen ? '스펙 접기' : '상세 스펙'}</span>
               <svg
@@ -286,7 +286,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             })()}
           </div>
           <span
-            className={`text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0 ${
+            className={`text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap ${
               isWindOn
                 ? 'bg-success/10 text-success border-success/25'
                 : 'bg-surface text-dim border-glass-border'
@@ -298,8 +298,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
         <div className="flex flex-col gap-2">
           {/* 바람 세기 */}
-          <div className="flex items-center gap-3 bg-surface px-3.5 py-2.5 rounded-xl border border-glass-border">
-            <span className="text-xs font-semibold text-muted w-24 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 bg-surface px-3 sm:px-3.5 py-2.5 rounded-xl border border-glass-border">
+            <span className="text-xs font-semibold text-muted w-20 sm:w-24 shrink-0 whitespace-nowrap">
               바람 세기
             </span>
             <input
@@ -309,16 +309,16 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               step={1}
               value={windStrength}
               onChange={(e) => onChangeWindStrength(Number(e.target.value))}
-              className="flex-1 cursor-pointer accent-primary-cyan"
+              className="min-w-0 flex-1 cursor-pointer accent-primary-cyan"
             />
-            <span className="text-xs font-bold text-primary-cyan w-10 text-right tabular-nums">
+            <span className="text-xs font-bold text-primary-cyan w-10 shrink-0 whitespace-nowrap text-right tabular-nums">
               {windStrength} / 10
             </span>
           </div>
 
           {/* 회전 속도 */}
-          <div className="flex items-center gap-3 bg-surface px-3.5 py-2.5 rounded-xl border border-glass-border">
-            <span className="text-xs font-semibold text-muted w-24 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 bg-surface px-3 sm:px-3.5 py-2.5 rounded-xl border border-glass-border">
+            <span className="text-xs font-semibold text-muted w-20 sm:w-24 shrink-0 whitespace-nowrap">
               회전 와류 속도
             </span>
             <input
@@ -328,16 +328,16 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               step={1}
               value={rotationSpeed}
               onChange={(e) => onChangeRotationSpeed(Number(e.target.value))}
-              className="flex-1 cursor-pointer accent-primary-cyan"
+              className="min-w-0 flex-1 cursor-pointer accent-primary-cyan"
             />
-            <span className="text-xs font-bold text-primary-cyan w-10 text-right tabular-nums">
+            <span className="text-xs font-bold text-primary-cyan w-10 shrink-0 whitespace-nowrap text-right tabular-nums">
               {rotationSpeed} / 10
             </span>
           </div>
 
           {/* 난류 강도 */}
-          <div className="flex items-center gap-3 bg-surface px-3.5 py-2.5 rounded-xl border border-glass-border">
-            <span className="text-xs font-semibold text-muted w-24 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 bg-surface px-3 sm:px-3.5 py-2.5 rounded-xl border border-glass-border">
+            <span className="text-xs font-semibold text-muted w-20 sm:w-24 shrink-0 whitespace-nowrap">
               난류 불규칙성
             </span>
             <input
@@ -347,9 +347,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               step={1}
               value={turbulence}
               onChange={(e) => onChangeTurbulence(Number(e.target.value))}
-              className="flex-1 cursor-pointer accent-primary-cyan"
+              className="min-w-0 flex-1 cursor-pointer accent-primary-cyan"
             />
-            <span className="text-xs font-bold text-primary-cyan w-10 text-right tabular-nums">
+            <span className="text-xs font-bold text-primary-cyan w-10 shrink-0 whitespace-nowrap text-right tabular-nums">
               {turbulence} / 10
             </span>
           </div>
@@ -535,14 +535,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       {/* 3. HON 이용 안내 및 추첨 액션 컨트롤 버튼들 (모바일에서는 최상단 order-first로 배치하여 3D 챔버 직하단에서 즉시 조작) */}
       <div className="order-first lg:order-none flex flex-col gap-3 lg:pt-4 lg:border-t lg:border-glass-border">
         {/* HON 안내 */}
-        <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface border border-glass-border text-xs">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-surface border border-glass-border text-xs">
+          <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <span className="text-muted">추첨 이용료</span>
             <strong className="text-primary-cyan font-bold">
               {isSubscriber ? '0 HON (구독 무료)' : '5 HON'}
             </strong>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <span className="text-dim">보유 HON</span>
             <strong className="text-main font-bold tabular-nums">
               {isSubscriber ? '무제한' : `${totalHon.toLocaleString()} HON`}

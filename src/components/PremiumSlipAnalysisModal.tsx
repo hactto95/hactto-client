@@ -110,7 +110,7 @@ export const PremiumSlipAnalysisSection: React.FC<
               {gameLabel} 로또용지 선 연결 패턴 판독 (7×7 격자)
             </h3>
           </div>
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-400/30">
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-400/30 whitespace-nowrap shrink-0">
             {geometry.shapeType}
           </span>
         </div>
@@ -122,7 +122,7 @@ export const PremiumSlipAnalysisSection: React.FC<
             ))}
           </div>
           <div
-            className="flex items-center gap-1 rounded-xl bg-card/80 p-1 border border-glass-border"
+            className="flex items-center gap-1 rounded-xl bg-card/80 p-1 border border-glass-border overflow-x-auto max-w-full"
             role="tablist"
             aria-label="선 연결 방식 선택"
           >
@@ -139,7 +139,7 @@ export const PremiumSlipAnalysisSection: React.FC<
                 role="tab"
                 aria-selected={lineMode === tab.id}
                 onClick={() => setLineMode(tab.id)}
-                className={`px-2.5 py-1 rounded-lg text-[0.72rem] font-bold border-none cursor-pointer transition-all ${
+                className={`px-2.5 py-1 rounded-lg text-[0.72rem] font-bold border-none cursor-pointer transition-all whitespace-nowrap shrink-0 ${
                   lineMode === tab.id
                     ? 'bg-amber-500 text-slate-950 shadow-sm'
                     : 'bg-transparent text-muted hover:text-main'
@@ -349,7 +349,7 @@ export const PremiumSlipAnalysisSection: React.FC<
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="rounded-xl bg-card/70 border border-glass-border p-3">
                 <div className="text-[0.7rem] text-muted font-medium">
                   번호순 연결 총 길이
@@ -387,8 +387,10 @@ export const PremiumSlipAnalysisSection: React.FC<
 
             <div className="rounded-xl bg-card/70 border border-glass-border p-3.5 flex flex-col gap-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-bold text-muted">4사분면 분포</span>
-                <div className="flex items-center gap-2 font-bold text-main">
+                <span className="font-bold text-muted whitespace-nowrap shrink-0">
+                  4사분면 분포
+                </span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-main">
                   <span>좌상 {geometry.quadrants.topLeft}</span>
                   <span className="text-dim">·</span>
                   <span>우상 {geometry.quadrants.topRight}</span>

@@ -123,7 +123,7 @@ export function PersonalAnalysisCard({
   const pairsList = parsePairs(analysis.pair).sort((a, b) => b.count - a.count);
 
   return (
-    <div className="bento-card p-6 sm:p-7">
+    <div className="bento-card p-3.5 sm:p-6">
       <div className="flex justify-between items-center mb-5 border-b border-glass-border pb-4">
         <div className="flex items-center gap-2.5">
           <span className="w-2 h-5 rounded-full bg-primary-cyan inline-block" />
@@ -134,7 +134,7 @@ export function PersonalAnalysisCard({
       </div>
 
       {/* Lotto Balls Display */}
-      <div className="flex justify-center items-center gap-3 flex-wrap mb-6 bg-surface p-5 rounded-2xl border border-glass-border">
+      <div className="flex justify-center items-center gap-1.5 sm:gap-3 flex-wrap mb-6 bg-surface px-2.5 sm:px-5 py-3.5 sm:py-5 rounded-2xl border border-glass-border">
         {mainNumbers.map((num, i) => {
           const active = isHighlighted(num);
           return (
@@ -202,7 +202,7 @@ export function PersonalAnalysisCard({
             <button
               type="button"
               onClick={() => setHoveredNumbers(null)}
-              className="cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
+              className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
             >
               강조 해제
             </button>
@@ -254,7 +254,7 @@ export function PersonalAnalysisCard({
                     if (e.pointerType === 'mouse') setHoveredNumbers(null);
                   }}
                   onClick={() => handleTagToggle(tempNums)}
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all ${t.baseClass} ${
+                  className={`shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all ${t.baseClass} ${
                     isActive ? t.activeClass : ''
                   }`}
                 >
@@ -292,7 +292,7 @@ export function PersonalAnalysisCard({
                     if (e.pointerType === 'mouse') setHoveredNumbers(null);
                   }}
                   onClick={() => handleTagToggle(decadeNums)}
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-xl cursor-pointer select-none transition-all duration-200 ${
+                  className={`shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-xl cursor-pointer select-none transition-all duration-200 ${
                     isActive
                       ? 'bg-primary-cyan/20 border border-primary-cyan text-primary-cyan ring-2 ring-primary-cyan/40'
                       : d.val > 0
@@ -343,7 +343,7 @@ export function PersonalAnalysisCard({
                     if (e.pointerType === 'mouse') setHoveredNumbers(null);
                   }}
                   onClick={() => handleTagToggle(prop.nums)}
-                  className={`text-xs font-medium px-3 py-1.5 rounded-xl border cursor-pointer select-none hover:border-primary-cyan/40 transition-all ${
+                  className={`shrink-0 whitespace-nowrap text-xs font-medium px-3 py-1.5 rounded-xl border cursor-pointer select-none hover:border-primary-cyan/40 transition-all ${
                     isActive
                       ? 'bg-primary-cyan/15 border-primary-cyan text-primary-cyan ring-2 ring-primary-cyan/40'
                       : 'bg-surface border-glass-border text-main'
@@ -377,7 +377,7 @@ export function PersonalAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(item.nums)}
-                    className={`text-xs font-medium px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all duration-200 hover:border-primary-cyan/40 ${
+                    className={`shrink-0 whitespace-nowrap text-xs font-medium px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all duration-200 hover:border-primary-cyan/40 ${
                       isActive
                         ? 'bg-primary-cyan/15 border-primary-cyan text-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'bg-surface border-glass-border text-main'
@@ -414,7 +414,7 @@ export function PersonalAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(group)}
-                    className={`text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all duration-200 text-primary-cyan ${
+                    className={`shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all duration-200 text-primary-cyan ${
                       isActive
                         ? 'bg-primary-cyan/25 border-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'bg-primary-cyan/10 border-primary-cyan/30'
@@ -452,7 +452,7 @@ export function PersonalAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(pairArr)}
-                    className={`text-xs font-medium px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all duration-200 hover:border-primary-cyan/40 ${
+                    className={`shrink-0 whitespace-nowrap text-xs font-medium px-3 py-1.5 rounded-xl border cursor-pointer select-none transition-all duration-200 hover:border-primary-cyan/40 ${
                       isActive
                         ? 'bg-primary-cyan/15 border-primary-cyan text-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'bg-surface border-glass-border text-main'
@@ -483,7 +483,7 @@ export function PersonalAnalysisCard({
             ].map((w, idx) => (
               <span
                 key={idx}
-                className={`text-xs font-semibold px-3 py-1.5 rounded-xl ${
+                className={`shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-xl ${
                   w.val > 0
                     ? 'bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400'
                     : 'bg-surface border border-glass-border text-dim'

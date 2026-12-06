@@ -86,7 +86,7 @@ export function LottoAnalysisCard({
   };
 
   return (
-    <div className="bento-card p-6 sm:p-7">
+    <div className="bento-card p-3.5 sm:p-6">
       {title ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-main">{title}</h3>
@@ -95,7 +95,7 @@ export function LottoAnalysisCard({
               <button
                 type="button"
                 onClick={() => setHoveredNumbers(null)}
-                className="cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
+                className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
               >
                 강조 해제
               </button>
@@ -111,7 +111,7 @@ export function LottoAnalysisCard({
             <button
               type="button"
               onClick={() => setHoveredNumbers(null)}
-              className="cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
+              className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
             >
               강조 해제
             </button>
@@ -123,7 +123,7 @@ export function LottoAnalysisCard({
       )}
 
       {/* Interactive Lotto Balls Display */}
-      <div className="mb-6 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-glass-border bg-surface px-5 py-4">
+      <div className="mb-6 flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 rounded-2xl border border-glass-border bg-surface px-2.5 sm:px-5 py-3.5 sm:py-4">
         {mainNumbers.map((num, i) => {
           const active = isHighlighted(num);
           const shadow = active ? getBallStyle(num).boxShadow : 'none';
@@ -149,7 +149,7 @@ export function LottoAnalysisCard({
         {bonusNumber !== undefined && (
           <>
             <div
-              className={`mx-1 text-lg font-bold text-dim transition-opacity duration-200 ${
+              className={`mx-0.5 sm:mx-1 shrink-0 text-sm sm:text-lg font-bold text-dim transition-opacity duration-200 ${
                 hoveredNumbers === null ? 'opacity-100' : 'opacity-25'
               }`}
             >
@@ -226,7 +226,7 @@ export function LottoAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(oddNums)}
-                    className={`cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
+                    className={`shrink-0 whitespace-nowrap cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
                       isOddActive
                         ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'border-glass-border bg-surface text-main'
@@ -244,7 +244,7 @@ export function LottoAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(evenNums)}
-                    className={`cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
+                    className={`shrink-0 whitespace-nowrap cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
                       isEvenActive
                         ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'border-glass-border bg-surface text-main'
@@ -287,7 +287,7 @@ export function LottoAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(decadeNums)}
-                    className={`cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
+                    className={`shrink-0 whitespace-nowrap cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
                       isActive
                         ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'border-glass-border bg-surface text-main'
@@ -321,7 +321,7 @@ export function LottoAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(item.nums)}
-                    className={`cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
+                    className={`shrink-0 whitespace-nowrap cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
                       isActive
                         ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'border-glass-border bg-surface text-main'
@@ -389,7 +389,7 @@ export function LottoAnalysisCard({
                         if (e.pointerType === 'mouse') setHoveredNumbers(null);
                       }}
                       onClick={() => handleTagToggle(tempNums)}
-                      className={`cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${t.hoverClass} ${
+                      className={`shrink-0 whitespace-nowrap cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${t.hoverClass} ${
                         isActive
                           ? t.activeClass
                           : 'border-glass-border bg-surface text-main'
@@ -424,7 +424,7 @@ export function LottoAnalysisCard({
                       if (e.pointerType === 'mouse') setHoveredNumbers(null);
                     }}
                     onClick={() => handleTagToggle(group)}
-                    className={`cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
+                    className={`shrink-0 whitespace-nowrap cursor-pointer select-none rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all hover:border-primary-cyan hover:bg-primary-cyan/10 hover:text-primary-cyan ${
                       isActive
                         ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan ring-2 ring-primary-cyan/40'
                         : 'border-glass-border bg-surface text-main'

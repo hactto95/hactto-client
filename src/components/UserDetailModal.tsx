@@ -268,23 +268,23 @@ export function UserDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-glass-border shrink-0 flex justify-between items-center">
+        <div className="px-3.5 py-3.5 sm:p-6 border-b border-glass-border shrink-0 flex justify-between items-center gap-2">
           <h2 className="m-0 text-[1.25rem] sm:text-[1.4rem] text-main">
             내 프로필
           </h2>
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
             <button
               onClick={() => {
                 onClose();
                 logout();
               }}
-              className="bg-error/10 border border-error text-error cursor-pointer text-[0.8rem] sm:text-[0.85rem] px-3 py-1.5 rounded font-bold"
+              className="bg-error/10 border border-error text-error cursor-pointer text-[0.8rem] sm:text-[0.85rem] px-3 py-1.5 rounded font-bold whitespace-nowrap shrink-0"
             >
               로그아웃
             </button>
             <button
               onClick={onClose}
-              className="bg-transparent border-none text-dim cursor-pointer text-[1.2rem]"
+              className="bg-transparent border-none text-dim cursor-pointer text-[1.2rem] shrink-0"
             >
               ✕
             </button>
@@ -292,7 +292,7 @@ export function UserDetailModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-glass-border px-3 sm:px-6 shrink-0">
+        <div className="flex overflow-x-auto border-b border-glass-border px-3 sm:px-6 shrink-0">
           {[
             { id: 'PROFILE', label: '상세 정보' },
             { id: 'HISTORY', label: 'HON 사용 내역' },
@@ -301,7 +301,7 @@ export function UserDetailModal({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as TabType)}
-              className={`bg-transparent border-none border-b-2 px-3 sm:px-5 py-3.5 sm:py-4 text-xs sm:text-[0.95rem] cursor-pointer transition-all duration-200 ${
+              className={`bg-transparent border-none border-b-2 px-3 sm:px-5 py-3.5 sm:py-4 text-xs sm:text-[0.95rem] cursor-pointer transition-all duration-200 whitespace-nowrap shrink-0 ${
                 activeTab === tab.id
                   ? 'border-b-primary-cyan text-primary-cyan font-bold'
                   : 'border-b-transparent text-dim font-normal'
@@ -317,13 +317,13 @@ export function UserDetailModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6">
           {activeTab === 'PROFILE' && (
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-6 sm:gap-8">
               {/* Nickname Section */}
               <section>
                 {nickname ? (
-                  <div className="py-10 px-6 w-full bg-surface rounded-[20px] border border-glass-border shadow-glass flex flex-col items-center justify-center gap-5">
+                  <div className="py-6 px-3.5 sm:py-10 sm:px-6 w-full bg-surface rounded-[20px] border border-glass-border shadow-glass flex flex-col items-center justify-center gap-5">
                     <AvatarUpload
                       currentAvatarUrl={user?.avatarUrl || null}
                       nickname={nickname}
@@ -375,7 +375,7 @@ export function UserDetailModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="py-10 px-6 w-full bg-surface rounded-[20px] border border-glass-border shadow-glass flex flex-col justify-center items-center">
+                  <div className="py-6 px-3.5 sm:py-10 sm:px-6 w-full bg-surface rounded-[20px] border border-glass-border shadow-glass flex flex-col justify-center items-center">
                     <div className="mb-8 text-[0.8rem] sm:text-[0.85rem] text-dim bg-canvas/70 px-3.5 py-2 rounded-full flex gap-2 items-center max-w-full">
                       <span className="text-primary-cyan font-bold shrink-0">
                         고유 식별자
@@ -536,7 +536,7 @@ export function UserDetailModal({
                   <button
                     key={tab}
                     onClick={() => setHistoryTab(tab as HistoryTabType)}
-                    className={`px-3 py-1.5 text-[0.8rem] rounded-full border-none cursor-pointer ${
+                    className={`px-3 py-1.5 text-[0.8rem] rounded-full border-none cursor-pointer whitespace-nowrap shrink-0 ${
                       historyTab === tab
                         ? 'bg-primary-cyan text-white font-bold'
                         : 'bg-surface text-dim font-normal'
@@ -615,20 +615,20 @@ export function UserDetailModal({
                         : 'bg-primary-cyan/10 border border-primary-cyan/25'
                     }`}
                   >
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-2">
+                    <div className="flex justify-between items-center gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         {!noti.isRead && (
-                          <div className="w-2 h-2 bg-primary-cyan rounded-full" />
+                          <div className="w-2 h-2 bg-primary-cyan rounded-full shrink-0" />
                         )}
                         <div
-                          className={`text-[0.95rem] text-main ${
+                          className={`text-[0.95rem] text-main min-w-0 break-words ${
                             noti.isRead ? 'font-normal' : 'font-bold'
                           }`}
                         >
                           {noti.title}
                         </div>
                       </div>
-                      <div className="text-xs text-dim">
+                      <div className="text-xs text-dim whitespace-nowrap shrink-0">
                         {new Date(noti.createdAt).toLocaleDateString()}
                       </div>
                     </div>

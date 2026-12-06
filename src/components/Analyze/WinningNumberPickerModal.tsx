@@ -168,23 +168,23 @@ export const WinningNumberPickerModal: React.FC<
                       onSelect(main6, round.episode);
                       onClose();
                     }}
-                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface hover:bg-surface-hover border border-glass-border hover:border-primary-cyan/40 transition-all cursor-pointer text-left"
+                    className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 px-3.5 py-2.5 rounded-xl bg-surface hover:bg-surface-hover border border-glass-border hover:border-primary-cyan/40 transition-all cursor-pointer text-left"
                   >
-                    <span className="text-xs sm:text-sm font-bold text-main tabular-nums shrink-0 min-w-[78px]">
+                    <span className="text-xs sm:text-sm font-bold text-main tabular-nums shrink-0 whitespace-nowrap min-w-[78px]">
                       제 {round.episode}회
                     </span>
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-start sm:justify-end">
                       {main6.map((n) => (
                         <span
                           key={n}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[0.72rem] font-extrabold shadow-xs tabular-nums"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[0.72rem] font-extrabold shadow-xs tabular-nums shrink-0"
                           style={getBallStyle(n)}
                         >
                           {n}
                         </span>
                       ))}
                       {bonus ? (
-                        <span className="ml-1 text-[0.68rem] font-semibold text-dim tabular-nums">
+                        <span className="ml-0.5 sm:ml-1 text-[0.68rem] font-semibold text-dim tabular-nums whitespace-nowrap shrink-0">
                           +{bonus}
                         </span>
                       ) : null}

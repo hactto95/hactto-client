@@ -45,7 +45,7 @@ export const Restore = () => {
 
   if (loading)
     return (
-      <div className="relative flex min-h-screen w-screen items-center justify-center bg-canvas p-10 text-main">
+      <div className="relative flex min-h-screen w-full items-center justify-center bg-canvas p-10 text-main">
         <div className="absolute top-6 right-6 z-20">
           <ThemeToggle className="h-10 w-10" />
         </div>
@@ -54,11 +54,11 @@ export const Restore = () => {
     );
 
   return (
-    <div className="relative flex min-h-screen w-screen items-center justify-center bg-canvas p-4">
+    <div className="relative flex min-h-screen w-full items-center justify-center bg-canvas p-4">
       <div className="absolute top-6 right-6 z-20">
         <ThemeToggle className="h-10 w-10" />
       </div>
-      <div className="w-full max-w-md rounded-xl border border-glass-border bg-card p-8 text-center shadow-glass backdrop-blur-md">
+      <div className="w-full max-w-md rounded-xl border border-glass-border bg-card p-5 sm:p-8 text-center shadow-glass backdrop-blur-md">
         {error ? (
           <>
             <div className="mb-4 text-lg font-bold text-error">복원 실패</div>
