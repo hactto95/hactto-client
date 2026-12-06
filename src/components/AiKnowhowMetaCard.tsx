@@ -7,6 +7,42 @@ interface AiKnowhowMetaCardProps {
   metadata: WeeklyKnowhowMetadata;
 }
 
+function formatWeatherDisplay(raw: unknown): string {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return !trimmed || trimmed === '[object Object]'
+      ? '기상 정보 없음'
+      : trimmed;
+  }
+  if (!raw || typeof raw !== 'object') return '기상 정보 없음';
+  const obj = raw as {
+    conditionLabel?: unknown;
+    minTemp?: unknown;
+    maxTemp?: unknown;
+    avgHumidity?: unknown;
+  };
+  const parts: string[] = [];
+  if (typeof obj.conditionLabel === 'string' && obj.conditionLabel.trim()) {
+    parts.push(obj.conditionLabel.trim());
+  }
+  const hasMin =
+    typeof obj.minTemp === 'number' && Number.isFinite(obj.minTemp);
+  const hasMax =
+    typeof obj.maxTemp === 'number' && Number.isFinite(obj.maxTemp);
+  if (hasMin && hasMax) {
+    parts.push(
+      `최저 ${(obj.minTemp as number).toFixed(1)}°C / 최고 ${(obj.maxTemp as number).toFixed(1)}°C`,
+    );
+  }
+  if (
+    typeof obj.avgHumidity === 'number' &&
+    Number.isFinite(obj.avgHumidity)
+  ) {
+    parts.push(`습도 ${Math.round(obj.avgHumidity)}%`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : '기상 정보 없음';
+}
+
 export function AiKnowhowMetaCard({ metadata }: AiKnowhowMetaCardProps) {
   const { onePick, weatherSimilarity, targetRound } = metadata;
   const overlapSet = new Set(weatherSimilarity?.overlappingNumbers || []);
@@ -83,7 +119,7 @@ export function AiKnowhowMetaCard({ metadata }: AiKnowhowMetaCardProps) {
                 오늘 서울 날씨 ({weatherSimilarity.todayDate})
               </div>
               <div className="text-main font-medium">
-                {weatherSimilarity.todayWeather}
+                {formatWeatherDisplay(weatherSimilarity.todayWeather)}
               </div>
             </div>
             <div className="p-2.5 rounded-xl bg-bg/50 border border-glass-border">
@@ -91,7 +127,7 @@ export function AiKnowhowMetaCard({ metadata }: AiKnowhowMetaCardProps) {
                 제 {weatherSimilarity.matchedEpisode}회 당시 날씨
               </div>
               <div className="text-main font-medium">
-                {weatherSimilarity.matchedWeather}
+                {formatWeatherDisplay(weatherSimilarity.matchedWeather)}
               </div>
             </div>
           </div>
