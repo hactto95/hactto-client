@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import React, { lazy, useEffect } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -15,20 +15,13 @@ import { ServerMaintenance } from './pages/ServerMaintenance';
 import { BlockedPage } from './pages/BlockedPage';
 import { Home } from './pages/Dashboard/Home';
 import { Search } from './pages/Dashboard/Search';
-import { Locations } from './pages/Dashboard/Locations';
 import { BallAnalysis } from './pages/Dashboard/BallAnalysis';
-import { Stats } from './pages/Dashboard/Stats';
-import { AnalysisCharts } from './pages/Dashboard/AnalysisCharts';
 import { Generate } from './pages/Dashboard/Generate';
 import { Analyze } from './pages/Dashboard/Analyze';
-import { LotteryDraw } from './pages/Dashboard/LotteryDraw';
-import { Minigame } from './pages/Dashboard/Minigame';
 import { History } from './pages/Dashboard/History';
-import { Board } from './pages/Dashboard/Board';
 import { Support } from './pages/Dashboard/Support';
 import { AdminAuthModal } from './components/AdminAuthModal';
 import { AuthRequiredModal } from './components/AuthRequiredModal';
-import { AdminPage } from './pages/Dashboard/AdminPage';
 import { VerifySignup } from './pages/Auth/VerifySignup';
 import { Restore } from './pages/Auth/Restore';
 import { WithdrawConfirm } from './pages/Auth/WithdrawConfirm';
@@ -37,6 +30,40 @@ import { SignupRequestPage } from './pages/Auth/SignupRequestPage';
 import { ResetPasswordRequestPage } from './pages/Auth/ResetPasswordRequestPage';
 import { ResetPasswordPage } from './pages/Auth/ResetPasswordPage';
 import { HacttoShortsHeadlessRenderer } from './remotion/HacttoShortsHeadlessRenderer';
+
+function lazyNamed<T extends Record<string, React.ComponentType<object>>>(
+  loader: () => Promise<T>,
+  exportName: keyof T,
+) {
+  return lazy(async () => {
+    const mod = await loader();
+    return { default: mod[exportName] };
+  });
+}
+
+// Heavy non-core routes split on demand (core flows remain statically bundled for 0ms transitions)
+const Locations = lazyNamed(
+  () => import('./pages/Dashboard/Locations'),
+  'Locations',
+);
+const Stats = lazyNamed(() => import('./pages/Dashboard/Stats'), 'Stats');
+const AnalysisCharts = lazyNamed(
+  () => import('./pages/Dashboard/AnalysisCharts'),
+  'AnalysisCharts',
+);
+const LotteryDraw = lazyNamed(
+  () => import('./pages/Dashboard/LotteryDraw'),
+  'LotteryDraw',
+);
+const Minigame = lazyNamed(
+  () => import('./pages/Dashboard/Minigame'),
+  'Minigame',
+);
+const Board = lazyNamed(() => import('./pages/Dashboard/Board'), 'Board');
+const AdminPage = lazyNamed(
+  () => import('./pages/Dashboard/AdminPage'),
+  'AdminPage',
+);
 
 function AppContent() {
   const {
