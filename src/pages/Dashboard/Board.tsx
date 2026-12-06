@@ -1,5 +1,11 @@
 /* eslint-disable */
-import React, { useState, useEffect } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -11,6 +17,20 @@ import { CustomSelect } from '../../components/CustomSelect';
 import { AiKnowhowMetaCard } from '../../components/AiKnowhowMetaCard';
 import { AiQuantReportView } from '../../components/AiQuantReportView';
 import { parseAiPostMetadata } from '../../types/aiPostMetadata';
+import type { ArchiveItemSummary } from '../../types/archive';
+import type {
+  BoardContentFormat,
+  PostArchiveLinkItem,
+} from '../../types/board';
+import { ArchiveLinkPickerModal } from '../../components/Board/ArchiveLinkPickerModal';
+import { PostArchiveLinkCard } from '../../components/Board/PostArchiveLinkCard';
+import BoardContentViewer from '../../components/Board/BoardContentViewer';
+import { plainTextToBoardHtml } from '../../components/Board/boardSanitizer';
+import { ArchiveBoxIcon } from '../../components/Archive/ArchiveIcons';
+
+const BoardRichEditor = React.lazy(
+  () => import('../../components/Board/BoardRichEditor'),
+);
 
 interface PostComment {
   id: number;
@@ -32,6 +52,7 @@ interface Post {
   category: 'FREE' | 'KNOWHOW' | 'WINNING';
   title: string;
   content: string;
+  contentFormat?: BoardContentFormat;
   imageUrl: string | null;
   originalFileName?: string | null;
   lottoRank?: number;
@@ -39,19 +60,30 @@ interface Post {
   viewCount?: number;
   createdAt: string;
   user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
-  _count?: { likes: number; comments: number };
+  _count?: { likes: number; comments: number; archiveLinks?: number };
   isLiked?: boolean;
   isAdmin?: boolean;
   isAi?: boolean;
   aiPostType?: 'WEEKLY_KNOWHOW' | 'QUANT_ANALYSIS' | null;
   aiMetadata?: string | null;
   comments?: PostComment[];
+  archiveLinks?: PostArchiveLinkItem[];
   attachments?: {
     id: number;
     imageUrl: string;
     originalFileName?: string | null;
   }[];
 }
+
+const hasNonEmptyBoardContent = (html: string): boolean => {
+  if (!html) return false;
+  if (/<img\b[^>]*src=/i.test(html)) return true;
+  const plain = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+  return plain.length > 0;
+};
 
 const cleanMarkdownSyntax = (text: string) => {
   return text
@@ -135,6 +167,10 @@ export function Board() {
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingAttachments, setExistingAttachments] = useState<
     { id: number; imageUrl: string; originalFileName?: string | null }[]
+  >([]);
+  const [isArchivePickerOpen, setIsArchivePickerOpen] = useState(false);
+  const [selectedArchiveLinks, setSelectedArchiveLinks] = useState<
+    PostArchiveLinkItem[]
   >([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -363,53 +399,66 @@ export function Board() {
     return { imageUrl: data.imageUrl, originalFilename };
   };
 
-  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData.items;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const file = items[i].getAsFile();
-        if (file) {
-          e.preventDefault();
-          if (category === 'WINNING') {
-            handleWinningImageSelect(file);
-          } else {
-            try {
-              showAlert('success', '이미지 업로드 중...');
-              const { imageUrl: url } = await handleImageUpload(file);
-              const markdownImage = `![image](${url})`;
-
-              // Insert at cursor position if possible
-              const target = e.target as HTMLTextAreaElement;
-              const start = target.selectionStart;
-              const end = target.selectionEnd;
-              if (start !== undefined && end !== undefined) {
-                const newContent =
-                  content.substring(0, start) +
-                  markdownImage +
-                  content.substring(end);
-                setContent(newContent);
-                // Try to restore cursor after state update
-                setTimeout(() => {
-                  target.selectionStart = target.selectionEnd =
-                    start + markdownImage.length;
-                  target.focus();
-                }, 0);
-              } else {
-                setContent((prev) => prev + '\n' + markdownImage);
-              }
-              showAlert('success', '본문에 이미지가 삽입되었습니다.');
-            } catch (err: any) {
-              showAlert(
-                'error',
-                err.message || '이미지 업로드에 실패했습니다.',
-              );
-            }
-          }
-          break;
-        }
+  const uploadEditorImage = useCallback(
+    async (file: File): Promise<string | null> => {
+      try {
+        const { imageUrl } = await handleImageUpload(file);
+        return imageUrl;
+      } catch (err: any) {
+        showAlert('error', err?.message || '이미지 업로드에 실패했습니다.');
+        return null;
       }
-    }
-  };
+    },
+    [showAlert],
+  );
+
+  const selectedArchiveKeys = useMemo(
+    () =>
+      selectedArchiveLinks
+        .filter((l) => l.itemId !== null)
+        .map((l) => `${l.itemType}:${l.itemId}`),
+    [selectedArchiveLinks],
+  );
+
+  const detachedArchiveCount = useMemo(
+    () => selectedArchiveLinks.filter((l) => l.itemId === null).length,
+    [selectedArchiveLinks],
+  );
+
+  const handleConfirmArchiveLinks = useCallback(
+    (pickedItems: ArchiveItemSummary[]) => {
+      setSelectedArchiveLinks((prev) => {
+        const existingByKey = new Map<string, PostArchiveLinkItem>();
+        const detached: PostArchiveLinkItem[] = [];
+        for (const link of prev) {
+          if (link.itemId === null) {
+            detached.push(link);
+          } else {
+            existingByKey.set(`${link.itemType}:${link.itemId}`, link);
+          }
+        }
+        const mapped: PostArchiveLinkItem[] = pickedItems.map((item) => {
+          const existing = existingByKey.get(item.itemKey);
+          if (existing) {
+            return existing;
+          }
+          return {
+            itemType: item.itemType,
+            itemId: item.id,
+            episode: item.episode,
+            numbers: item.numbers,
+            alias: item.alias,
+            algorithmName: item.algorithm?.name ?? null,
+            algorithmTier: item.algorithm?.tier ?? null,
+            isPremium: item.isPremium,
+            matchResult: item.matchResult,
+          };
+        });
+        return [...detached, ...mapped].slice(0, 5);
+      });
+    },
+    [],
+  );
 
   const handleWinningImageSelect = async (file: File) => {
     const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // 10MB
@@ -464,7 +513,7 @@ export function Board() {
     e.preventDefault();
 
     if (editingPostId) {
-      if (!title.trim() || !content.trim()) {
+      if (!title.trim() || !hasNonEmptyBoardContent(content)) {
         showAlert('error', '제목과 내용을 모두 입력해주세요.');
         return;
       }
@@ -494,6 +543,13 @@ export function Board() {
           ];
         }
 
+        const keepArchiveLinkIds = selectedArchiveLinks
+          .filter((l) => typeof l.id === 'number')
+          .map((l) => l.id as number);
+        const addArchiveLinks = selectedArchiveLinks
+          .filter((l) => typeof l.id !== 'number' && l.itemId !== null)
+          .map((l) => ({ itemType: l.itemType, itemId: l.itemId as number }));
+
         const res = await authFetch(
           `${API_BASE_URL}/user/board/${editingPostId}`,
           {
@@ -506,11 +562,14 @@ export function Board() {
             body: JSON.stringify({
               title,
               content,
+              contentFormat: 'HTML',
               imageUrl:
                 finalImageUrl === '' ? null : finalImageUrl || undefined,
               originalFileName:
                 finalImageUrl === '' ? null : finalOriginalFilename,
               attachments: finalAttachments,
+              keepArchiveLinkIds,
+              addArchiveLinks,
             }),
           },
         );
@@ -523,6 +582,8 @@ export function Board() {
           setTitle('');
           setContent('');
           setImageFiles([]);
+          setSelectedArchiveLinks([]);
+          setIsArchivePickerOpen(false);
           setWinningImageUrl('');
           setLottoRank(null);
           setLottoRound(null);
@@ -545,7 +606,7 @@ export function Board() {
       }
       return;
     }
-    if (!title.trim() || !content.trim()) {
+    if (!title.trim() || !hasNonEmptyBoardContent(content)) {
       showAlert('error', '제목과 내용을 입력해주세요.');
       return;
     }
@@ -579,6 +640,10 @@ export function Board() {
         }));
       }
 
+      const archiveLinksPayload = selectedArchiveLinks
+        .filter((l) => l.itemId !== null)
+        .map((l) => ({ itemType: l.itemType, itemId: l.itemId as number }));
+
       const res = await authFetch(`${API_BASE_URL}/user/board`, {
         method: 'POST',
         headers: {
@@ -590,12 +655,15 @@ export function Board() {
           category,
           title,
           content,
+          contentFormat: 'HTML',
           imageUrl,
           originalFileName,
           attachments:
             category !== 'WINNING' && attachments.length > 0
               ? attachments
               : undefined,
+          archiveLinks:
+            archiveLinksPayload.length > 0 ? archiveLinksPayload : undefined,
           lottoRank: category === 'WINNING' ? lottoRank : undefined,
           lottoRound: category === 'WINNING' ? lottoRound : undefined,
           lottoIdentifier: category === 'WINNING' ? lottoIdentifier : undefined,
@@ -609,6 +677,8 @@ export function Board() {
         setContent('');
         setImageFiles([]);
         setExistingAttachments([]);
+        setSelectedArchiveLinks([]);
+        setIsArchivePickerOpen(false);
         setWinningImageUrl('');
         setLottoRank(null);
         setLottoRound(null);
@@ -1218,6 +1288,7 @@ export function Board() {
                 onClick={() => {
                   setCategory(cat);
                   setIsWriting(false);
+                  setEditingPostId(null);
                   setActivePost(null);
                   setWinningImageUrl('');
                   setLottoRank(null);
@@ -1226,6 +1297,8 @@ export function Board() {
                   setLottoError(null);
                   setPreviewImageUrl('');
                   setImageFiles([]);
+                  setSelectedArchiveLinks([]);
+                  setIsArchivePickerOpen(false);
                   setTitle('');
                   setContent('');
                 }}
@@ -1358,10 +1431,13 @@ export function Board() {
             <button
               onClick={() => {
                 setIsWriting(true);
+                setEditingPostId(null);
                 setTitle('');
                 setContent('');
                 setImageFiles([]);
                 setExistingAttachments([]);
+                setSelectedArchiveLinks([]);
+                setIsArchivePickerOpen(false);
                 setWinningImageUrl('');
                 setLottoRank(null);
                 setLottoRound(null);
@@ -1622,24 +1698,50 @@ export function Board() {
                   onChange={(e) => setTitle(e.target.value)}
                   maxLength={100}
                 />
-                <div className="flex flex-col gap-2">
-                  <textarea
-                    className="input-glow min-h-[150px] p-2.5 text-left"
-                    placeholder={
-                      category === 'WINNING'
-                        ? '당첨 소감을 입력해주세요.'
-                        : '내용을 작성해주세요.'
+                <div className="flex flex-col gap-2.5 text-left">
+                  <Suspense
+                    fallback={
+                      <div className="min-h-[260px] rounded-xl border border-glass-border bg-surface/50 animate-pulse" />
                     }
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    onPaste={handlePaste}
-                  />
-                  {content.trim() && (
-                    <div className="flex justify-end -mt-1">
+                  >
+                    <BoardRichEditor
+                      value={content}
+                      onChange={setContent}
+                      onUploadImage={uploadEditorImage}
+                      placeholder={
+                        category === 'WINNING'
+                          ? '당첨 소감을 입력해주세요.'
+                          : '내용을 작성해주세요. 사진 붙여넣기·드래그, 표, 강조 서식을 자유롭게 사용할 수 있어요.'
+                      }
+                      disabled={submitting}
+                    />
+                  </Suspense>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {isAuthenticated ? (
+                      <button
+                        type="button"
+                        onClick={() => setIsArchivePickerOpen(true)}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-primary-cyan bg-primary-cyan/10 hover:bg-primary-cyan/20 border border-primary-cyan/30 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <ArchiveBoxIcon size={15} />
+                        <span>보관함 번호 첨부 (최대 5개)</span>
+                        {selectedArchiveLinks.length > 0 && (
+                          <span className="ml-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.7rem] font-extrabold bg-primary-cyan/20 text-primary-cyan tabular-nums">
+                            {selectedArchiveLinks.length}/5
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    {(hasNonEmptyBoardContent(content) ||
+                      selectedArchiveLinks.length > 0) && (
                       <button
                         type="button"
                         onClick={() => setShowPostPreviewModal(true)}
-                        className="bg-primary-cyan/10 border border-primary-cyan/30 text-primary-cyan py-1.5 px-3 rounded-md text-[0.8rem] cursor-pointer flex items-center gap-1.5"
+                        className="min-h-[40px] bg-primary-cyan/10 border border-primary-cyan/30 text-primary-cyan py-1.5 px-3 rounded-xl text-[0.8rem] font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:bg-primary-cyan/20 transition-colors"
                       >
                         <svg
                           width="14"
@@ -1656,6 +1758,33 @@ export function Board() {
                         </svg>
                         미리보기
                       </button>
+                    )}
+                  </div>
+
+                  {selectedArchiveLinks.length > 0 && (
+                    <div className="flex flex-col gap-2 pt-1">
+                      <div className="flex items-center justify-between text-xs text-muted font-semibold">
+                        <span>
+                          첨부된 보관함 번호 ({selectedArchiveLinks.length}/5)
+                        </span>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        {selectedArchiveLinks.map((item, idx) => (
+                          <PostArchiveLinkCard
+                            key={
+                              item.id ??
+                              `${item.itemType}-${item.itemId ?? idx}`
+                            }
+                            item={item}
+                            removable
+                            onRemove={() =>
+                              setSelectedArchiveLinks((prev) =>
+                                prev.filter((_, i) => i !== idx),
+                              )
+                            }
+                          />
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1673,6 +1802,8 @@ export function Board() {
                   setTitle('');
                   setContent('');
                   setImageFiles([]);
+                  setSelectedArchiveLinks([]);
+                  setIsArchivePickerOpen(false);
                   setWinningImageUrl('');
                   setLottoRank(null);
                   setLottoRound(null);
@@ -2013,12 +2144,50 @@ export function Board() {
             return null;
           })()}
 
-          <p className="text-main whitespace-pre-wrap text-base sm:text-[1.05rem] leading-[1.8] tracking-[-0.01em] text-left">
-            {renderContentWithImages(
-              activePost.content,
-              activePost.aiPostType === 'QUANT_ANALYSIS',
-            )}
-          </p>
+          <div className="text-left">
+            <BoardContentViewer
+              content={activePost.content}
+              contentFormat={activePost.contentFormat}
+              isAiQuant={
+                Boolean(activePost.isAi) &&
+                activePost.aiPostType === 'QUANT_ANALYSIS'
+              }
+              renderLegacyContent={(text) => (
+                <p className="text-main whitespace-pre-wrap text-base sm:text-[1.05rem] leading-[1.8] tracking-[-0.01em] text-left">
+                  {renderContentWithImages(
+                    text,
+                    Boolean(activePost.isAi) &&
+                      activePost.aiPostType === 'QUANT_ANALYSIS',
+                  )}
+                </p>
+              )}
+            />
+          </div>
+
+          {activePost.archiveLinks && activePost.archiveLinks.length > 0 && (
+            <div className="mt-6 pt-5 border-t border-glass-border flex flex-col gap-3 text-left">
+              <div className="flex items-center gap-2">
+                <ArchiveBoxIcon
+                  size={16}
+                  className="text-primary-cyan shrink-0"
+                />
+                <h5 className="m-0 text-sm sm:text-base font-bold text-main">
+                  첨부된 보관함 번호
+                </h5>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 tabular-nums whitespace-nowrap shrink-0">
+                  {activePost.archiveLinks.length}
+                </span>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                {activePost.archiveLinks.map((link, idx) => (
+                  <PostArchiveLinkCard
+                    key={link.id ?? `${link.itemType}-${link.itemId ?? idx}`}
+                    item={link}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {activePost.isAi && (
             <div className="mt-6 p-4 rounded-2xl bg-primary-cyan/5 border border-primary-cyan/20 text-xs text-muted leading-relaxed text-left">
@@ -2091,12 +2260,18 @@ export function Board() {
                   onClick={() => {
                     setEditingPostId(activePost.id);
                     setTitle(activePost.title);
-                    setContent(activePost.content);
+                    setContent(
+                      activePost.contentFormat === 'HTML'
+                        ? activePost.content
+                        : plainTextToBoardHtml(activePost.content),
+                    );
                     setCategory(activePost.category);
                     setWinningImageUrl(activePost.imageUrl || '');
                     setImageFiles([]);
                     setExistingAttachments(activePost.attachments || []);
                     setUploadedFilename(activePost.originalFileName || '');
+                    setSelectedArchiveLinks(activePost.archiveLinks ?? []);
+                    setIsArchivePickerOpen(false);
                     setIsWriting(true);
                   }}
                   className="min-h-[40px] sm:min-h-[44px] py-1.5 px-3 bg-amber-500/10 border border-amber-500/30 text-amber-500 rounded-lg text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0"
@@ -2552,6 +2727,12 @@ export function Board() {
                         <span className="whitespace-nowrap shrink-0">
                           {new Date(post.createdAt).toLocaleDateString()}
                         </span>
+                        {(post._count?.archiveLinks ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 text-[0.7rem] font-bold whitespace-nowrap shrink-0">
+                            <ArchiveBoxIcon size={11} />
+                            보관함 {post._count?.archiveLinks}
+                          </span>
+                        )}
                         <span
                           className="flex items-center gap-0.5 ml-auto text-muted whitespace-nowrap shrink-0"
                           title="조회수"
@@ -2875,13 +3056,55 @@ export function Board() {
                   ×
                 </button>
               </div>
-              <div className="p-4 sm:p-5 overflow-y-auto text-main text-base sm:text-[1.05rem] leading-[1.8] tracking-[-0.01em] text-left whitespace-pre-wrap">
-                {renderContentWithImages(content)}
+              <div className="p-4 sm:p-5 overflow-y-auto text-main text-base sm:text-[1.05rem] leading-[1.8] tracking-[-0.01em] text-left flex flex-col gap-5">
+                <BoardContentViewer
+                  content={content}
+                  contentFormat="HTML"
+                  renderLegacyContent={(text) => (
+                    <div className="whitespace-pre-wrap">
+                      {renderContentWithImages(text)}
+                    </div>
+                  )}
+                />
+                {selectedArchiveLinks.length > 0 && (
+                  <div className="pt-4 border-t border-glass-border flex flex-col gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <ArchiveBoxIcon
+                        size={16}
+                        className="text-primary-cyan shrink-0"
+                      />
+                      <h5 className="m-0 text-sm sm:text-base font-bold text-main">
+                        첨부된 보관함 번호
+                      </h5>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 tabular-nums whitespace-nowrap shrink-0">
+                        {selectedArchiveLinks.length}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {selectedArchiveLinks.map((link, idx) => (
+                        <PostArchiveLinkCard
+                          key={
+                            link.id ?? `${link.itemType}-${link.itemId ?? idx}`
+                          }
+                          item={link}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>,
           document.body,
         )}
+
+      <ArchiveLinkPickerModal
+        isOpen={isArchivePickerOpen}
+        onClose={() => setIsArchivePickerOpen(false)}
+        selectedKeys={selectedArchiveKeys}
+        maxCount={Math.max(0, 5 - detachedArchiveCount)}
+        onConfirm={handleConfirmArchiveLinks}
+      />
     </div>
   );
 }

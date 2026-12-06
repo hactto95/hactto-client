@@ -1,0 +1,347 @@
+/* ==========================================================================
+   Board Rich Text Editor & Viewer Design Tokens (WCAG AA >= 4.5:1)
+   Light (:root) & Dark (.dark) theme-adaptive attributes — ZERO inline style
+   ========================================================================== */
+
+:root {
+  /* Text Colors (WCAG AA >= 4.5:1 on #ffffff) */
+  --board-color-red: #c62828;
+  --board-color-orange: #b45309;
+  --board-color-yellow: #854d0e;
+  --board-color-green: #15803d;
+  --board-color-blue: #1d4ed8;
+  --board-color-purple: #6d28d9;
+  --board-color-pink: #be185d;
+  --board-color-gray: #4b5563;
+
+  /* Background Highlight Colors (WCAG AA with dark text #191f28) */
+  --board-bg-yellow: #fef08a;
+  --board-bg-green: #bbf7d0;
+  --board-bg-blue: #bfdbfe;
+  --board-bg-purple: #e9d5ff;
+  --board-bg-red: #fecaca;
+  --board-bg-gray: #e2e8f0;
+}
+
+.dark {
+  /* Text Colors (WCAG AA >= 4.5:1 on #12151e) */
+  --board-color-red: #f87171;
+  --board-color-orange: #fb923c;
+  --board-color-yellow: #facc15;
+  --board-color-green: #4ade80;
+  --board-color-blue: #60a5fa;
+  --board-color-purple: #c084fc;
+  --board-color-pink: #f472b6;
+  --board-color-gray: #cbd5e1;
+
+  /* Background Highlight Colors (WCAG AA with light text #f9fafb) */
+  --board-bg-yellow: rgba(234, 179, 8, 0.28);
+  --board-bg-green: rgba(34, 197, 94, 0.26);
+  --board-bg-blue: rgba(59, 130, 246, 0.3);
+  --board-bg-purple: rgba(168, 85, 247, 0.3);
+  --board-bg-red: rgba(239, 68, 68, 0.28);
+  --board-bg-gray: rgba(148, 163, 184, 0.24);
+}
+
+/* Text Color Tokens */
+.board-rich-content [data-color="red"] {
+  color: var(--board-color-red);
+}
+.board-rich-content [data-color="orange"] {
+  color: var(--board-color-orange);
+}
+.board-rich-content [data-color="yellow"] {
+  color: var(--board-color-yellow);
+}
+.board-rich-content [data-color="green"] {
+  color: var(--board-color-green);
+}
+.board-rich-content [data-color="blue"] {
+  color: var(--board-color-blue);
+}
+.board-rich-content [data-color="purple"] {
+  color: var(--board-color-purple);
+}
+.board-rich-content [data-color="pink"] {
+  color: var(--board-color-pink);
+}
+.board-rich-content [data-color="gray"] {
+  color: var(--board-color-gray);
+}
+
+/* Background Highlight Tokens */
+.board-rich-content [data-bg] {
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.board-rich-content [data-bg="yellow"] {
+  background-color: var(--board-bg-yellow);
+}
+.board-rich-content [data-bg="green"] {
+  background-color: var(--board-bg-green);
+}
+.board-rich-content [data-bg="blue"] {
+  background-color: var(--board-bg-blue);
+}
+.board-rich-content [data-bg="purple"] {
+  background-color: var(--board-bg-purple);
+}
+.board-rich-content [data-bg="red"] {
+  background-color: var(--board-bg-red);
+}
+.board-rich-content [data-bg="gray"] {
+  background-color: var(--board-bg-gray);
+}
+
+/* Font Size Tokens */
+.board-rich-content [data-size="sm"] {
+  font-size: 0.875rem;
+}
+.board-rich-content [data-size="md"] {
+  font-size: 1rem;
+}
+.board-rich-content [data-size="lg"] {
+  font-size: 1.25rem;
+  line-height: 1.6;
+}
+.board-rich-content [data-size="xl"] {
+  font-size: 1.5rem;
+  line-height: 1.45;
+}
+
+/* Text Alignment Tokens */
+.board-rich-content [data-align="left"] {
+  text-align: left;
+}
+.board-rich-content [data-align="center"] {
+  text-align: center;
+}
+.board-rich-content [data-align="right"] {
+  text-align: right;
+}
+
+/* ==========================================================================
+   Shared Rich Content Typography (TipTap Editor & BoardContentViewer)
+   ========================================================================== */
+
+.board-rich-content {
+  color: var(--text-main);
+  line-height: 1.8;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.board-rich-content > :first-child {
+  margin-top: 0;
+}
+
+.board-rich-content > :last-child {
+  margin-bottom: 0;
+}
+
+.board-rich-content p {
+  margin: 0.45em 0;
+}
+
+.board-rich-content h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.45;
+  margin: 1em 0 0.45em;
+  color: var(--text-main);
+}
+
+.board-rich-content h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 0.85em 0 0.4em;
+  color: var(--text-main);
+}
+
+.board-rich-content strong,
+.board-rich-content b {
+  font-weight: 700;
+}
+
+.board-rich-content em,
+.board-rich-content i {
+  font-style: italic;
+}
+
+.board-rich-content u {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.board-rich-content s {
+  text-decoration: line-through;
+}
+
+.board-rich-content blockquote {
+  border-left: 3px solid var(--primary-cyan);
+  background: var(--bg-surface);
+  padding: 10px 14px;
+  margin: 12px 0;
+  border-radius: 0 10px 10px 0;
+  color: var(--text-muted);
+}
+
+.board-rich-content blockquote p {
+  margin: 0.25em 0;
+}
+
+/* Restore list markers reset by Tailwind Preflight */
+.board-rich-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.6em 0;
+}
+
+.board-rich-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.6em 0;
+}
+
+.board-rich-content li {
+  margin: 0.25em 0;
+}
+
+.board-rich-content li > p {
+  margin: 0;
+}
+
+.board-rich-content hr {
+  border: none;
+  border-top: 1px solid var(--border-glass-strong);
+  margin: 18px 0;
+}
+
+.board-rich-content a {
+  color: var(--primary-cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-all;
+}
+
+.board-rich-content a:hover {
+  opacity: 0.85;
+}
+
+.board-rich-content img {
+  max-width: 100%;
+  max-height: 480px;
+  height: auto;
+  border-radius: 12px;
+  margin: 12px 0;
+  display: block;
+  object-fit: contain;
+}
+
+/* Responsive Table Wrapper (prevents 360px mobile overflow) */
+.board-rich-content .board-table-scroll,
+.board-rich-content .tableWrapper {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 12px 0;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+}
+
+.board-rich-content table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 320px;
+  font-size: 0.92rem;
+  table-layout: auto;
+}
+
+.board-rich-content th,
+.board-rich-content td {
+  border: 1px solid var(--border-glass-strong);
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 72px;
+  position: relative;
+}
+
+.board-rich-content th {
+  background: var(--bg-surface);
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.board-rich-content th > p,
+.board-rich-content td > p {
+  margin: 0;
+}
+
+/* TipTap Editor Specific Helpers */
+.board-rich-content.ProseMirror {
+  outline: none;
+  min-height: 240px;
+}
+
+.board-rich-content.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-dim);
+  pointer-events: none;
+  height: 0;
+}
+
+.board-rich-content.ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--primary-cyan-glow);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Swatch preview tokens for toolbar palettes */
+.board-swatch-color[data-swatch="red"] {
+  background-color: var(--board-color-red);
+}
+.board-swatch-color[data-swatch="orange"] {
+  background-color: var(--board-color-orange);
+}
+.board-swatch-color[data-swatch="yellow"] {
+  background-color: var(--board-color-yellow);
+}
+.board-swatch-color[data-swatch="green"] {
+  background-color: var(--board-color-green);
+}
+.board-swatch-color[data-swatch="blue"] {
+  background-color: var(--board-color-blue);
+}
+.board-swatch-color[data-swatch="purple"] {
+  background-color: var(--board-color-purple);
+}
+.board-swatch-color[data-swatch="pink"] {
+  background-color: var(--board-color-pink);
+}
+.board-swatch-color[data-swatch="gray"] {
+  background-color: var(--board-color-gray);
+}
+
+.board-swatch-bg[data-swatch="yellow"] {
+  background-color: var(--board-bg-yellow);
+}
+.board-swatch-bg[data-swatch="green"] {
+  background-color: var(--board-bg-green);
+}
+.board-swatch-bg[data-swatch="blue"] {
+  background-color: var(--board-bg-blue);
+}
+.board-swatch-bg[data-swatch="purple"] {
+  background-color: var(--board-bg-purple);
+}
+.board-swatch-bg[data-swatch="red"] {
+  background-color: var(--board-bg-red);
+}
+.board-swatch-bg[data-swatch="gray"] {
+  background-color: var(--board-bg-gray);
+}
