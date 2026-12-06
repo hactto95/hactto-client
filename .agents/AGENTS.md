@@ -25,6 +25,7 @@
 
 ## Pre-PR Requirements
 - Always run `npm run lint` and `npm run format` (or equivalent formatting/linting scripts) to ensure code quality before creating a Pull Request.
+- **Lockfile Integrity (MANDATORY)**: NEVER run `npm install --offline` or `npm install --package-lock-only --offline` when bumping versions, as offline lockfile updates can leave stub entries without a `version` field that crash GitHub Actions CI with `npm error Invalid Version:`. Always run online `npm install` and verify `npm run check:lockfile` (included in `npm run lint`) passes with 0 invalid entries.
 - Any files automatically modified by Prettier (`npm run format`) or ESLint (`npm run lint`) MUST be staged (`git add`) and committed so that all formatting/lint changes are included in version control and the Pull Request (never leave them unstaged or discarded).
 
 ## Deployment / `main` Branch Guidelines
