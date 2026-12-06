@@ -1,7 +1,7 @@
 {
   "name": "hactto-client",
   "private": true,
-  "version": "2.25.1",
+  "version": "2.26.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -33,6 +33,7 @@
     "react-easy-crop": "^6.2.2",
     "react-helmet-async": "^3.0.0",
     "react-router-dom": "^7.15.1",
+    "recharts": "^3.11.3",
     "socket.io-client": "^4.8.3",
     "three": "^0.187.0"
   },

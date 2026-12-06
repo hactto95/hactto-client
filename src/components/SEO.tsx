@@ -4,11 +4,15 @@ interface SEOProps {
   title?: string;
   description?: string;
   canonical?: string;
+  image?: string;
 }
 
-export function SEO({ title, description, canonical }: SEOProps) {
+const DEFAULT_OG_IMAGE = 'https://hactto.com/og-image.png';
+
+export function SEO({ title, description, canonical, image }: SEOProps) {
   const siteTitle = 'Hactto - AI 기반 로또 분석';
   const fullTitle = title ? `${title} | ${siteTitle}` : siteTitle;
+  const ogImage = image || DEFAULT_OG_IMAGE;
 
   return (
     <Helmet>
@@ -17,13 +21,19 @@ export function SEO({ title, description, canonical }: SEOProps) {
       {canonical && <link rel="canonical" href={canonical} />}
 
       {/* Open Graph Tags */}
+      <meta property="og:type" content="website" />
       <meta property="og:title" content={fullTitle} />
       {description && <meta property="og:description" content={description} />}
       {canonical && <meta property="og:url" content={canonical} />}
+      <meta property="og:image" content={ogImage} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
 
       {/* Twitter Tags */}
+      <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
       {description && <meta name="twitter:description" content={description} />}
+      <meta name="twitter:image" content={ogImage} />
     </Helmet>
   );
 }
