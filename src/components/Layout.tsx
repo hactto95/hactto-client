@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { RouteErrorBoundary, RouteLoadingFallback } from './RouteErrorBoundary';
 import { useApp } from '../context/AppContext';
 import { useAuth, authFetch } from '../context/AuthContext';
 import { Alert } from './Alert';
@@ -630,7 +631,11 @@ export function Layout() {
 
           {/* Page Content */}
           <div className="flex-1">
-            <Outlet />
+            <RouteErrorBoundary resetKey={location.pathname}>
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <Outlet />
+              </Suspense>
+            </RouteErrorBoundary>
           </div>
         </main>
 

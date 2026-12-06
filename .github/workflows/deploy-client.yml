@@ -33,13 +33,23 @@ jobs:
       - name: Build Project
         run: npm run build
 
-      - name: Deploy to EC2 via SCP
+      - name: Deploy Static Assets to EC2 via SCP (Before index.html)
         uses: appleboy/scp-action@master
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "dist/*"
+          source: "dist/assets/*,dist/audio/*,dist/favicon.svg,dist/og-image.png,dist/ads.txt,dist/robots.txt,dist/sitemap.xml"
+          target: "/var/www/html/hactto-client"
+          strip_components: 1
+
+      - name: Deploy index.html to EC2 via SCP (Last to Prevent Chunk Race)
+        uses: appleboy/scp-action@master
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "dist/index.html"
           target: "/var/www/html/hactto-client"
           strip_components: 1
 
