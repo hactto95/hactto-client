@@ -8,6 +8,9 @@ import { TuesdayTriviaShorts } from './compositions/TuesdayTriviaShorts';
 import { FridayRecommendShorts } from './compositions/FridayRecommendShorts';
 import { SaturdayWeatherShorts } from './compositions/SaturdayWeatherShorts';
 import { SundayReviewShorts } from './compositions/SundayReviewShorts';
+import { EveningDataShorts } from './compositions/EveningDataShorts';
+import { EveningSimSignalShorts } from './compositions/EveningSimSignalShorts';
+import { FridayPremiumShorts } from './compositions/FridayPremiumShorts';
 import { ShortsProgressBar } from './components/ShortsProgressBar';
 import { WeeklyScheduleIntro } from './components/WeeklyScheduleIntro';
 import { resolveBgmTrackPath } from './utils/bgm';
@@ -24,8 +27,8 @@ export const HacttoShortsComposition: React.FC<{
   );
   const isWeeklyIntroActive = Boolean(
     weeklyIntroScene &&
-      frame >= weeklyIntroScene.startFrame &&
-      frame < weeklyIntroScene.startFrame + weeklyIntroScene.durationInFrames,
+    frame >= weeklyIntroScene.startFrame &&
+    frame < weeklyIntroScene.startFrame + weeklyIntroScene.durationInFrames,
   );
 
   return (
@@ -56,6 +59,17 @@ export const HacttoShortsComposition: React.FC<{
             )}
             {manifest.dayType === 'FRI_RECOMMEND' && (
               <FridayRecommendShorts manifest={manifest} />
+            )}
+            {(manifest.dayType === 'MON_EVENING_TREND' ||
+              manifest.dayType === 'WED_EVENING_FACTCHECK') && (
+              <EveningDataShorts manifest={manifest} />
+            )}
+            {(manifest.dayType === 'TUE_EVENING_BACKTEST' ||
+              manifest.dayType === 'THU_EVENING_SIGNAL') && (
+              <EveningSimSignalShorts manifest={manifest} />
+            )}
+            {manifest.dayType === 'FRI_PREMIUM_ANALYSIS' && (
+              <FridayPremiumShorts manifest={manifest} />
             )}
             {manifest.dayType === 'SAT_WEATHER' && (
               <SaturdayWeatherShorts manifest={manifest} />
