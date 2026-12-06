@@ -102,7 +102,48 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
   }, [linkMenuPos]);
 
   const displayTitle = item.alias || getArchiveDefaultTitle(item);
+  const isDrawn = item.matchResult !== null;
   const matchedSet = new Set(item.matchResult?.matchedNumbers ?? []);
+  const bonusNumber =
+    item.matchResult && item.matchResult.winningNumbers.length >= 7
+      ? item.matchResult.winningNumbers[6]
+      : null;
+
+  const getArchiveBallPresentation = (
+    n: number,
+  ): { className: string; style: React.CSSProperties; title?: string } => {
+    if (!isDrawn) {
+      return {
+        className: '',
+        style: getBallStyle(n),
+      };
+    }
+    if (matchedSet.has(n)) {
+      return {
+        className: 'ring-2 ring-amber-400 scale-105 shadow-md',
+        style: getBallStyle(n),
+        title: '일치 번호',
+      };
+    }
+    if (bonusNumber !== null && n === bonusNumber) {
+      return {
+        className: 'ring-2 ring-purple-400 scale-105 shadow-md',
+        style: getBallStyle(n),
+        title: '보너스 일치',
+      };
+    }
+    return {
+      className: 'opacity-70',
+      style: {
+        background: 'transparent',
+        border: '1.5px dashed var(--border-glass-strong)',
+        color: 'var(--text-dim)',
+        boxShadow: 'none',
+        textShadow: 'none',
+      },
+      title: '미일치 번호',
+    };
+  };
   const assignedFolders = item.folderIds
     .map((fid) => folders.find((f) => f.id === fid))
     .filter((f): f is ArchiveFolder => Boolean(f));
@@ -274,14 +315,17 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
               {/* Desktop Hover View: Numbers ONLY (clean 6 balls) */}
               <div className="hidden lg:flex items-center gap-1.5 absolute inset-0 opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-150">
                 {main6.map((n) => {
-                  const isMatched = matchedSet.has(n);
+                  const {
+                    className: matchClass,
+                    style: ballStyle,
+                    title,
+                  } = getArchiveBallPresentation(n);
                   return (
                     <span
                       key={n}
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[0.74rem] font-extrabold tabular-nums shadow-xs ${
-                        isMatched ? 'ring-2 ring-amber-400 scale-105' : ''
-                      }`}
-                      style={getBallStyle(n)}
+                      title={title}
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[0.74rem] font-extrabold tabular-nums shadow-xs ${matchClass}`}
+                      style={ballStyle}
                     >
                       {n}
                     </span>
@@ -329,7 +373,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
                     right: window.innerWidth - rect.right,
                   });
                 }}
-                className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[0.65rem] font-bold cursor-pointer transition-colors ${
+                className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[0.65rem] font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   linkedItems[0].itemType === 'ALGORITHM'
                     ? 'bg-primary-cyan/10 border-primary-cyan/35 text-primary-cyan hover:bg-primary-cyan/20'
                     : 'bg-primary-purple/10 border-primary-purple/35 text-primary-purple hover:bg-primary-purple/20'
@@ -579,17 +623,23 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
         <div className="lg:hidden px-3 pb-3 pt-2 border-t border-glass-border flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5">
-              {main6.map((n) => (
-                <span
-                  key={n}
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${
-                    matchedSet.has(n) ? 'ring-2 ring-amber-400' : ''
-                  }`}
-                  style={getBallStyle(n)}
-                >
-                  {n}
-                </span>
-              ))}
+              {main6.map((n) => {
+                const {
+                  className: matchClass,
+                  style: ballStyle,
+                  title,
+                } = getArchiveBallPresentation(n);
+                return (
+                  <span
+                    key={n}
+                    title={title}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${matchClass}`}
+                    style={ballStyle}
+                  >
+                    {n}
+                  </span>
+                );
+              })}
             </div>
             <div className="sm:hidden">{renderRankBadge()}</div>
           </div>
@@ -637,7 +687,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
             <button
               type="button"
               onClick={handleCopyClick}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-glass-border text-xs font-semibold text-main cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-glass-border text-xs font-semibold text-main cursor-pointer whitespace-nowrap shrink-0"
             >
               {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
               <span>{copied ? '복사됨' : '복사'}</span>
@@ -645,7 +695,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
             <button
               type="button"
               onClick={() => onOpenFolderAssign(item)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-glass-border text-xs font-semibold text-main cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-glass-border text-xs font-semibold text-main cursor-pointer whitespace-nowrap shrink-0"
             >
               <FolderIcon size={13} />
               <span>폴더 담기</span>
@@ -656,7 +706,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
                 setAliasDraft(item.alias ?? '');
                 setIsEditingAlias(true);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-glass-border text-xs font-semibold text-main cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface border border-glass-border text-xs font-semibold text-main cursor-pointer whitespace-nowrap shrink-0"
             >
               <PencilIcon size={13} />
               <span>별칭</span>
@@ -664,7 +714,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
             <button
               type="button"
               onClick={() => onOpenDetail(item)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-cyan/15 border border-primary-cyan/35 text-xs font-bold text-primary-cyan cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-cyan/15 border border-primary-cyan/35 text-xs font-bold text-primary-cyan cursor-pointer whitespace-nowrap shrink-0"
             >
               <ChartBarIcon size={13} />
               <span>패턴 분석</span>
@@ -673,7 +723,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
               <button
                 type="button"
                 onClick={() => onDeletePersonal(item)}
-                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-error/10 border border-error/25 text-xs font-semibold text-error cursor-pointer"
+                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-error/10 border border-error/25 text-xs font-semibold text-error cursor-pointer whitespace-nowrap shrink-0"
               >
                 <TrashIcon size={13} />
                 <span>삭제</span>

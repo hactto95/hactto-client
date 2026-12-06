@@ -78,7 +78,7 @@ export const SaveDrawModal: React.FC<SaveDrawModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-card admin-modal-content max-w-[520px]! text-center relative border! border-primary-cyan/25! shadow-glass overflow-hidden">
+      <div className="glass-card admin-modal-content max-w-[520px]! px-3! py-5! sm:px-5! sm:py-6! text-center relative border! border-primary-cyan/25! shadow-glass overflow-hidden">
         {/* 우상단 닫기 버튼 */}
         <button
           type="button"
@@ -136,14 +136,14 @@ export const SaveDrawModal: React.FC<SaveDrawModalProps> = ({
         </div>
 
         {/* 당첨 번호 볼 표시 */}
-        <div className="mb-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 rounded-2xl border border-glass-border bg-surface px-5 py-4">
+        <div className="mb-5 flex flex-nowrap items-center justify-center gap-1 sm:gap-2.5 rounded-2xl border border-glass-border bg-surface px-2.5 py-3 sm:px-5 sm:py-4">
           {sortedNumbers.map((num) => {
             const isFixedBall = fixedSet.has(num);
             return (
               <BallHoverTooltip key={num} ball={num}>
-                <div className="relative">
+                <div className="relative shrink-0">
                   <div
-                    className={`lotto-ball cursor-pointer ${
+                    className={`lotto-ball w-7! h-7! text-xs! sm:w-10! sm:h-10! sm:text-sm! cursor-pointer ${
                       isFixedBall
                         ? 'ring-2 ring-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.45)]'
                         : 'ring-2 ring-primary-cyan/30'
@@ -153,7 +153,7 @@ export const SaveDrawModal: React.FC<SaveDrawModalProps> = ({
                     {num}
                   </div>
                   {isFixedBall && (
-                    <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.2 rounded-full bg-emerald-400 text-slate-950 text-[0.55rem] font-extrabold leading-tight shadow-sm border border-white/60 pointer-events-none">
+                    <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.2 rounded-full bg-emerald-400 text-slate-950 text-[0.55rem] font-extrabold leading-tight shadow-sm border border-white/60 pointer-events-none whitespace-nowrap">
                       고정
                     </span>
                   )}
@@ -161,12 +161,12 @@ export const SaveDrawModal: React.FC<SaveDrawModalProps> = ({
               </BallHoverTooltip>
             );
           })}
-          <span className="mx-1 font-display text-lg font-bold text-dim">
+          <span className="mx-0.5 sm:mx-1 font-display text-sm sm:text-lg font-bold text-dim shrink-0">
             +
           </span>
           <BallHoverTooltip ball={bonusNumber}>
             <div
-              className="lotto-ball cursor-pointer ring-2 ring-primary-purple/40"
+              className="lotto-ball w-7! h-7! text-xs! sm:w-10! sm:h-10! sm:text-sm! shrink-0 cursor-pointer ring-2 ring-primary-purple/40"
               style={getBallStyle(bonusNumber)}
             >
               {bonusNumber}
@@ -175,33 +175,39 @@ export const SaveDrawModal: React.FC<SaveDrawModalProps> = ({
         </div>
 
         {/* 추첨 번호 통계 요약 */}
-        <div className="mb-6 grid grid-cols-3 gap-3 text-left">
-          <div className="rounded-2xl border border-glass-border bg-surface px-4 py-3">
-            <div className="text-xs font-medium text-dim">번호 총합</div>
-            <div className="mt-1 font-display text-lg font-extrabold text-main tabular-nums">
+        <div className="mb-6 grid grid-cols-3 gap-1.5 sm:gap-3 text-left">
+          <div className="rounded-2xl border border-glass-border bg-surface px-2 py-2.5 sm:px-4 sm:py-3">
+            <div className="text-[0.68rem] sm:text-xs font-medium text-dim whitespace-nowrap">
+              번호 총합
+            </div>
+            <div className="mt-1 font-display text-sm sm:text-lg font-extrabold text-main tabular-nums whitespace-nowrap">
               {sum}
             </div>
           </div>
-          <div className="rounded-2xl border border-glass-border bg-surface px-4 py-3">
-            <div className="text-xs font-medium text-dim">홀짝 비율</div>
-            <div className="mt-1 font-display text-lg font-extrabold text-primary-cyan tabular-nums">
+          <div className="rounded-2xl border border-glass-border bg-surface px-2 py-2.5 sm:px-4 sm:py-3">
+            <div className="text-[0.68rem] sm:text-xs font-medium text-dim whitespace-nowrap">
+              홀짝 비율
+            </div>
+            <div className="mt-1 font-display text-sm sm:text-lg font-extrabold text-primary-cyan tabular-nums whitespace-nowrap">
               {oddCount} : {evenCount}
             </div>
           </div>
-          <div className="rounded-2xl border border-glass-border bg-surface px-4 py-3">
-            <div className="text-xs font-medium text-dim">고저 비율</div>
-            <div className="mt-1 font-display text-lg font-extrabold text-main tabular-nums">
+          <div className="rounded-2xl border border-glass-border bg-surface px-2 py-2.5 sm:px-4 sm:py-3">
+            <div className="text-[0.68rem] sm:text-xs font-medium text-dim whitespace-nowrap">
+              고저 비율
+            </div>
+            <div className="mt-1 font-display text-sm sm:text-lg font-extrabold text-main tabular-nums whitespace-nowrap">
               {highCount} : {lowCount}
             </div>
           </div>
         </div>
 
         {/* 액션 버튼 그룹 */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={handleSendToAnalyzer}
-            className="btn-neon btn-cyan h-11 text-xs! px-3!"
+            className="btn-neon btn-cyan h-11 text-xs! px-3! whitespace-nowrap"
           >
             <svg
               className="w-4 h-4"
@@ -222,7 +228,7 @@ export const SaveDrawModal: React.FC<SaveDrawModalProps> = ({
           <button
             type="button"
             onClick={handleCopy}
-            className="btn-neon btn-outline h-11 px-3! text-xs!"
+            className="btn-neon btn-outline h-11 px-3! text-xs! whitespace-nowrap"
           >
             <svg
               className="w-4 h-4"

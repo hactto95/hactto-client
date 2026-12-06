@@ -87,7 +87,9 @@ export function LottoBalls({
       })}
       {numbers.length === 7 && (
         <>
-          <div className="mx-1 text-[1.2rem] font-bold text-muted">+</div>
+          <div className="mx-0.5 sm:mx-1 text-sm sm:text-[1.2rem] font-bold text-muted shrink-0">
+            +
+          </div>
           {(() => {
             const isBonusMatched = matchResult?.bonusMatch ?? false;
             const bonusClass = matchResult

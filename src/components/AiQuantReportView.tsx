@@ -55,11 +55,13 @@ function KpiCard({
   const avgStyle = getDeltaStyle(delta.directionFromAvg);
 
   return (
-    <div className="p-3 rounded-xl bg-surface/80 border border-glass-border flex flex-col gap-1.5 text-left">
-      <div className="flex items-center justify-between gap-1">
-        <span className="text-[0.72rem] text-dim font-medium">{label}</span>
+    <div className="p-2.5 sm:p-3.5 rounded-xl bg-surface/80 border border-glass-border flex flex-col gap-1.5 text-left min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="text-xs text-muted font-medium leading-tight">
+          {label}
+        </span>
         <span
-          className={`px-1.5 py-0.5 rounded text-[0.68rem] font-bold border ${prevStyle.badge}`}
+          className={`px-1.5 py-0.5 rounded text-[0.7rem] font-bold border whitespace-nowrap shrink-0 ${prevStyle.badge}`}
         >
           {prevStyle.arrow} {formatSigned(delta.diffFromPrevious)}
         </span>
@@ -67,14 +69,18 @@ function KpiCard({
       <div className="text-lg font-extrabold text-main leading-tight">
         {valueText}
       </div>
-      <div className="flex items-center justify-between text-[0.68rem] text-dim">
-        <span>역대 평균 {delta.allTimeAvg}</span>
-        <span className={`font-semibold ${avgStyle.text}`}>
+      <div className="flex flex-wrap items-center justify-between gap-1 text-[0.72rem] text-muted">
+        <span className="whitespace-nowrap shrink-0">
+          역대 평균 {delta.allTimeAvg}
+        </span>
+        <span
+          className={`font-semibold whitespace-nowrap shrink-0 ${avgStyle.text}`}
+        >
           {avgStyle.arrow} {formatSigned(delta.diffFromAvg)}
         </span>
       </div>
       {subLabel && (
-        <div className="text-[0.66rem] text-muted border-t border-glass-border pt-1 mt-0.5">
+        <div className="text-[0.72rem] text-muted border-t border-glass-border pt-1 mt-0.5">
           {subLabel}
         </div>
       )}
@@ -138,13 +144,13 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
   return (
     <div className="mb-6 flex flex-col gap-4 text-left">
       {/* 1. Winning Numbers Header Banner */}
-      <div className="p-4 rounded-2xl bg-primary-cyan/5 border border-primary-cyan/25 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded-full text-[0.7rem] font-bold bg-primary-cyan/20 text-primary-cyan border border-primary-cyan/30">
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-primary-cyan/5 border border-primary-cyan/25 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-primary-cyan/20 text-primary-cyan border border-primary-cyan/30 whitespace-nowrap shrink-0">
               제 {round}회 정량 분석 리포트
             </span>
-            <span className="text-[0.72rem] text-dim">
+            <span className="text-xs text-muted whitespace-nowrap shrink-0">
               누적 {totalRoundsAnalyzed.toLocaleString()}회차 실측 기반
             </span>
           </div>
@@ -154,18 +160,18 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap">
           {winningNumbers.map((num) => (
             <span
               key={num}
-              className={`w-8 h-8 rounded-full inline-flex items-center justify-center font-extrabold text-xs shadow-sm ${getLottoBallColorClass(num)}`}
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center font-extrabold text-xs shadow-sm shrink-0 ${getLottoBallColorClass(num)}`}
             >
               {num}
             </span>
           ))}
-          <span className="text-dim text-xs mx-0.5">+</span>
+          <span className="text-muted text-xs mx-0.5 shrink-0">+</span>
           <span
-            className={`w-8 h-8 rounded-full inline-flex items-center justify-center font-extrabold text-xs opacity-85 ring-1 ring-glass-border ${getLottoBallColorClass(bonusNumber)}`}
+            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center font-extrabold text-xs opacity-85 ring-1 ring-glass-border shrink-0 ${getLottoBallColorClass(bonusNumber)}`}
           >
             {bonusNumber}
           </span>
@@ -173,7 +179,7 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
       </div>
 
       {/* 2. KPI Delta Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
         <KpiCard
           label="AC값 (산술 복잡도)"
           valueText={`${metrics.ac.current}`}
@@ -217,11 +223,11 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {/* AC Trend Line Chart */}
           <div className="p-3.5 rounded-xl bg-surface/70 border border-glass-border">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-main">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+              <span className="text-xs font-bold text-main whitespace-nowrap shrink-0">
                 최근 {recentTrend.length}회차 AC 추이
               </span>
-              <span className="text-[0.68rem] text-dim">
+              <span className="text-xs text-muted whitespace-nowrap shrink-0">
                 점선: 역대 평균 ({metrics.ac.allTimeAvg})
               </span>
             </div>
@@ -286,11 +292,11 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
 
           {/* Sum Trend Line Chart */}
           <div className="p-3.5 rounded-xl bg-surface/70 border border-glass-border">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-main">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+              <span className="text-xs font-bold text-main whitespace-nowrap shrink-0">
                 최근 {recentTrend.length}회차 총합 추이
               </span>
-              <span className="text-[0.68rem] text-dim">
+              <span className="text-xs text-muted whitespace-nowrap shrink-0">
                 점선: 역대 평균 ({metrics.sum.allTimeAvg})
               </span>
             </div>
@@ -359,16 +365,16 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {/* Odd/Even Stacked Bar Chart */}
         <div className="p-3.5 rounded-xl bg-surface/70 border border-glass-border">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-xs font-bold text-main">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
+            <span className="text-xs font-bold text-main whitespace-nowrap shrink-0">
               최근 {recentTrend.length}회차 홀짝 비율 흐름
             </span>
-            <div className="flex items-center gap-2 text-[0.68rem]">
-              <span className="inline-flex items-center gap-1 text-red-400">
+            <div className="flex items-center gap-2 text-xs shrink-0">
+              <span className="inline-flex items-center gap-1 text-red-400 whitespace-nowrap shrink-0">
                 <span className="w-2 h-2 rounded-sm bg-red-500/80 inline-block" />
                 홀수
               </span>
-              <span className="inline-flex items-center gap-1 text-blue-400">
+              <span className="inline-flex items-center gap-1 text-blue-400 whitespace-nowrap shrink-0">
                 <span className="w-2 h-2 rounded-sm bg-blue-500/80 inline-block" />
                 짝수
               </span>
@@ -410,11 +416,11 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
 
         {/* 5-Section Current vs All-Time Avg Comparison */}
         <div className="p-3.5 rounded-xl bg-surface/70 border border-glass-border">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-xs font-bold text-main">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
+            <span className="text-xs font-bold text-main whitespace-nowrap shrink-0">
               구간별 출현 수 vs 역대 평균
             </span>
-            <span className="text-[0.68rem] text-dim">
+            <span className="text-xs text-muted whitespace-nowrap shrink-0">
               초과(빨강) / 미달(파랑)
             </span>
           </div>
@@ -438,10 +444,12 @@ export function AiQuantReportView({ metadata }: AiQuantReportViewProps) {
 
               return (
                 <div key={sec.label} className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between text-[0.72rem]">
-                    <span className="font-semibold text-main">{sec.label}</span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-dim">평균 {sec.allTimeAvg}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                    <span className="font-semibold text-main whitespace-nowrap shrink-0">
+                      {sec.label}
+                    </span>
+                    <span className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                      <span className="text-muted">평균 {sec.allTimeAvg}</span>
                       <span className={`font-bold ${st.text}`}>
                         이번 주 {sec.currentCount} ({st.arrow}{' '}
                         {formatSigned(sec.diffFromAvg)})

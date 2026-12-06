@@ -161,7 +161,7 @@ export function Locations() {
           <button
             type="button"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex cursor-pointer items-center gap-2 rounded-2xl border border-glass-border bg-card px-4 py-2.5 text-sm font-bold text-primary-cyan shadow-glass transition-all hover:border-primary-cyan/40"
+            className="flex cursor-pointer items-center gap-2 rounded-2xl border border-glass-border bg-card px-4 py-2.5 text-sm font-bold text-primary-cyan shadow-glass transition-all hover:border-primary-cyan/40 whitespace-nowrap shrink-0"
           >
             <span>제 {episode}회 추첨 기준</span>
             <svg
@@ -214,7 +214,7 @@ export function Locations() {
       {/* Two-Column Bento Grid: Map (Left) + Store List (Right) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Map Bento Card */}
-        <div className="bento-card flex min-h-[300px] sm:min-h-[420px] flex-col items-center justify-center p-5 sm:p-6 lg:col-span-5">
+        <div className="bento-card flex min-h-[300px] sm:min-h-[420px] flex-col items-center justify-center p-4 sm:p-6 lg:col-span-5">
           <SouthKoreaMap
             onLocationClick={handleLocationClick}
             selectedRegionId={selectedRegion?.id}
@@ -222,7 +222,7 @@ export function Locations() {
         </div>
 
         {/* Store List Bento Card */}
-        <div className="bento-card flex flex-col p-6 lg:col-span-7">
+        <div className="bento-card flex flex-col p-4 sm:p-6 lg:col-span-7">
           {selectedRegion ? (
             <>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-glass-border pb-4">
@@ -231,7 +231,7 @@ export function Locations() {
                     {regionNameMap[selectedRegion.name] || selectedRegion.name}{' '}
                     배출점
                   </h2>
-                  <span className="rounded-full bg-primary-cyan/10 px-2.5 py-0.5 text-xs font-bold text-primary-cyan">
+                  <span className="rounded-full bg-primary-cyan/10 px-2.5 py-0.5 text-xs font-bold text-primary-cyan whitespace-nowrap shrink-0">
                     총 {filteredStores.length}곳
                   </span>
                 </div>
@@ -456,7 +456,7 @@ export function Locations() {
                         </span>
                         <div className="flex shrink-0 gap-1">
                           <span
-                            className={`rounded-md px-2 py-0.5 text-[0.7rem] font-bold ${
+                            className={`rounded-md px-2 py-0.5 text-[0.7rem] font-bold whitespace-nowrap shrink-0 ${
                               store.rank === 1
                                 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                                 : 'bg-surface-hover text-muted'
@@ -464,7 +464,7 @@ export function Locations() {
                           >
                             {store.rank}등
                           </span>
-                          <span className="rounded-md bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
+                          <span className="rounded-md bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan whitespace-nowrap shrink-0">
                             {store.purchaseType}
                           </span>
                         </div>

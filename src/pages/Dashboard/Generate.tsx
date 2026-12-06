@@ -502,7 +502,7 @@ export function Generate() {
                       ) || generatingAlgo,
                     )}
                     {generatingAlgo && (
-                      <span className="text-[0.68rem] font-bold px-1.5 py-0.5 rounded bg-surface-hover text-muted border border-glass-border-strong">
+                      <span className="shrink-0 whitespace-nowrap text-[0.68rem] font-bold px-1.5 py-0.5 rounded bg-surface-hover text-muted border border-glass-border-strong">
                         {currentAlgoComplexity > 0
                           ? `${currentAlgoComplexity} HON`
                           : getBadgeDetails(generatingAlgo).text}
@@ -710,7 +710,7 @@ export function Generate() {
                         )}
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="shrink-0 whitespace-nowrap text-right">
                       <span
                         className={`text-[0.85rem] font-bold ${
                           currentWeightsSum === 100
@@ -748,9 +748,9 @@ export function Generate() {
                         {weights.map((weight, index) => (
                           <div
                             key={index}
-                            className="flex items-center gap-3 bg-surface-hover px-3 py-2 rounded-lg"
+                            className="flex items-center gap-2 sm:gap-3 bg-surface-hover px-3 py-2 rounded-lg"
                           >
-                            <span className="text-[0.78rem] font-semibold text-muted w-[60px]">
+                            <span className="shrink-0 whitespace-nowrap text-[0.78rem] font-semibold text-muted w-[60px]">
                               {index + 1}번째 자리
                             </span>
                             <input
@@ -764,13 +764,13 @@ export function Generate() {
                                   Number(e.target.value),
                                 )
                               }
-                              className={`flex-1 cursor-pointer ${
+                              className={`min-w-0 flex-1 cursor-pointer ${
                                 currentWeightsSum === 100
                                   ? 'accent-success'
                                   : 'accent-primary-cyan'
                               }`}
                             />
-                            <span className="text-[0.8rem] font-bold text-main w-[35px] text-right">
+                            <span className="shrink-0 whitespace-nowrap text-[0.8rem] font-bold text-main w-[35px] text-right">
                               {weight}%
                             </span>
                           </div>
@@ -778,10 +778,10 @@ export function Generate() {
                       </div>
 
                       {/* Save / Reset Actions */}
-                      <div className="flex gap-2.5 mt-4 border-t border-glass-border pt-3.5">
+                      <div className="flex flex-col sm:flex-row gap-2.5 mt-4 border-t border-glass-border pt-3.5">
                         <button
                           type="button"
-                          className="btn-neon btn-outline flex-1 h-9 px-3! py-0! text-[0.8rem]!"
+                          className="btn-neon btn-outline w-full sm:w-auto sm:flex-1 h-9 px-3! py-0! text-[0.8rem]! whitespace-nowrap"
                           onClick={handleResetWeights}
                         >
                           기본값 재설정
@@ -790,7 +790,7 @@ export function Generate() {
                           type="button"
                           onClick={handleSaveWeights}
                           disabled={savingWeights || currentWeightsSum !== 100}
-                          className={`flex-[2] h-9 px-3 text-[0.8rem] font-semibold rounded-[10px] border-none transition-all duration-300 ${
+                          className={`w-full sm:w-auto sm:flex-[2] h-9 px-3 text-[0.8rem] font-semibold whitespace-nowrap rounded-[10px] border-none transition-all duration-300 ${
                             currentWeightsSum !== 100
                               ? 'bg-input text-dim cursor-not-allowed shadow-none'
                               : 'bg-linear-to-br from-primary-purple to-[#7c3aed] text-white cursor-pointer shadow-[0_4px_15px_var(--primary-purple-glow)] hover:-translate-y-0.5'

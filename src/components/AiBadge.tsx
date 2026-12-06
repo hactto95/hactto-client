@@ -52,7 +52,7 @@ export const AiBadge: React.FC<AiBadgeProps> = ({
       }}
     >
       <span
-        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-bold bg-primary-cyan/15 text-primary-cyan border border-primary-cyan/30 cursor-help transition-all duration-200 select-none shadow-xs hover:bg-primary-cyan/25 hover:border-primary-cyan/50 ${className}`}
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-bold whitespace-nowrap shrink-0 bg-primary-cyan/15 text-primary-cyan border border-primary-cyan/30 cursor-help transition-all duration-200 select-none shadow-xs hover:bg-primary-cyan/25 hover:border-primary-cyan/50 ${className}`}
       >
         <svg
           width="12"

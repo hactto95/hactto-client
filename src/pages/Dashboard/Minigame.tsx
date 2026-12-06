@@ -964,14 +964,14 @@ export function Minigame() {
       {/* =====================================================================
           상단 데일리 미션 & 10 HON + 30 HON 보상 현황 히어로 배너
          ===================================================================== */}
-      <section className="relative overflow-hidden rounded-3xl border border-glass-border bg-card p-6 shadow-glass sm:p-8">
+      <section className="relative overflow-hidden rounded-3xl border border-glass-border bg-card p-4 shadow-glass sm:p-8">
         <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-primary-cyan/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-primary-purple/10 blur-3xl" />
 
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-cyan/15 px-3 py-1 text-xs font-extrabold tracking-wide text-primary-cyan">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-cyan/15 px-3 py-1 text-xs font-extrabold tracking-wide text-primary-cyan whitespace-nowrap shrink-0">
                 <svg
                   width="13"
                   height="13"
@@ -986,7 +986,7 @@ export function Minigame() {
                 </svg>
                 <span>DAILY LOTTO MISSION</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-glass-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-glass-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted whitespace-nowrap shrink-0">
                 <svg
                   width="12"
                   height="12"
@@ -1003,7 +1003,7 @@ export function Minigame() {
                 <span>자정 초기화까지 {countdown}</span>
               </span>
               {allFourCleared && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-500">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-500 whitespace-nowrap shrink-0">
                   <svg
                     width="13"
                     height="13"
@@ -1043,13 +1043,13 @@ export function Minigame() {
           </div>
 
           {/* 우측 오늘의 미션 보상 상태 카드 (여백 넉넉하게 개선) */}
-          <div className="flex shrink-0 flex-col gap-3 rounded-2xl border border-glass-border bg-surface/80 p-4 sm:min-w-[350px]">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs font-bold text-muted">
+          <div className="flex shrink-0 flex-col gap-3 rounded-2xl border border-glass-border bg-surface/80 p-3.5 sm:p-4 sm:min-w-[350px]">
+            <div className="flex items-center justify-between gap-2 sm:gap-4">
+              <span className="text-xs font-bold text-muted whitespace-nowrap">
                 오늘의 데일리 미션 보상
               </span>
               {isAuthenticated && (
-                <span className="rounded-lg bg-card px-2.5 py-0.5 text-[0.72rem] font-bold text-primary-cyan ring-1 ring-glass-border">
+                <span className="rounded-lg bg-card px-2.5 py-0.5 text-[0.72rem] font-bold text-primary-cyan ring-1 ring-glass-border whitespace-nowrap shrink-0">
                   보유 {(freeHon + paidHon).toLocaleString()} HON
                 </span>
               )}
@@ -1057,8 +1057,8 @@ export function Minigame() {
 
             {/* 1단계: 첫 1종 클리어 보상 (+10 HON) */}
             {rewardClaimedToday ? (
-              <div className="flex items-center justify-between gap-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="flex items-center justify-between gap-3 sm:gap-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 sm:px-4 sm:py-3">
+                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-xs font-extrabold text-white">
                     ✓
                   </span>
@@ -1071,7 +1071,7 @@ export function Minigame() {
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-xl bg-emerald-500/20 px-3 py-1.5 font-display text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
+                <span className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-500/20 px-2.5 sm:px-3 py-1.5 font-display text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
                   +10 HON 완료
                 </span>
               </div>
@@ -1089,13 +1089,13 @@ export function Minigame() {
                   onClick={() =>
                     navigate('/login', { state: { from: '/minigame' } })
                   }
-                  className="cursor-pointer rounded-xl border-none bg-primary-cyan px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition-all hover:brightness-105"
+                  className="cursor-pointer rounded-xl border-none bg-primary-cyan px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition-all hover:brightness-105 whitespace-nowrap"
                 >
                   로그인하고 보상 즉시 받기 →
                 </button>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-6 rounded-xl border border-primary-cyan/30 bg-primary-cyan/10 px-4 py-3">
+              <div className="flex items-center justify-between gap-3 sm:gap-6 rounded-xl border border-primary-cyan/30 bg-primary-cyan/10 px-3 py-2.5 sm:px-4 sm:py-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold text-main">
                     첫 미션 달성 대기 중
@@ -1104,7 +1104,7 @@ export function Minigame() {
                     4종 중 1개만 성공해도 즉시 지급
                   </div>
                 </div>
-                <span className="shrink-0 rounded-xl bg-primary-cyan px-3.5 py-1.5 font-display text-sm font-extrabold text-white shadow-xs">
+                <span className="shrink-0 whitespace-nowrap rounded-xl bg-primary-cyan px-3 sm:px-3.5 py-1.5 font-display text-xs sm:text-sm font-extrabold text-white shadow-xs">
                   +10 HON
                 </span>
               </div>
@@ -1112,8 +1112,8 @@ export function Minigame() {
 
             {/* 2단계: 4종 모두 달성 올클리어 보너스 (+30 HON) */}
             {allClearClaimedToday ? (
-              <div className="flex items-center justify-between gap-5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="flex items-center justify-between gap-3 sm:gap-5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 sm:px-4 sm:py-3">
+                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500 text-xs font-extrabold text-white">
                     ✓
                   </span>
@@ -1126,12 +1126,12 @@ export function Minigame() {
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-xl bg-amber-500/20 px-3 py-1.5 font-display text-xs font-extrabold text-amber-600 dark:text-amber-400">
+                <span className="shrink-0 whitespace-nowrap rounded-xl bg-amber-500/20 px-2.5 sm:px-3 py-1.5 font-display text-xs font-extrabold text-amber-600 dark:text-amber-400">
                   +30 HON 완료
                 </span>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-6 rounded-xl border border-glass-border bg-card/80 px-4 py-3">
+              <div className="flex items-center justify-between gap-3 sm:gap-6 rounded-xl border border-glass-border bg-card/80 px-3 py-2.5 sm:px-4 sm:py-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold text-main">
                     4종 올클리어 추가 보너스
@@ -1179,12 +1179,12 @@ export function Minigame() {
                         setClaiming(false);
                       }
                     }}
-                    className="shrink-0 cursor-pointer rounded-xl border-none bg-amber-500 px-3.5 py-1.5 font-display text-sm font-extrabold text-white shadow-xs transition-all hover:brightness-105"
+                    className="shrink-0 whitespace-nowrap cursor-pointer rounded-xl border-none bg-amber-500 px-3 sm:px-3.5 py-1.5 font-display text-xs sm:text-sm font-extrabold text-white shadow-xs transition-all hover:brightness-105"
                   >
                     +30 HON 받기
                   </button>
                 ) : (
-                  <span className="shrink-0 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-1.5 font-display text-sm font-extrabold text-amber-600 dark:text-amber-400">
+                  <span className="shrink-0 whitespace-nowrap rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 sm:px-3.5 py-1.5 font-display text-xs sm:text-sm font-extrabold text-amber-600 dark:text-amber-400">
                     +30 HON
                   </span>
                 )}
@@ -1231,7 +1231,7 @@ export function Minigame() {
             return (
               <div
                 key={game.id}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-glass-border bg-card p-6 shadow-glass transition-all hover:border-primary-cyan/40 hover:shadow-xl"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-glass-border bg-card p-4 sm:p-6 shadow-glass transition-all hover:border-primary-cyan/40 hover:shadow-xl"
               >
                 <div
                   className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${game.accentClass} opacity-60`}
@@ -1241,11 +1241,11 @@ export function Minigame() {
                   {/* 상단 배지 행 */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full border border-glass-border bg-surface/90 px-2.5 py-1 text-[0.72rem] font-bold text-main">
+                      <span className="rounded-full border border-glass-border bg-surface/90 px-2.5 py-1 text-[0.72rem] font-bold text-main whitespace-nowrap shrink-0">
                         {game.badge}
                       </span>
                       {isRecommended && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-cyan/15 px-2.5 py-1 text-[0.72rem] font-extrabold text-primary-cyan">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-cyan/15 px-2.5 py-1 text-[0.72rem] font-extrabold text-primary-cyan whitespace-nowrap shrink-0">
                           <span className="h-1.5 w-1.5 rounded-full bg-primary-cyan" />
                           <span>오늘의 추천 미션</span>
                         </span>
@@ -1253,7 +1253,7 @@ export function Minigame() {
                     </div>
 
                     {isCleared && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[0.72rem] font-extrabold text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[0.72rem] font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0">
                         ✓ TODAY CLEAR
                       </span>
                     )}
@@ -1302,7 +1302,7 @@ export function Minigame() {
                               type="button"
                               onClick={() => setSelectedQuizTheme(theme.id)}
                               title={theme.description}
-                              className={`cursor-pointer rounded-xl border px-2.5 py-1 text-[0.72rem] font-extrabold transition-all ${
+                              className={`cursor-pointer rounded-xl border px-2.5 py-1 text-[0.72rem] font-extrabold transition-all whitespace-nowrap shrink-0 ${
                                 isSelected
                                   ? 'border-primary-cyan bg-primary-cyan text-white shadow-2xs'
                                   : 'border-glass-border bg-card text-muted hover:border-primary-cyan/40 hover:text-main'
@@ -1363,16 +1363,16 @@ export function Minigame() {
         /* =====================================================================
            개별 게임 플레이 스테이지
            ===================================================================== */
-        <section className="relative overflow-hidden rounded-3xl border border-glass-border bg-card p-5 shadow-glass sm:p-8">
+        <section className="relative overflow-hidden rounded-3xl border border-glass-border bg-card p-3.5 shadow-glass sm:p-8">
           {/* 상단 컨트롤 바 */}
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-glass-border pb-4">
+          <div className="mb-5 sm:mb-6 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-glass-border pb-4">
             <button
               type="button"
               onClick={() => {
                 setActiveGame(null);
                 setGameResult(null);
               }}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-glass-border bg-surface px-3.5 py-2 text-xs font-bold text-main transition-colors hover:bg-surface-hover"
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-glass-border bg-surface px-3 sm:px-3.5 py-2 text-xs font-bold text-main transition-colors hover:bg-surface-hover whitespace-nowrap shrink-0"
             >
               <svg
                 width="15"
@@ -1390,14 +1390,14 @@ export function Minigame() {
               <span>미니게임 라운지로 돌아가기</span>
             </button>
 
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-primary-cyan/15 px-3 py-1 text-xs font-extrabold text-primary-cyan">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-primary-cyan/15 px-3 py-1 text-xs font-extrabold text-primary-cyan whitespace-nowrap shrink-0">
                 {MINIGAME_LIST.find((g) => g.id === activeGame)?.title}
               </span>
               <button
                 type="button"
                 onClick={() => startGame(activeGame)}
-                className="cursor-pointer rounded-xl border border-glass-border bg-surface px-3 py-1.5 text-xs font-bold text-muted transition-colors hover:bg-surface-hover hover:text-main"
+                className="cursor-pointer rounded-xl border border-glass-border bg-surface px-3 py-1.5 text-xs font-bold text-muted transition-colors hover:bg-surface-hover hover:text-main whitespace-nowrap shrink-0"
               >
                 새 판으로 다시 시작 ↻
               </button>
@@ -1439,12 +1439,12 @@ export function Minigame() {
               </div>
 
               {/* 진행률 바 */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-lg bg-primary-cyan/15 px-2.5 py-1 text-xs font-extrabold text-primary-cyan">
+                  <span className="rounded-lg bg-primary-cyan/15 px-2.5 py-1 text-xs font-extrabold text-primary-cyan whitespace-nowrap shrink-0">
                     문제 {quizIndex + 1} / {quizQuestions.length}
                   </span>
-                  <span className="rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted">
+                  <span className="rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted whitespace-nowrap shrink-0">
                     {quizQuestions[quizIndex].categoryLabel} · 난이도{' '}
                     {quizQuestions[quizIndex].difficulty} ·{' '}
                     {quizQuestions[quizIndex].type === 'FILL_BLANK'
@@ -1452,13 +1452,13 @@ export function Minigame() {
                       : '4지선다'}
                   </span>
                 </div>
-                <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
+                <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0">
                   현재 정답: {quizScore}개 (2개 이상 성공)
                 </span>
               </div>
 
               {/* 문제 카드 */}
-              <div className="rounded-2xl border border-glass-border bg-surface/70 p-6">
+              <div className="rounded-2xl border border-glass-border bg-surface/70 p-4 sm:p-6">
                 <h3 className="text-base leading-relaxed font-extrabold text-main sm:text-lg">
                   Q{quizIndex + 1}. {quizQuestions[quizIndex].question}
                 </h3>
@@ -1544,7 +1544,7 @@ export function Minigame() {
               {/* 정답 확인 후 '알고 계셨나요?' 재미있는 해설 박스 */}
               {quizFeedback && (
                 <div
-                  className={`flex flex-col gap-3 rounded-2xl border p-5 ${
+                  className={`flex flex-col gap-3 rounded-2xl border p-3.5 sm:p-5 ${
                     quizFeedback.isCorrect
                       ? 'border-emerald-500/40 bg-emerald-500/10'
                       : 'border-amber-500/40 bg-amber-500/10'
@@ -1593,7 +1593,7 @@ export function Minigame() {
           {activeGame === 'MEMORY' && !gameResult && (
             <div className="mx-auto flex max-w-2xl flex-col items-center gap-6">
               {memoryPhase === 'MEMORIZE' ? (
-                <div className="flex w-full flex-col items-center gap-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-6 text-center">
+                <div className="flex w-full flex-col items-center gap-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 sm:p-5 text-center">
                   <div className="text-xs font-extrabold tracking-wider text-amber-600 uppercase dark:text-amber-400">
                     지금 아래 6개의 당첨번호를 기억하세요! (
                     {(memoryCountdownMs / 1000).toFixed(1)}초)
@@ -1601,7 +1601,7 @@ export function Minigame() {
 
                   <LottoBalls
                     numbers={memoryTargets}
-                    size="lg"
+                    size="md"
                     disableTooltip
                   />
 
@@ -1682,7 +1682,7 @@ export function Minigame() {
                   </div>
 
                   {/* 1~45 번호 선택 그리드 */}
-                  <div className="grid grid-cols-9 gap-1.5 sm:gap-2">
+                  <div className="grid grid-cols-5 sm:grid-cols-9 gap-1.5 sm:gap-2">
                     {Array.from({ length: 45 }, (_, i) => i + 1).map((num) => {
                       const isPicked = memoryPicked.includes(num);
                       const isWrong = memoryWrongPicks.includes(num);
@@ -1719,7 +1719,7 @@ export function Minigame() {
             !gameResult && (
               <div className="mx-auto flex max-w-2xl flex-col gap-6">
                 {/* 단서 보드 */}
-                <div className="rounded-2xl border border-glass-border bg-surface/80 p-5">
+                <div className="rounded-2xl border border-glass-border bg-surface/80 p-3.5 sm:p-5">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-extrabold text-primary-cyan">
                       오늘의 숨겨진 3구 단서 리포트 (오름차순: 1구 &lt; 2구 &lt;
@@ -1779,9 +1779,9 @@ export function Minigame() {
                 {/* 번호 입력 폼 */}
                 <form
                   onSubmit={handleDetectiveSubmit}
-                  className="flex flex-col gap-4 rounded-2xl border border-glass-border bg-card p-5"
+                  className="flex flex-col gap-4 rounded-2xl border border-glass-border bg-card p-3.5 sm:p-5"
                 >
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[0, 1, 2].map((slotIdx) => {
                       const rangeInfo = getBallDecadeRange(
                         detectiveTargets[slotIdx],
@@ -2116,7 +2116,7 @@ export function Minigame() {
 
               {/* 비회원 로그인 보상 수령 유도 배너 */}
               {gameResult.status === 'WIN' && !isAuthenticated && (
-                <div className="flex w-full flex-col gap-3 rounded-2xl border border-primary-cyan/40 bg-primary-cyan/10 p-5">
+                <div className="flex w-full flex-col gap-3 rounded-2xl border border-primary-cyan/40 bg-primary-cyan/10 p-3.5 sm:p-5">
                   <div className="text-sm font-extrabold text-main">
                     지금 로그인하시면 달성하신 보상(
                     {clearedGamesToday.length >= 4 ? '+40 HON' : '+10 HON'})이
@@ -2139,7 +2139,7 @@ export function Minigame() {
               )}
 
               {/* 도메인 브릿지: 게임에서 마주친 행운 번호를 실제 통계/분석기로 검증 */}
-              <div className="flex w-full flex-col items-center gap-3 rounded-2xl border border-glass-border bg-surface/80 p-5">
+              <div className="flex w-full flex-col items-center gap-3 rounded-2xl border border-glass-border bg-surface/80 p-3 sm:p-5">
                 <div className="text-xs font-extrabold text-primary-cyan">
                   이번 게임에서 도출된 행운의 번호 6구
                 </div>
@@ -2180,11 +2180,11 @@ export function Minigame() {
               </div>
 
               {/* 하단 액션 버튼 */}
-              <div className="flex w-full gap-3">
+              <div className="flex w-full flex-col sm:flex-row gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => startGame(gameResult.gameType)}
-                  className="flex-1 cursor-pointer rounded-xl border-none bg-primary-cyan py-3 text-sm font-extrabold text-white shadow-sm transition-all hover:brightness-105"
+                  className="flex-1 cursor-pointer rounded-xl border-none bg-primary-cyan py-3 px-4 text-sm font-extrabold text-white shadow-sm transition-all hover:brightness-105 whitespace-nowrap"
                 >
                   {gameResult.status === 'WIN'
                     ? '한 판 더 플레이하기 ↻'
@@ -2196,7 +2196,7 @@ export function Minigame() {
                     setActiveGame(null);
                     setGameResult(null);
                   }}
-                  className="flex-1 cursor-pointer rounded-xl border border-glass-border bg-surface py-3 text-sm font-bold text-main transition-colors hover:bg-surface-hover"
+                  className="flex-1 cursor-pointer rounded-xl border border-glass-border bg-surface py-3 px-4 text-sm font-bold text-main transition-colors hover:bg-surface-hover whitespace-nowrap"
                 >
                   다른 미니게임 고르기
                 </button>

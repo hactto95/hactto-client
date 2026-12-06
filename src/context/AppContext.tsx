@@ -30,19 +30,30 @@ const CONSECUTIVE_FAILURE_THRESHOLD = 3;
 const isClientOffline = (): boolean =>
   typeof navigator !== 'undefined' && navigator.onLine === false;
 
+const LONG_RUNNING_ENDPOINT_PATTERNS = [
+  '/shorts',
+  '/upload',
+  '/ai-posts/generate',
+  '/winning-numbers/fetch',
+  '/winning-numbers/shops/fetch',
+  '/analysis/analyze',
+  '/algorithms/fetch',
+  '/generate',
+  '/personal-analysis',
+  '/analyze-lotto',
+  '/payments/confirm',
+  '/upgrade',
+];
+
 const shouldBypassDefaultTimeout = (
   urlString: string,
   init?: RequestInit,
 ): boolean => {
   if (init?.body instanceof FormData) return true;
-  if (
-    urlString.includes('/shorts') ||
-    urlString.includes('/upload') ||
-    urlString.includes('/ai-posts/generate')
-  ) {
-    return true;
-  }
-  return false;
+  const normalizedUrl = urlString.toLowerCase();
+  return LONG_RUNNING_ENDPOINT_PATTERNS.some((pattern) =>
+    normalizedUrl.includes(pattern),
+  );
 };
 
 interface AppContextType {

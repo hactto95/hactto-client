@@ -52,7 +52,7 @@ export const ResetPasswordRequestPage: React.FC = () => {
         <ThemeToggle />
       </div>
 
-      <div className="mx-auto my-8 w-full max-w-[440px] rounded-3xl border border-glass-border bg-card p-8 shadow-glass sm:p-10">
+      <div className="mx-auto my-8 w-full max-w-[440px] rounded-3xl border border-glass-border bg-card p-5 shadow-glass sm:p-8">
         <h1 className="mb-2 text-center font-display text-2xl font-extrabold text-main">
           비밀번호 재설정
         </h1>

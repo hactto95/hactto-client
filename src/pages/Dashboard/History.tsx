@@ -764,7 +764,7 @@ export function History() {
             {(selectedFolder !== 'ALL' || activeSystemFilterCount > 0) && (
               <div className="flex items-center gap-1.5 flex-wrap text-[0.7rem]">
                 {selectedFolder !== 'ALL' && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 border border-primary-cyan/30 text-primary-cyan font-bold">
+                  <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 border border-primary-cyan/30 text-primary-cyan font-bold">
                     <span>폴더: {currentFolderName}</span>
                     <button
                       type="button"
@@ -776,7 +776,7 @@ export function History() {
                   </span>
                 )}
                 {systemFilters.episode !== null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 border border-primary-cyan/30 text-primary-cyan font-bold">
+                  <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 border border-primary-cyan/30 text-primary-cyan font-bold">
                     <span>제 {systemFilters.episode}회차</span>
                     <button
                       type="button"
@@ -790,7 +790,7 @@ export function History() {
                   </span>
                 )}
                 {systemFilters.year !== null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold">
+                  <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold">
                     <span>{systemFilters.year}년</span>
                     <button
                       type="button"
@@ -804,7 +804,7 @@ export function History() {
                   </span>
                 )}
                 {systemFilters.rank !== null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold">
+                  <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold">
                     <span>
                       {systemFilters.rank === 'NONE'
                         ? '미당첨'
@@ -824,7 +824,7 @@ export function History() {
                   </span>
                 )}
                 {systemFilters.algorithm !== null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-purple/12 border border-primary-purple/30 text-primary-purple font-bold">
+                  <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-full bg-primary-purple/12 border border-primary-purple/30 text-primary-purple font-bold">
                     <span>{systemFilters.algorithm}</span>
                     <button
                       type="button"
@@ -848,7 +848,7 @@ export function History() {
                       algorithm: null,
                     });
                   }}
-                  className="ml-auto text-[0.7rem] font-bold text-dim hover:text-main bg-transparent border-none cursor-pointer"
+                  className="ml-auto shrink-0 whitespace-nowrap text-[0.7rem] font-bold text-dim hover:text-main bg-transparent border-none cursor-pointer"
                 >
                   전체 초기화
                 </button>
@@ -857,15 +857,15 @@ export function History() {
 
             {/* Multi-select Bulk Action Bar */}
             {selectedKeys.size > 0 && (
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-primary-cyan/10 border border-primary-cyan/30 text-xs">
-                <span className="font-bold text-primary-cyan">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-primary-cyan/10 border border-primary-cyan/30 text-xs">
+                <span className="shrink-0 whitespace-nowrap font-bold text-primary-cyan">
                   {selectedKeys.size}개 선택됨
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleBulkCopy}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card border border-glass-border text-main font-semibold cursor-pointer hover:border-primary-cyan/40"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1 rounded-lg bg-card border border-glass-border text-main font-semibold cursor-pointer hover:border-primary-cyan/40"
                   >
                     <CopyIcon size={13} />
                     <span>일괄 복사</span>
@@ -873,7 +873,7 @@ export function History() {
                   <button
                     type="button"
                     onClick={() => setBulkFolderAssignOpen(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-cyan text-white font-bold border-none cursor-pointer"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-cyan text-white font-bold border-none cursor-pointer"
                   >
                     <FolderIcon size={13} />
                     <span>폴더에 추가</span>
@@ -881,7 +881,7 @@ export function History() {
                   <button
                     type="button"
                     onClick={() => setSelectedKeys(new Set())}
-                    className="px-2 py-1 text-dim hover:text-main bg-transparent border-none cursor-pointer"
+                    className="shrink-0 whitespace-nowrap px-2 py-1 text-dim hover:text-main bg-transparent border-none cursor-pointer"
                   >
                     해제
                   </button>

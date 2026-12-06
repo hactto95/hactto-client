@@ -54,7 +54,7 @@ export const PremiumBadge: React.FC<PremiumBadgeProps> = ({
       }}
     >
       <span
-        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.68rem] font-extrabold tracking-wide bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-500/20 text-amber-400 border border-amber-400/40 select-none shadow-xs ${
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.68rem] font-extrabold tracking-wide whitespace-nowrap shrink-0 bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-500/20 text-amber-400 border border-amber-400/40 select-none shadow-xs ${
           showTooltip
             ? 'cursor-help hover:border-amber-400/70 hover:from-amber-500/30 hover:to-amber-500/30'
             : ''

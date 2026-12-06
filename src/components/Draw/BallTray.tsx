@@ -26,7 +26,7 @@ export const BallTray: React.FC<BallTrayProps> = ({
         : -1;
 
   return (
-    <div className={`bento-card p-5 sm:p-6 flex flex-col gap-4 ${className}`}>
+    <div className={`bento-card p-3.5 sm:p-6 flex flex-col gap-4 ${className}`}>
       <div className="flex items-center justify-between flex-wrap gap-2 border-b border-glass-border pb-3">
         <div className="flex items-center gap-2.5">
           <span className="w-2 h-4 rounded-full bg-primary-cyan inline-block" />
@@ -37,13 +37,13 @@ export const BallTray: React.FC<BallTrayProps> = ({
             공을 탭하거나 마우스를 올리면 상세 통계가 표시됩니다
           </span>
         </div>
-        <span className="text-xs font-bold text-primary-cyan bg-primary-cyan/10 px-2.5 py-1 rounded-lg">
+        <span className="shrink-0 whitespace-nowrap text-xs font-bold text-primary-cyan bg-primary-cyan/10 px-2.5 py-1 rounded-lg">
           {drawnNumbers.length} / 6구{' '}
           {bonusNumber !== null ? '+ 보너스 완료' : ''}
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 py-2 bg-surface rounded-2xl border border-glass-border px-4">
+      <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-3 py-2 bg-surface rounded-2xl border border-glass-border px-2 sm:px-4">
         {/* 일반 당첨 번호 6개 슬롯 */}
         {Array.from({ length: 6 }).map((_, idx) => {
           const number = drawnNumbers[idx];
@@ -76,7 +76,7 @@ export const BallTray: React.FC<BallTrayProps> = ({
                   </div>
                 </BallHoverTooltip>
                 <span
-                  className={`text-[0.68rem] font-semibold ${
+                  className={`whitespace-nowrap text-[0.62rem] sm:text-[0.68rem] font-semibold ${
                     isFixedBall ? 'text-emerald-400 font-bold' : 'text-dim'
                   }`}
                 >
@@ -102,7 +102,7 @@ export const BallTray: React.FC<BallTrayProps> = ({
                 <span className="text-xs font-bold">{idx + 1}</span>
               </div>
               <span
-                className={`text-[0.68rem] font-semibold ${
+                className={`whitespace-nowrap text-[0.62rem] sm:text-[0.68rem] font-semibold ${
                   isCurrentTarget ? 'text-primary-cyan' : 'text-dim'
                 }`}
               >
@@ -113,7 +113,7 @@ export const BallTray: React.FC<BallTrayProps> = ({
         })}
 
         {/* 플러스 기호 */}
-        <div className="flex items-center justify-center text-dim px-1 font-display font-extrabold text-lg mb-4">
+        <div className="flex shrink-0 items-center justify-center text-dim px-0 sm:px-1 font-display font-extrabold text-sm sm:text-lg mb-4">
           +
         </div>
 
@@ -128,7 +128,7 @@ export const BallTray: React.FC<BallTrayProps> = ({
                 {bonusNumber}
               </div>
             </BallHoverTooltip>
-            <span className="text-[0.68rem] font-bold text-primary-purple">
+            <span className="whitespace-nowrap text-[0.62rem] sm:text-[0.68rem] font-bold text-primary-purple">
               보너스
             </span>
           </div>
@@ -149,7 +149,7 @@ export const BallTray: React.FC<BallTrayProps> = ({
               <span className="text-[0.68rem] font-bold">B</span>
             </div>
             <span
-              className={`text-[0.68rem] font-semibold ${
+              className={`whitespace-nowrap text-[0.62rem] sm:text-[0.68rem] font-semibold ${
                 isExtracting && currentSlotIndex === 6
                   ? 'text-primary-purple'
                   : 'text-dim'

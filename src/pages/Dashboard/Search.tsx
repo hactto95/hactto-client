@@ -138,7 +138,7 @@ export function Search() {
           disabled={submitting}
         />
         <button
-          className="btn-submit shrink-0 px-6 py-3"
+          className="btn-submit shrink-0 whitespace-nowrap px-6 py-3"
           type="submit"
           disabled={submitting}
         >
@@ -155,13 +155,13 @@ export function Search() {
       {searchResult && (
         <div
           onClick={() => handleSelectEpisode(searchResult.episode)}
-          className="bento-card-interactive cursor-pointer border-primary-cyan/30 bg-primary-cyan/5 p-6"
+          className="bento-card-interactive cursor-pointer border-primary-cyan/30 bg-primary-cyan/5 p-3.5 sm:p-6"
         >
-          <div className="mb-4 flex items-center justify-between">
-            <span className="rounded-lg bg-primary-cyan px-3 py-1 text-xs font-extrabold text-white">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <span className="shrink-0 whitespace-nowrap rounded-lg bg-primary-cyan px-3 py-1 text-xs font-extrabold text-white">
               제 {searchResult.episode}회 검색 결과
             </span>
-            <span className="text-xs font-semibold text-primary-cyan">
+            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary-cyan">
               상세 분석 리포트 보기 →
             </span>
           </div>
@@ -171,7 +171,7 @@ export function Search() {
 
       {/* Episode List Bento Card */}
       <div className="bento-card overflow-hidden p-0">
-        <div className="flex items-center justify-between border-b border-glass-border px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-glass-border px-3.5 sm:px-6 py-4">
           <h2 className="text-base font-bold text-main">
             최근 20개 회차 당첨 내역
           </h2>
@@ -194,10 +194,10 @@ export function Search() {
               <div
                 key={wn.episode}
                 onClick={() => handleSelectEpisode(wn.episode)}
-                className="flex cursor-pointer flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-surface sm:flex-row sm:items-center"
+                className="flex cursor-pointer flex-col justify-between gap-3 px-3.5 sm:px-6 py-4 transition-colors hover:bg-surface sm:flex-row sm:items-center"
               >
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex min-w-[84px] items-center justify-center rounded-xl bg-primary-cyan/10 px-3 py-1.5 font-display text-sm font-extrabold text-primary-cyan">
+                  <span className="inline-flex shrink-0 whitespace-nowrap min-w-[84px] items-center justify-center rounded-xl bg-primary-cyan/10 px-3 py-1.5 font-display text-sm font-extrabold text-primary-cyan">
                     제 {wn.episode}회
                   </span>
                   {wn.analysis && (
@@ -210,7 +210,7 @@ export function Search() {
 
                 <div className="flex items-center justify-between gap-4 sm:justify-end">
                   <LottoBalls numbers={wn.numbers} disableTooltip />
-                  <span className="hidden text-xs font-semibold text-muted sm:inline-block">
+                  <span className="hidden shrink-0 whitespace-nowrap text-xs font-semibold text-muted sm:inline-block">
                     상세 →
                   </span>
                 </div>
@@ -249,7 +249,7 @@ export function Search() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-6">
                 <LottoAnalysisCard
                   numbers={selectedEpisode.numbers}
                   analysis={selectedEpisode.analysis}

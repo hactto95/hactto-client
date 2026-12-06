@@ -50,7 +50,7 @@ export const SignupRequestPage: React.FC = () => {
         <ThemeToggle />
       </div>
 
-      <div className="mx-auto my-8 w-full max-w-[440px] rounded-3xl border border-glass-border bg-card p-8 shadow-glass sm:p-10">
+      <div className="mx-auto my-8 w-full max-w-[440px] rounded-3xl border border-glass-border bg-card p-5 shadow-glass sm:p-8">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary-cyan text-base font-extrabold text-white">
             H
