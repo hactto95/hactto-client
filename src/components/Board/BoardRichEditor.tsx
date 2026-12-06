@@ -270,11 +270,15 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
 
   const handleImageFileUpload = useCallback(async (file: File) => {
     const ed = editorInstanceRef.current;
-    if (!ed || !file.type.startsWith('image/')) return;
+    if (!ed || ed.isDestroyed || !file.type.startsWith('image/')) return;
     setUploadingImage(true);
     try {
       const uploadedUrl = await onUploadImageRef.current(file);
-      if (uploadedUrl && editorInstanceRef.current) {
+      if (
+        uploadedUrl &&
+        editorInstanceRef.current &&
+        !editorInstanceRef.current.isDestroyed
+      ) {
         editorInstanceRef.current
           .chain()
           .focus()
@@ -287,6 +291,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
   }, []);
 
   const editor = useEditor({
+    immediatelyRender: false,
     editable: !disabled,
     content: value || '',
     extensions: [
@@ -366,6 +371,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
       },
     },
     onUpdate: ({ editor: ed }) => {
+      if (ed.isDestroyed || !ed.schema) return;
       onChangeRef.current(ed.getHTML());
     },
     onSelectionUpdate: () => {
@@ -382,7 +388,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
 
   // Sync external value changes (e.g., resetting form or opening edit mode)
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed || !editor.schema) return;
     const currentHtml = editor.getHTML();
     const normalizedIncoming = value || '';
     if (normalizedIncoming !== currentHtml) {
@@ -392,7 +398,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
 
   // Sync disabled state
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     editor.setEditable(!disabled);
   }, [editor, disabled]);
 
@@ -458,7 +464,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
     if (closeSheet) setShowMobileSheet(false);
   };
 
-  if (!editor) {
+  if (!editor || editor.isDestroyed || !editor.schema) {
     return (
       <div className="min-h-[300px] rounded-2xl border border-glass-border bg-input/50 p-4 text-sm text-muted">
         에디터를 준비하는 중...
