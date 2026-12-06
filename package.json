@@ -1,14 +1,15 @@
 {
   "name": "hactto-client",
   "private": true,
-  "version": "2.26.0",
+  "version": "2.26.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:localhost": "vite --mode localhost",
     "build": "tsc -b && vite build",
     "format": "prettier --write \"src/**/*.ts\" \"src/**/*.tsx\"",
-    "lint": "eslint .",
+    "check:lockfile": "node scripts/validate-lockfile.mjs",
+    "lint": "eslint . && npm run check:lockfile",
     "preview": "vite preview"
   },
   "dependencies": {
