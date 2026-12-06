@@ -265,7 +265,7 @@ export function Stats() {
             <button
               key={tab.id}
               onClick={() => setActiveSubTab(tab.id)}
-              className={`border-none font-sans text-xs sm:text-sm px-4 py-2 rounded-lg cursor-pointer transition-all duration-150 ${
+              className={`border-none font-sans text-xs sm:text-sm px-3 sm:px-4 py-2 rounded-lg cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0 ${
                 isActive
                   ? 'bg-card text-primary-cyan font-bold shadow-xs'
                   : 'bg-transparent text-muted font-semibold hover:text-main'
@@ -300,20 +300,20 @@ export function Stats() {
                 return (
                   <div
                     key={item.algorithm}
-                    className="bento-card bento-card-interactive px-5 py-4 cursor-pointer"
+                    className="bento-card bento-card-interactive px-3.5 py-3.5 sm:px-5 sm:py-4 cursor-pointer"
                     onClick={() => {
                       setSelectedAlgorithm(item.algorithm);
                       setActiveSubTab('detail');
                     }}
                   >
-                    <div className="flex justify-between items-center mb-2.5">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex justify-between items-center gap-2 mb-2.5">
+                      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                         <span
-                          className={`text-[0.7rem] max-[480px]:text-[0.62rem] font-extrabold px-1.5 py-0.5 rounded font-mono ${badge.badgeClass}`}
+                          className={`text-[0.7rem] max-[480px]:text-[0.62rem] font-extrabold px-1.5 py-0.5 rounded font-mono whitespace-nowrap shrink-0 ${badge.badgeClass}`}
                         >
                           {badge.text}
                         </span>
-                        <span className="font-bold text-main text-[0.95rem]">
+                        <span className="font-bold text-main text-sm sm:text-[0.95rem] truncate">
                           {parseAlgorithmName(
                             algorithmTypes.find(
                               (a) => a.type === item.algorithm,
@@ -322,7 +322,7 @@ export function Stats() {
                         </span>
                       </div>
                       <span
-                        className={`font-bold text-base font-mono ${badge.scoreClass}`}
+                        className={`font-bold text-sm sm:text-base font-mono whitespace-nowrap shrink-0 ${badge.scoreClass}`}
                       >
                         {item.average.toFixed(2)} %
                       </span>
@@ -359,8 +359,8 @@ export function Stats() {
     return (
       <div className="flex flex-col gap-4 animate-[fadeIn_0.3s_ease-out]">
         {/* Weekly Activity Counts Chart */}
-        <div className="bento-card p-6">
-          <div className="flex justify-between items-center mb-4">
+        <div className="bento-card p-4 sm:p-6">
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
             <h3 className="text-[1.05rem] font-semibold text-main flex items-center gap-2">
               <svg
                 width="18"
@@ -371,7 +371,7 @@ export function Stats() {
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="text-primary-cyan"
+                className="text-primary-cyan shrink-0"
               >
                 <line x1="18" y1="20" x2="18" y2="10"></line>
                 <line x1="12" y1="20" x2="12" y2="4"></line>
@@ -379,7 +379,7 @@ export function Stats() {
               </svg>
               금주 알고리즘 생성 횟수 분포
             </h3>
-            <span className="text-xs bg-primary-purple/10 text-primary-purple px-2 py-0.5 rounded border border-primary-purple/20">
+            <span className="text-xs bg-primary-purple/10 text-primary-purple px-2 py-0.5 rounded border border-primary-purple/20 whitespace-nowrap shrink-0">
               총 {totalUpcomingGenerated}회 생성됨
             </span>
           </div>
@@ -395,15 +395,15 @@ export function Stats() {
                     : 1.0;
                 return (
                   <div key={c.algorithm} className="flex flex-col gap-1.5">
-                    <div className="flex justify-between text-[0.8rem]">
-                      <span className="text-main font-medium">
+                    <div className="flex justify-between items-center gap-2 text-[0.8rem]">
+                      <span className="text-main font-medium min-w-0 truncate">
                         {parseAlgorithmName(
                           algorithmTypes.find((a) => a.type === c.algorithm) ||
                             c.algorithm,
                         )}
                       </span>
                       <span
-                        className="font-bold text-main transition-opacity duration-200"
+                        className="font-bold text-main transition-opacity duration-200 whitespace-nowrap shrink-0"
                         style={{ opacity }}
                       >
                         {c.count}회
@@ -468,29 +468,31 @@ export function Stats() {
 
     return (
       <div className="flex flex-col gap-5 animate-[fadeIn_0.3s_ease-out]">
-        <div className="stats-card champ-card bg-linear-to-br from-primary-cyan/[0.04] to-primary-purple/[0.04] border border-primary-cyan/20 p-6 rounded-[20px] shadow-glass">
+        <div className="stats-card champ-card bg-linear-to-br from-primary-cyan/[0.04] to-primary-purple/[0.04] border border-primary-cyan/20 p-4 sm:p-6 rounded-[20px] shadow-glass">
           {/* Header Info */}
-          <div className="flex justify-between items-start mb-5 border-b border-glass-border pb-4">
-            <div>
-              <span className="text-xs bg-primary-cyan/15 text-primary-cyan px-2 py-0.5 rounded border border-primary-cyan/25 font-bold">
+          <div className="flex justify-between items-start gap-2 mb-5 border-b border-glass-border pb-4">
+            <div className="min-w-0">
+              <span className="inline-block text-xs bg-primary-cyan/15 text-primary-cyan px-2 py-0.5 rounded border border-primary-cyan/25 font-bold whitespace-nowrap shrink-0">
                 CHAMPION COMBO
               </span>
-              <h3 className="text-[1.2rem] max-[480px]:text-[1.05rem] font-bold text-main mt-2">
+              <h3 className="text-[1.2rem] max-[480px]:text-[1.05rem] font-bold text-main mt-2 break-keep">
                 {winningNumber?.episode ?? prediction?.episode}회차 최고 분석
                 점수 예측
               </h3>
             </div>
-            <div className="text-right">
-              <div className="text-[1.6rem] max-[480px]:text-[1.35rem] font-extrabold text-primary-cyan font-mono drop-shadow-[0_0_10px_var(--primary-cyan-glow)]">
+            <div className="text-right shrink-0">
+              <div className="text-[1.6rem] max-[480px]:text-[1.35rem] font-extrabold text-primary-cyan font-mono whitespace-nowrap drop-shadow-[0_0_10px_var(--primary-cyan-glow)]">
                 {prediction.reliabilityScore.toFixed(2)}%
               </div>
-              <span className="text-[0.72rem] text-muted">분석 스코어</span>
+              <span className="text-[0.72rem] text-muted whitespace-nowrap">
+                분석 스코어
+              </span>
             </div>
           </div>
 
           {/* Algorithm Info */}
-          <div className="text-[0.85rem] text-muted mb-6 flex justify-between bg-surface px-3.5 py-2.5 rounded-lg">
-            <span>적용 알고리즘</span>
+          <div className="text-[0.85rem] text-muted mb-6 flex flex-wrap justify-between items-center gap-2 bg-surface px-3.5 py-2.5 rounded-lg">
+            <span className="whitespace-nowrap shrink-0">적용 알고리즘</span>
             <span className="text-main font-bold">
               {parseAlgorithmName(
                 algorithmTypes.find((a) => a.type === algoType) || algoType,
@@ -550,29 +552,29 @@ export function Stats() {
           </div>
 
           {/* Actual Winning Numbers */}
-          <div className="mb-6 text-left bg-surface border border-dashed border-glass-border p-4 rounded-xl">
+          <div className="mb-6 text-left bg-surface border border-dashed border-glass-border p-3 sm:p-4 rounded-xl">
             <div className="text-[0.8rem] text-dim mb-2 font-semibold">
               실제 발표 당첨번호
             </div>
-            <div className="flex gap-2 flex-wrap items-center">
+            <div className="flex gap-1 sm:gap-2 flex-nowrap items-center">
               {winningNumber?.numbers ? (
                 <>
                   {winningNumber.numbers.slice(0, 6).map((num, i) => (
                     <BallHoverTooltip key={i} ball={num}>
                       <div
-                        className="lotto-ball opacity-85"
+                        className="lotto-ball w-7! h-7! text-xs! sm:w-10! sm:h-10! sm:text-sm! shrink-0 opacity-85"
                         style={getBallStyle(num)}
                       >
                         {num}
                       </div>
                     </BallHoverTooltip>
                   ))}
-                  <div className="text-[1.1rem] font-bold text-muted px-0.5">
+                  <div className="text-sm sm:text-[1.1rem] font-bold text-muted px-0.5 shrink-0">
                     +
                   </div>
                   <BallHoverTooltip ball={winningNumber.numbers[6] ?? 0}>
                     <div
-                      className="lotto-ball opacity-85"
+                      className="lotto-ball w-7! h-7! text-xs! sm:w-10! sm:h-10! sm:text-sm! shrink-0 opacity-85"
                       style={getBallStyle(winningNumber.numbers[6] ?? 0)}
                     >
                       {winningNumber.numbers[6] ?? 0}
@@ -730,15 +732,15 @@ export function Stats() {
     return (
       <div className="flex flex-col gap-5 animate-[fadeIn_0.3s_ease-out]">
         {/* Selector Dropdown */}
-        <div className="stats-selector-container flex justify-between items-center gap-3">
-          <span className="text-[0.9rem] text-main font-bold">
+        <div className="stats-selector-container flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-3">
+          <span className="text-[0.9rem] text-main font-bold whitespace-nowrap">
             상세 분석 알고리즘 선택
           </span>
           <CustomSelect
             value={selectedAlgorithm}
             onChange={(val) => setSelectedAlgorithm(val)}
             align="right"
-            minWidth={210}
+            className="w-full sm:w-auto sm:min-w-[210px]"
             buttonClassName="py-2 px-3.5 rounded-xl bg-modal text-xs sm:text-sm shadow-xs"
             groups={Object.entries(groupedLeaderboard).map(
               ([groupName, items]) => ({
@@ -777,7 +779,7 @@ export function Stats() {
               <div className="flex items-center justify-between sm:justify-end gap-2.5 rounded-xl border border-glass-border bg-surface px-3 py-2 text-xs">
                 {hoveredPoint ? (
                   <>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
                       <span className="font-bold text-main">
                         제 {hoveredPoint.episode}회
                       </span>
@@ -798,7 +800,7 @@ export function Stats() {
                           selectedAlgorithm,
                         )
                       }
-                      className="cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/15 px-2.5 py-1 text-[0.72rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan hover:text-white whitespace-nowrap"
+                      className="cursor-pointer rounded-lg border border-primary-cyan/40 bg-primary-cyan/15 px-2.5 py-1 text-[0.72rem] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan hover:text-white whitespace-nowrap shrink-0"
                     >
                       상세 조합 보기 →
                     </button>
@@ -1101,7 +1103,7 @@ export function Stats() {
               setClickedPointData(null);
               setClickedPointLoading(false);
             }}
-            className="fixed top-0 left-0 w-screen h-screen bg-overlay backdrop-blur-md grid place-items-center z-[9999] py-10 px-5 box-border animate-[backdropFadeIn_0.3s_ease-out_forwards] overflow-y-auto"
+            className="fixed top-0 left-0 w-screen h-screen bg-overlay backdrop-blur-md grid place-items-center z-[9999] py-6 px-3 sm:py-10 sm:px-5 box-border animate-[backdropFadeIn_0.3s_ease-out_forwards] overflow-y-auto"
           >
             <style>{`
             @keyframes modalFadeIn {
@@ -1128,7 +1130,7 @@ export function Stats() {
           `}</style>
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-modal backdrop-blur-xl border border-primary-purple/25 shadow-glass rounded-3xl py-7 px-6 w-full max-w-[600px] relative animate-[modalFadeIn_0.3s_cubic-bezier(0.34,1.56,0.64,1)_forwards] box-border text-left"
+              className="bg-modal backdrop-blur-xl border border-primary-purple/25 shadow-glass rounded-3xl py-5 px-3 sm:py-7 sm:px-6 w-full max-w-[600px] relative animate-[modalFadeIn_0.3s_cubic-bezier(0.34,1.56,0.64,1)_forwards] box-border text-left"
             >
               {/* Close Button */}
               <button
@@ -1197,23 +1199,23 @@ export function Stats() {
                   return (
                     <div className="text-main">
                       {/* Title / Header */}
-                      <div className="flex justify-between items-start mb-5 border-b border-glass-border pb-4 pr-9">
-                        <div>
-                          <span className="text-xs bg-primary-purple/15 text-primary-purple px-2 py-0.5 rounded border border-primary-purple/25 font-bold">
+                      <div className="flex justify-between items-start gap-2 mb-5 border-b border-glass-border pb-4 pr-9">
+                        <div className="min-w-0">
+                          <span className="inline-block text-xs bg-primary-purple/15 text-primary-purple px-2 py-0.5 rounded border border-primary-purple/25 font-bold whitespace-nowrap shrink-0">
                             EPISODE DETAIL
                           </span>
-                          <h3 className="text-[1.15rem] font-bold text-main mt-2">
+                          <h3 className="text-base sm:text-[1.15rem] font-bold text-main mt-2 break-keep">
                             {prediction.episode}회차 최고 분석 점수 예측
                           </h3>
                         </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-extrabold text-primary-purple font-mono drop-shadow-[0_0_10px_var(--primary-purple-glow)]">
+                        <div className="text-right shrink-0">
+                          <div className="text-xl sm:text-2xl font-extrabold text-primary-purple font-mono whitespace-nowrap drop-shadow-[0_0_10px_var(--primary-purple-glow)]">
                             {typeof prediction.reliabilityScore === 'number'
                               ? prediction.reliabilityScore.toFixed(2)
                               : '0.00'}
                             %
                           </div>
-                          <span className="text-[0.7rem] text-muted">
+                          <span className="text-[0.7rem] text-muted whitespace-nowrap">
                             분석 스코어
                           </span>
                         </div>
@@ -1224,7 +1226,7 @@ export function Stats() {
                         <div className="text-[0.8rem] text-muted mb-2 font-semibold">
                           생성된 예측번호
                         </div>
-                        <div className="flex gap-2 flex-wrap items-center">
+                        <div className="flex gap-1.5 sm:gap-2 flex-nowrap items-center">
                           {predictionNumbers
                             .slice(0, 6)
                             .map((num: number, i: number) => {
@@ -1234,7 +1236,7 @@ export function Stats() {
                               return (
                                 <BallHoverTooltip key={i} ball={num}>
                                   <div
-                                    className={`lotto-ball relative w-9! h-9! text-[0.95rem]! ${
+                                    className={`lotto-ball relative w-8! h-8! text-xs! sm:w-9! sm:h-9! sm:text-[0.95rem]! shrink-0 ${
                                       matched
                                         ? 'border-2! border-emerald-500! shadow-[0_0_15px_rgba(16,185,129,0.6)]!'
                                         : bonusMatched
@@ -1264,29 +1266,29 @@ export function Stats() {
 
                       {/* Actual Winning Numbers */}
                       {winningNumber && winningNumbers.length > 0 && (
-                        <div className="mb-5 bg-surface border border-dashed border-glass-border py-3.5 px-4 rounded-xl">
+                        <div className="mb-5 bg-surface border border-dashed border-glass-border py-3 px-2.5 sm:py-3.5 sm:px-4 rounded-xl">
                           <div className="text-[0.8rem] text-muted mb-2 font-semibold">
                             실제 발표 당첨번호
                           </div>
-                          <div className="flex gap-2 flex-wrap items-center">
+                          <div className="flex gap-1 sm:gap-2 flex-nowrap items-center">
                             {winningNumbers
                               .slice(0, 6)
                               .map((num: number, i: number) => (
                                 <BallHoverTooltip key={i} ball={num}>
                                   <div
-                                    className="lotto-ball w-9! h-9! text-[0.95rem]! opacity-85"
+                                    className="lotto-ball w-7! h-7! text-xs! sm:w-9! sm:h-9! sm:text-[0.95rem]! shrink-0 opacity-85"
                                     style={getBallStyle(num)}
                                   >
                                     {num}
                                   </div>
                                 </BallHoverTooltip>
                               ))}
-                            <div className="text-[1.1rem] font-bold text-dim px-0.5">
+                            <div className="text-sm sm:text-[1.1rem] font-bold text-dim px-0.5 shrink-0">
                               +
                             </div>
                             <BallHoverTooltip ball={winningNumbers[6] ?? 0}>
                               <div
-                                className="lotto-ball w-9! h-9! text-[0.95rem]! opacity-85"
+                                className="lotto-ball w-7! h-7! text-xs! sm:w-9! sm:h-9! sm:text-[0.95rem]! shrink-0 opacity-85"
                                 style={getBallStyle(winningNumbers[6] ?? 0)}
                               >
                                 {winningNumbers[6] ?? 0}

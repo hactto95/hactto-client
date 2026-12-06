@@ -337,7 +337,7 @@ export function PaymentModal({
           </div>
           <button
             onClick={onClose}
-            className="secondary-btn w-9 h-9 rounded-full p-0"
+            className="secondary-btn w-9 h-9 rounded-full p-0 shrink-0"
           >
             ✕
           </button>

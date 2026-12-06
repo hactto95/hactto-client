@@ -94,7 +94,7 @@ export const LoginPage: React.FC = () => {
       {/* Center Bento Card */}
       <div className="mx-auto my-8 grid w-full max-w-[920px] grid-cols-1 overflow-hidden rounded-3xl border border-glass-border bg-card shadow-glass lg:grid-cols-12">
         {/* Left: Login Form */}
-        <div className="flex flex-col justify-center p-8 sm:p-10 lg:col-span-6">
+        <div className="flex flex-col justify-center p-5 sm:p-8 lg:p-10 lg:col-span-6">
           <div className="mb-8">
             <div className="mb-3 inline-flex items-center gap-2.5">
               <HacttoLogo size={28} />
@@ -152,17 +152,17 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          <div className="mt-6 flex items-center justify-between border-t border-glass-border pt-5 text-xs font-semibold">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-glass-border pt-5 text-xs font-semibold">
             <button
               type="button"
-              className="cursor-pointer border-none bg-transparent p-0 text-primary-cyan hover:underline"
+              className="cursor-pointer border-none bg-transparent p-0 text-primary-cyan hover:underline whitespace-nowrap"
               onClick={() => navigate('/signup')}
             >
               계정이 없으신가요? 회원가입
             </button>
             <button
               type="button"
-              className="cursor-pointer border-none bg-transparent p-0 text-muted hover:text-main"
+              className="cursor-pointer border-none bg-transparent p-0 text-muted hover:text-main whitespace-nowrap"
               onClick={() => navigate('/reset-password-request')}
             >
               비밀번호 재설정

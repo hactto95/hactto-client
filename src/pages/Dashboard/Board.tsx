@@ -1,5 +1,11 @@
 /* eslint-disable */
-import React, { useState, useEffect } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -11,6 +17,20 @@ import { CustomSelect } from '../../components/CustomSelect';
 import { AiKnowhowMetaCard } from '../../components/AiKnowhowMetaCard';
 import { AiQuantReportView } from '../../components/AiQuantReportView';
 import { parseAiPostMetadata } from '../../types/aiPostMetadata';
+import type { ArchiveItemSummary } from '../../types/archive';
+import type {
+  BoardContentFormat,
+  PostArchiveLinkItem,
+} from '../../types/board';
+import { ArchiveLinkPickerModal } from '../../components/Board/ArchiveLinkPickerModal';
+import { PostArchiveLinkCard } from '../../components/Board/PostArchiveLinkCard';
+import BoardContentViewer from '../../components/Board/BoardContentViewer';
+import { plainTextToBoardHtml } from '../../components/Board/boardSanitizer';
+import { ArchiveBoxIcon } from '../../components/Archive/ArchiveIcons';
+
+const BoardRichEditor = React.lazy(
+  () => import('../../components/Board/BoardRichEditor'),
+);
 
 interface PostComment {
   id: number;
@@ -32,6 +52,7 @@ interface Post {
   category: 'FREE' | 'KNOWHOW' | 'WINNING';
   title: string;
   content: string;
+  contentFormat?: BoardContentFormat;
   imageUrl: string | null;
   originalFileName?: string | null;
   lottoRank?: number;
@@ -39,19 +60,30 @@ interface Post {
   viewCount?: number;
   createdAt: string;
   user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
-  _count?: { likes: number; comments: number };
+  _count?: { likes: number; comments: number; archiveLinks?: number };
   isLiked?: boolean;
   isAdmin?: boolean;
   isAi?: boolean;
   aiPostType?: 'WEEKLY_KNOWHOW' | 'QUANT_ANALYSIS' | null;
   aiMetadata?: string | null;
   comments?: PostComment[];
+  archiveLinks?: PostArchiveLinkItem[];
   attachments?: {
     id: number;
     imageUrl: string;
     originalFileName?: string | null;
   }[];
 }
+
+const hasNonEmptyBoardContent = (html: string): boolean => {
+  if (!html) return false;
+  if (/<img\b[^>]*src=/i.test(html)) return true;
+  const plain = html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+  return plain.length > 0;
+};
 
 const cleanMarkdownSyntax = (text: string) => {
   return text
@@ -135,6 +167,10 @@ export function Board() {
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingAttachments, setExistingAttachments] = useState<
     { id: number; imageUrl: string; originalFileName?: string | null }[]
+  >([]);
+  const [isArchivePickerOpen, setIsArchivePickerOpen] = useState(false);
+  const [selectedArchiveLinks, setSelectedArchiveLinks] = useState<
+    PostArchiveLinkItem[]
   >([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -363,53 +399,66 @@ export function Board() {
     return { imageUrl: data.imageUrl, originalFilename };
   };
 
-  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData.items;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const file = items[i].getAsFile();
-        if (file) {
-          e.preventDefault();
-          if (category === 'WINNING') {
-            handleWinningImageSelect(file);
-          } else {
-            try {
-              showAlert('success', '이미지 업로드 중...');
-              const { imageUrl: url } = await handleImageUpload(file);
-              const markdownImage = `![image](${url})`;
-
-              // Insert at cursor position if possible
-              const target = e.target as HTMLTextAreaElement;
-              const start = target.selectionStart;
-              const end = target.selectionEnd;
-              if (start !== undefined && end !== undefined) {
-                const newContent =
-                  content.substring(0, start) +
-                  markdownImage +
-                  content.substring(end);
-                setContent(newContent);
-                // Try to restore cursor after state update
-                setTimeout(() => {
-                  target.selectionStart = target.selectionEnd =
-                    start + markdownImage.length;
-                  target.focus();
-                }, 0);
-              } else {
-                setContent((prev) => prev + '\n' + markdownImage);
-              }
-              showAlert('success', '본문에 이미지가 삽입되었습니다.');
-            } catch (err: any) {
-              showAlert(
-                'error',
-                err.message || '이미지 업로드에 실패했습니다.',
-              );
-            }
-          }
-          break;
-        }
+  const uploadEditorImage = useCallback(
+    async (file: File): Promise<string | null> => {
+      try {
+        const { imageUrl } = await handleImageUpload(file);
+        return imageUrl;
+      } catch (err: any) {
+        showAlert('error', err?.message || '이미지 업로드에 실패했습니다.');
+        return null;
       }
-    }
-  };
+    },
+    [showAlert],
+  );
+
+  const selectedArchiveKeys = useMemo(
+    () =>
+      selectedArchiveLinks
+        .filter((l) => l.itemId !== null)
+        .map((l) => `${l.itemType}:${l.itemId}`),
+    [selectedArchiveLinks],
+  );
+
+  const detachedArchiveCount = useMemo(
+    () => selectedArchiveLinks.filter((l) => l.itemId === null).length,
+    [selectedArchiveLinks],
+  );
+
+  const handleConfirmArchiveLinks = useCallback(
+    (pickedItems: ArchiveItemSummary[]) => {
+      setSelectedArchiveLinks((prev) => {
+        const existingByKey = new Map<string, PostArchiveLinkItem>();
+        const detached: PostArchiveLinkItem[] = [];
+        for (const link of prev) {
+          if (link.itemId === null) {
+            detached.push(link);
+          } else {
+            existingByKey.set(`${link.itemType}:${link.itemId}`, link);
+          }
+        }
+        const mapped: PostArchiveLinkItem[] = pickedItems.map((item) => {
+          const existing = existingByKey.get(item.itemKey);
+          if (existing) {
+            return existing;
+          }
+          return {
+            itemType: item.itemType,
+            itemId: item.id,
+            episode: item.episode,
+            numbers: item.numbers,
+            alias: item.alias,
+            algorithmName: item.algorithm?.name ?? null,
+            algorithmTier: item.algorithm?.tier ?? null,
+            isPremium: item.isPremium,
+            matchResult: item.matchResult,
+          };
+        });
+        return [...detached, ...mapped].slice(0, 5);
+      });
+    },
+    [],
+  );
 
   const handleWinningImageSelect = async (file: File) => {
     const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // 10MB
@@ -464,7 +513,7 @@ export function Board() {
     e.preventDefault();
 
     if (editingPostId) {
-      if (!title.trim() || !content.trim()) {
+      if (!title.trim() || !hasNonEmptyBoardContent(content)) {
         showAlert('error', '제목과 내용을 모두 입력해주세요.');
         return;
       }
@@ -494,6 +543,13 @@ export function Board() {
           ];
         }
 
+        const keepArchiveLinkIds = selectedArchiveLinks
+          .filter((l) => typeof l.id === 'number')
+          .map((l) => l.id as number);
+        const addArchiveLinks = selectedArchiveLinks
+          .filter((l) => typeof l.id !== 'number' && l.itemId !== null)
+          .map((l) => ({ itemType: l.itemType, itemId: l.itemId as number }));
+
         const res = await authFetch(
           `${API_BASE_URL}/user/board/${editingPostId}`,
           {
@@ -506,11 +562,14 @@ export function Board() {
             body: JSON.stringify({
               title,
               content,
+              contentFormat: 'HTML',
               imageUrl:
                 finalImageUrl === '' ? null : finalImageUrl || undefined,
               originalFileName:
                 finalImageUrl === '' ? null : finalOriginalFilename,
               attachments: finalAttachments,
+              keepArchiveLinkIds,
+              addArchiveLinks,
             }),
           },
         );
@@ -523,6 +582,8 @@ export function Board() {
           setTitle('');
           setContent('');
           setImageFiles([]);
+          setSelectedArchiveLinks([]);
+          setIsArchivePickerOpen(false);
           setWinningImageUrl('');
           setLottoRank(null);
           setLottoRound(null);
@@ -545,7 +606,7 @@ export function Board() {
       }
       return;
     }
-    if (!title.trim() || !content.trim()) {
+    if (!title.trim() || !hasNonEmptyBoardContent(content)) {
       showAlert('error', '제목과 내용을 입력해주세요.');
       return;
     }
@@ -579,6 +640,10 @@ export function Board() {
         }));
       }
 
+      const archiveLinksPayload = selectedArchiveLinks
+        .filter((l) => l.itemId !== null)
+        .map((l) => ({ itemType: l.itemType, itemId: l.itemId as number }));
+
       const res = await authFetch(`${API_BASE_URL}/user/board`, {
         method: 'POST',
         headers: {
@@ -590,12 +655,15 @@ export function Board() {
           category,
           title,
           content,
+          contentFormat: 'HTML',
           imageUrl,
           originalFileName,
           attachments:
             category !== 'WINNING' && attachments.length > 0
               ? attachments
               : undefined,
+          archiveLinks:
+            archiveLinksPayload.length > 0 ? archiveLinksPayload : undefined,
           lottoRank: category === 'WINNING' ? lottoRank : undefined,
           lottoRound: category === 'WINNING' ? lottoRound : undefined,
           lottoIdentifier: category === 'WINNING' ? lottoIdentifier : undefined,
@@ -609,6 +677,8 @@ export function Board() {
         setContent('');
         setImageFiles([]);
         setExistingAttachments([]);
+        setSelectedArchiveLinks([]);
+        setIsArchivePickerOpen(false);
         setWinningImageUrl('');
         setLottoRank(null);
         setLottoRound(null);
@@ -1218,6 +1288,7 @@ export function Board() {
                 onClick={() => {
                   setCategory(cat);
                   setIsWriting(false);
+                  setEditingPostId(null);
                   setActivePost(null);
                   setWinningImageUrl('');
                   setLottoRank(null);
@@ -1226,10 +1297,12 @@ export function Board() {
                   setLottoError(null);
                   setPreviewImageUrl('');
                   setImageFiles([]);
+                  setSelectedArchiveLinks([]);
+                  setIsArchivePickerOpen(false);
                   setTitle('');
                   setContent('');
                 }}
-                className={`py-2 px-4 rounded-xl text-sm font-bold cursor-pointer border transition-all duration-150 ${
+                className={`min-h-[40px] sm:min-h-[44px] py-2 px-4 rounded-xl text-sm font-bold cursor-pointer border transition-all duration-150 whitespace-nowrap shrink-0 inline-flex items-center justify-center ${
                   category === cat
                     ? 'border-primary-cyan bg-primary-cyan text-white shadow-xs'
                     : 'border-glass-border bg-card text-muted hover:text-main hover:bg-surface'
@@ -1249,10 +1322,10 @@ export function Board() {
                   setMyPostsOnly(!myPostsOnly);
                   setSelectedPostIds([]);
                 }}
-                className={`flex items-center gap-1 text-[0.72rem] py-1 px-2 rounded-2xl cursor-pointer font-semibold transition-all duration-200 ml-1.5 select-none border ${
+                className={`flex items-center gap-1 min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] py-1.5 px-3 rounded-2xl cursor-pointer font-semibold transition-all duration-200 ml-1 select-none border whitespace-nowrap shrink-0 ${
                   myPostsOnly
                     ? 'bg-primary-cyan/12 border-primary-cyan text-primary-cyan'
-                    : 'bg-surface border-glass-border text-dim hover:text-main'
+                    : 'bg-surface border-glass-border text-muted hover:text-main'
                 }`}
               >
                 <svg
@@ -1275,7 +1348,7 @@ export function Board() {
             {myPostsOnly && !isWriting && !activePost && (
               <>
                 <label
-                  className={`flex items-center gap-1.5 text-xs text-main ml-2 cursor-pointer select-none py-1 px-2 rounded-2xl transition-all duration-200 border ${
+                  className={`flex items-center gap-1.5 min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] text-main ml-1 cursor-pointer select-none py-1.5 px-3 rounded-2xl transition-all duration-200 border whitespace-nowrap shrink-0 ${
                     filteredPosts.length > 0 &&
                     selectedPostIds.length === filteredPosts.length
                       ? 'bg-primary-cyan/15 border-primary-cyan'
@@ -1326,10 +1399,10 @@ export function Board() {
                 <button
                   onClick={handleBulkDelete}
                   disabled={selectedPostIds.length === 0}
-                  className={`flex items-center gap-1 text-[0.72rem] py-1 px-2 rounded-2xl font-semibold transition-all duration-200 ml-1.5 select-none border ${
+                  className={`flex items-center gap-1 min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] py-1.5 px-3 rounded-2xl font-semibold transition-all duration-200 ml-1 select-none border whitespace-nowrap shrink-0 ${
                     selectedPostIds.length > 0
                       ? 'bg-error/15 border-error/50 text-error cursor-pointer opacity-100'
-                      : 'bg-surface border-glass-border text-dim cursor-not-allowed opacity-50'
+                      : 'bg-surface border-glass-border text-muted cursor-not-allowed opacity-50'
                   }`}
                 >
                   <svg
@@ -1358,10 +1431,13 @@ export function Board() {
             <button
               onClick={() => {
                 setIsWriting(true);
+                setEditingPostId(null);
                 setTitle('');
                 setContent('');
                 setImageFiles([]);
                 setExistingAttachments([]);
+                setSelectedArchiveLinks([]);
+                setIsArchivePickerOpen(false);
                 setWinningImageUrl('');
                 setLottoRank(null);
                 setLottoRound(null);
@@ -1369,7 +1445,7 @@ export function Board() {
                 setLottoError(null);
                 setPreviewImageUrl('');
               }}
-              className="py-1.5 px-4 rounded-md border border-glass-border-strong bg-surface text-main font-bold cursor-pointer transition-all duration-300 hover:bg-surface-hover hover:border-primary-cyan"
+              className="min-h-[40px] sm:min-h-[44px] py-2 px-4 rounded-xl border border-glass-border-strong bg-surface text-main font-bold cursor-pointer transition-all duration-300 hover:bg-surface-hover hover:border-primary-cyan whitespace-nowrap shrink-0 inline-flex items-center justify-center"
             >
               글쓰기
             </button>
@@ -1377,14 +1453,14 @@ export function Board() {
         </div>
 
         {!isWriting && !activePost && (
-          <div className="flex items-center justify-between gap-3 mt-3 pb-2 border-b border-glass-border">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pb-1 border-b border-glass-border">
+            <div className="flex items-center gap-1 sm:gap-2">
               <button
                 onClick={() => setSort('latest')}
-                className={`bg-transparent border-none text-[0.82rem] cursor-pointer transition-colors ${
+                className={`bg-transparent border-none min-h-[40px] sm:min-h-[44px] px-1.5 text-xs sm:text-[0.85rem] cursor-pointer transition-colors whitespace-nowrap shrink-0 inline-flex items-center ${
                   sort === 'latest'
                     ? 'text-primary-cyan font-bold'
-                    : 'text-dim font-normal hover:text-main'
+                    : 'text-muted font-normal hover:text-main'
                 }`}
               >
                 최신순
@@ -1392,10 +1468,10 @@ export function Board() {
               <span className="text-glass-border-strong text-xs">|</span>
               <button
                 onClick={() => setSort('likes')}
-                className={`bg-transparent border-none text-[0.82rem] cursor-pointer transition-colors ${
+                className={`bg-transparent border-none min-h-[40px] sm:min-h-[44px] px-1.5 text-xs sm:text-[0.85rem] cursor-pointer transition-colors whitespace-nowrap shrink-0 inline-flex items-center ${
                   sort === 'likes'
                     ? 'text-primary-cyan font-bold'
-                    : 'text-dim font-normal hover:text-main'
+                    : 'text-muted font-normal hover:text-main'
                 }`}
               >
                 좋아요순
@@ -1403,10 +1479,10 @@ export function Board() {
               <span className="text-glass-border-strong text-xs">|</span>
               <button
                 onClick={() => setSort('views')}
-                className={`bg-transparent border-none text-[0.82rem] cursor-pointer transition-colors ${
+                className={`bg-transparent border-none min-h-[40px] sm:min-h-[44px] px-1.5 text-xs sm:text-[0.85rem] cursor-pointer transition-colors whitespace-nowrap shrink-0 inline-flex items-center ${
                   sort === 'views'
                     ? 'text-primary-cyan font-bold'
-                    : 'text-dim font-normal hover:text-main'
+                    : 'text-muted font-normal hover:text-main'
                 }`}
               >
                 조회순
@@ -1421,7 +1497,7 @@ export function Board() {
                   setSearchQuery('');
                   setActiveSearchQuery('');
                 }}
-                className="text-xs text-dim hover:text-primary-cyan flex items-center gap-1 cursor-pointer transition-colors"
+                className="min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] text-muted hover:text-primary-cyan flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
               >
                 <svg
                   width="12"
@@ -1458,7 +1534,7 @@ export function Board() {
                   onChange={(val) => setRankFilter(val)}
                   className="shrink-0"
                   minWidth={108}
-                  buttonClassName="h-10 px-3 text-[0.88rem] rounded-xl font-medium"
+                  buttonClassName="min-h-[40px] sm:min-h-[44px] px-3 text-[0.88rem] rounded-xl font-medium"
                   options={[
                     { value: '', label: '등수 전체' },
                     { value: '1', label: '1등' },
@@ -1473,7 +1549,7 @@ export function Board() {
                   <input
                     type="number"
                     placeholder="회차 (예: 1150)"
-                    className="input-glow no-spin h-10 w-full py-2 px-3 text-[0.88rem] rounded-xl bg-input border border-glass-border text-main placeholder:text-dim/60"
+                    className="input-glow no-spin min-h-[40px] sm:min-h-[44px] w-full py-2 px-3 text-[0.88rem] rounded-xl bg-input border border-glass-border text-main placeholder:text-muted/80"
                     value={roundFilter}
                     onChange={(e) => setRoundFilter(e.target.value)}
                   />
@@ -1486,7 +1562,7 @@ export function Board() {
               onChange={(val) => setSearchTarget(val)}
               className="shrink-0"
               minWidth={94}
-              buttonClassName="h-10 px-3 text-[0.88rem] rounded-xl text-primary-cyan font-bold"
+              buttonClassName="min-h-[40px] sm:min-h-[44px] px-3 text-[0.88rem] rounded-xl text-primary-cyan font-bold"
               options={[
                 { value: 'all', label: '전체' },
                 { value: 'title', label: '제목' },
@@ -1499,17 +1575,17 @@ export function Board() {
               type="text"
               placeholder={
                 searchTarget === 'all'
-                  ? '검색어를 입력하세요 (제목, 내용, 작성자)'
+                  ? '검색어를 입력하세요'
                   : `${searchTarget === 'title' ? '제목' : searchTarget === 'content' ? '내용' : '작성자'} 검색`
               }
-              className="input-glow flex-1 min-w-[140px] h-10 py-2 px-3.5 text-[0.88rem] rounded-xl bg-input border border-glass-border text-main placeholder:text-dim/60"
+              className="input-glow flex-1 min-w-0 min-h-[40px] sm:min-h-[44px] py-2 px-3.5 text-[0.88rem] rounded-xl bg-input border border-glass-border text-main placeholder:text-muted/80"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
 
             <button
               type="submit"
-              className="h-10 px-5 rounded-xl border border-primary-cyan/40 bg-primary-cyan/15 text-primary-cyan font-bold cursor-pointer transition-all duration-200 hover:bg-primary-cyan hover:text-white shrink-0 text-sm shadow-xs"
+              className="min-h-[40px] sm:min-h-[44px] px-5 rounded-xl border border-primary-cyan/40 bg-primary-cyan/15 text-primary-cyan font-bold cursor-pointer transition-all duration-200 hover:bg-primary-cyan hover:text-white whitespace-nowrap shrink-0 text-sm shadow-xs"
             >
               검색
             </button>
@@ -1518,7 +1594,7 @@ export function Board() {
       </div>
 
       {isWriting ? (
-        <div className="bento-card p-6 sm:p-7">
+        <div className="bento-card p-4 sm:p-6">
           <h4 className="m-0 mb-4 text-main text-left">
             {editingPostId ? '게시글 수정' : '새 글 작성'}
           </h4>
@@ -1622,24 +1698,50 @@ export function Board() {
                   onChange={(e) => setTitle(e.target.value)}
                   maxLength={100}
                 />
-                <div className="flex flex-col gap-2">
-                  <textarea
-                    className="input-glow min-h-[150px] p-2.5 text-left"
-                    placeholder={
-                      category === 'WINNING'
-                        ? '당첨 소감을 입력해주세요.'
-                        : '내용을 작성해주세요.'
+                <div className="flex flex-col gap-2.5 text-left">
+                  <Suspense
+                    fallback={
+                      <div className="min-h-[260px] rounded-xl border border-glass-border bg-surface/50 animate-pulse" />
                     }
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    onPaste={handlePaste}
-                  />
-                  {content.trim() && (
-                    <div className="flex justify-end -mt-1">
+                  >
+                    <BoardRichEditor
+                      value={content}
+                      onChange={setContent}
+                      onUploadImage={uploadEditorImage}
+                      placeholder={
+                        category === 'WINNING'
+                          ? '당첨 소감을 입력해주세요.'
+                          : '내용을 작성해주세요. 사진 붙여넣기·드래그, 표, 강조 서식을 자유롭게 사용할 수 있어요.'
+                      }
+                      disabled={submitting}
+                    />
+                  </Suspense>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {isAuthenticated ? (
+                      <button
+                        type="button"
+                        onClick={() => setIsArchivePickerOpen(true)}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-primary-cyan bg-primary-cyan/10 hover:bg-primary-cyan/20 border border-primary-cyan/30 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <ArchiveBoxIcon size={15} />
+                        <span>보관함 번호 첨부 (최대 5개)</span>
+                        {selectedArchiveLinks.length > 0 && (
+                          <span className="ml-0.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.7rem] font-extrabold bg-primary-cyan/20 text-primary-cyan tabular-nums">
+                            {selectedArchiveLinks.length}/5
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    {(hasNonEmptyBoardContent(content) ||
+                      selectedArchiveLinks.length > 0) && (
                       <button
                         type="button"
                         onClick={() => setShowPostPreviewModal(true)}
-                        className="bg-primary-cyan/10 border border-primary-cyan/30 text-primary-cyan py-1.5 px-3 rounded-md text-[0.8rem] cursor-pointer flex items-center gap-1.5"
+                        className="min-h-[40px] bg-primary-cyan/10 border border-primary-cyan/30 text-primary-cyan py-1.5 px-3 rounded-xl text-[0.8rem] font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:bg-primary-cyan/20 transition-colors"
                       >
                         <svg
                           width="14"
@@ -1656,6 +1758,33 @@ export function Board() {
                         </svg>
                         미리보기
                       </button>
+                    )}
+                  </div>
+
+                  {selectedArchiveLinks.length > 0 && (
+                    <div className="flex flex-col gap-2 pt-1">
+                      <div className="flex items-center justify-between text-xs text-muted font-semibold">
+                        <span>
+                          첨부된 보관함 번호 ({selectedArchiveLinks.length}/5)
+                        </span>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        {selectedArchiveLinks.map((item, idx) => (
+                          <PostArchiveLinkCard
+                            key={
+                              item.id ??
+                              `${item.itemType}-${item.itemId ?? idx}`
+                            }
+                            item={item}
+                            removable
+                            onRemove={() =>
+                              setSelectedArchiveLinks((prev) =>
+                                prev.filter((_, i) => i !== idx),
+                              )
+                            }
+                          />
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1673,6 +1802,8 @@ export function Board() {
                   setTitle('');
                   setContent('');
                   setImageFiles([]);
+                  setSelectedArchiveLinks([]);
+                  setIsArchivePickerOpen(false);
                   setWinningImageUrl('');
                   setLottoRank(null);
                   setLottoRound(null);
@@ -1680,7 +1811,7 @@ export function Board() {
                   setLottoError(null);
                   setPreviewImageUrl('');
                 }}
-                className="flex-1 h-9 bg-surface border border-glass-border text-main rounded-md cursor-pointer hover:bg-surface-hover"
+                className="flex-1 min-h-[40px] sm:min-h-[44px] bg-surface border border-glass-border text-main rounded-md cursor-pointer hover:bg-surface-hover whitespace-nowrap shrink-0"
               >
                 취소
               </button>
@@ -1693,10 +1824,10 @@ export function Board() {
                       lottoRank > 5 ||
                       lottoError !== null))
                 }
-                className={`flex-1 h-9 border-none font-bold rounded-md ${
+                className={`flex-1 min-h-[40px] sm:min-h-[44px] border-none font-bold rounded-md whitespace-nowrap shrink-0 ${
                   category === 'WINNING' &&
                   (lottoRank === null || lottoRank > 5 || lottoError !== null)
-                    ? 'bg-surface-hover text-dim cursor-not-allowed'
+                    ? 'bg-surface-hover text-muted cursor-not-allowed'
                     : 'bg-primary-cyan text-white cursor-pointer'
                 }`}
               >
@@ -1706,10 +1837,10 @@ export function Board() {
           </form>
         </div>
       ) : activePost ? (
-        <div className="bento-card p-6 sm:p-7 text-left">
-          <div className="flex justify-between items-start mb-4">
-            <div className="text-left">
-              <h4 className="m-0 mb-1 text-main text-left flex items-center gap-2">
+        <div className="bento-card p-4 sm:p-6 text-left">
+          <div className="flex justify-between items-start gap-3 mb-4">
+            <div className="text-left min-w-0 flex-1">
+              <h4 className="m-0 mb-1.5 text-lg sm:text-2xl font-bold text-main leading-snug break-keep min-w-0 flex-1 text-left flex flex-wrap items-center gap-2">
                 {activePost.category === 'WINNING' &&
                   activePost.lottoRank &&
                   activePost.lottoRank <= 5 && (
@@ -1724,13 +1855,13 @@ export function Board() {
                   )}
                 {activePost.title}
               </h4>
-              <div className="text-xs text-dim flex items-center gap-2">
+              <div className="text-xs sm:text-[0.82rem] text-muted flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <span
-                  className={
+                  className={`whitespace-nowrap shrink-0 ${
                     activePost.isAdmin
                       ? 'cursor-default no-underline'
                       : 'cursor-pointer underline'
-                  }
+                  }`}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (activePost.isAdmin) return;
@@ -1776,12 +1907,12 @@ export function Board() {
                   )}
                 </span>
                 <span>|</span>
-                <span>
+                <span className="whitespace-nowrap shrink-0">
                   {new Date(activePost.createdAt).toLocaleDateString()}
                 </span>
                 <span>|</span>
                 <span
-                  className="flex items-center gap-1 text-dim"
+                  className="flex items-center gap-1 text-muted whitespace-nowrap shrink-0"
                   title="조회수"
                 >
                   <svg
@@ -1800,7 +1931,7 @@ export function Board() {
                   {(activePost.viewCount ?? 0).toLocaleString()}
                 </span>
                 <span>|</span>
-                <span className="flex items-center gap-1 text-primary-cyan">
+                <span className="flex items-center gap-1 text-primary-cyan whitespace-nowrap shrink-0">
                   <svg
                     width="12"
                     height="12"
@@ -1817,7 +1948,7 @@ export function Board() {
                 </span>
                 <span>|</span>
                 <span
-                  className={`relative ${
+                  className={`relative whitespace-nowrap shrink-0 ${
                     activePost.imageUrl ||
                     (activePost.attachments &&
                       activePost.attachments.length > 0)
@@ -1856,7 +1987,7 @@ export function Board() {
 
                       return (
                         <div
-                          className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 bg-modal border border-glass-border rounded-md py-2.5 px-3.5 shadow-glass z-10 flex flex-col gap-3 max-w-[calc(100vw-40px)] sm:whitespace-nowrap backdrop-blur-xl"
+                          className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 bg-modal border border-glass-border rounded-md py-2.5 px-3.5 shadow-glass z-10 flex flex-col gap-3 max-w-[calc(100vw-2rem)] sm:whitespace-nowrap backdrop-blur-xl"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {allAttachments.map((att, index) => {
@@ -1958,7 +2089,7 @@ export function Board() {
                                     {filename}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-1.5 text-xs text-dim">
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted shrink-0">
                                   {(isImage || isPdf) && (
                                     <>
                                       <span
@@ -1968,7 +2099,7 @@ export function Board() {
                                           setShowAttachmentDropdown(false);
                                           setModalPreviewImage(url);
                                         }}
-                                        className="text-primary-cyan cursor-pointer"
+                                        className="text-primary-cyan cursor-pointer whitespace-nowrap shrink-0"
                                       >
                                         미리보기
                                       </span>
@@ -1977,7 +2108,7 @@ export function Board() {
                                   )}
                                   <span
                                     onClick={handleDownload}
-                                    className="text-primary-cyan cursor-pointer"
+                                    className="text-primary-cyan cursor-pointer whitespace-nowrap shrink-0"
                                   >
                                     다운로드
                                   </span>
@@ -1996,7 +2127,7 @@ export function Board() {
                 setShowAttachmentDropdown(false);
                 setActivePost(null);
               }}
-              className="bg-transparent border border-glass-border text-dim py-1 px-2.5 rounded cursor-pointer hover:text-main hover:bg-surface-hover"
+              className="min-h-[40px] sm:min-h-[44px] bg-transparent border border-glass-border text-muted py-1.5 px-3 rounded-lg text-xs sm:text-sm font-medium cursor-pointer hover:text-main hover:bg-surface-hover whitespace-nowrap shrink-0 self-start"
             >
               목록으로
             </button>
@@ -2013,12 +2144,50 @@ export function Board() {
             return null;
           })()}
 
-          <p className="text-muted whitespace-pre-wrap leading-[1.6] text-[0.9rem] text-left">
-            {renderContentWithImages(
-              activePost.content,
-              activePost.aiPostType === 'QUANT_ANALYSIS',
-            )}
-          </p>
+          <div className="text-left">
+            <BoardContentViewer
+              content={activePost.content}
+              contentFormat={activePost.contentFormat}
+              isAiQuant={
+                Boolean(activePost.isAi) &&
+                activePost.aiPostType === 'QUANT_ANALYSIS'
+              }
+              renderLegacyContent={(text) => (
+                <p className="text-main whitespace-pre-wrap text-base sm:text-[1.05rem] leading-[1.8] tracking-[-0.01em] text-left">
+                  {renderContentWithImages(
+                    text,
+                    Boolean(activePost.isAi) &&
+                      activePost.aiPostType === 'QUANT_ANALYSIS',
+                  )}
+                </p>
+              )}
+            />
+          </div>
+
+          {activePost.archiveLinks && activePost.archiveLinks.length > 0 && (
+            <div className="mt-6 pt-5 border-t border-glass-border flex flex-col gap-3 text-left">
+              <div className="flex items-center gap-2">
+                <ArchiveBoxIcon
+                  size={16}
+                  className="text-primary-cyan shrink-0"
+                />
+                <h5 className="m-0 text-sm sm:text-base font-bold text-main">
+                  첨부된 보관함 번호
+                </h5>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 tabular-nums whitespace-nowrap shrink-0">
+                  {activePost.archiveLinks.length}
+                </span>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                {activePost.archiveLinks.map((link, idx) => (
+                  <PostArchiveLinkCard
+                    key={link.id ?? `${link.itemType}-${link.itemId ?? idx}`}
+                    item={link}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {activePost.isAi && (
             <div className="mt-6 p-4 rounded-2xl bg-primary-cyan/5 border border-primary-cyan/20 text-xs text-muted leading-relaxed text-left">
@@ -2046,11 +2215,11 @@ export function Board() {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-glass-border pt-4 mt-6">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-glass-border pt-4 mt-6">
             {!activePost.isAdmin && (
               <button
                 onClick={() => setShowReportModal(true)}
-                className="py-1 px-2.5 bg-error/10 border border-error/20 text-error rounded text-xs cursor-pointer inline-flex items-center gap-1"
+                className="min-h-[40px] sm:min-h-[44px] py-1.5 px-3 bg-error/10 border border-error/20 text-error rounded-lg text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
               >
                 신고하기
               </button>
@@ -2058,10 +2227,10 @@ export function Board() {
             <button
               onClick={handlePostLike}
               disabled={!isAuthenticated}
-              className={`py-1 px-2 rounded text-xs flex items-center gap-1 border ${
+              className={`min-h-[40px] sm:min-h-[44px] py-1.5 px-3 rounded-lg text-xs sm:text-sm flex items-center gap-1.5 border whitespace-nowrap shrink-0 ${
                 activePost.isLiked
                   ? 'bg-pink-400/10 border-pink-400/30 text-pink-400'
-                  : 'bg-surface border-glass-border text-dim'
+                  : 'bg-surface border-glass-border text-muted'
               } ${
                 isAuthenticated
                   ? 'cursor-pointer opacity-100'
@@ -2091,21 +2260,27 @@ export function Board() {
                   onClick={() => {
                     setEditingPostId(activePost.id);
                     setTitle(activePost.title);
-                    setContent(activePost.content);
+                    setContent(
+                      activePost.contentFormat === 'HTML'
+                        ? activePost.content
+                        : plainTextToBoardHtml(activePost.content),
+                    );
                     setCategory(activePost.category);
                     setWinningImageUrl(activePost.imageUrl || '');
                     setImageFiles([]);
                     setExistingAttachments(activePost.attachments || []);
                     setUploadedFilename(activePost.originalFileName || '');
+                    setSelectedArchiveLinks(activePost.archiveLinks ?? []);
+                    setIsArchivePickerOpen(false);
                     setIsWriting(true);
                   }}
-                  className="py-1 px-2 bg-amber-500/10 border border-amber-500/30 text-amber-500 rounded text-xs cursor-pointer"
+                  className="min-h-[40px] sm:min-h-[44px] py-1.5 px-3 bg-amber-500/10 border border-amber-500/30 text-amber-500 rounded-lg text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0"
                 >
                   수정
                 </button>
                 <button
                   onClick={() => handleDelete(activePost.id)}
-                  className="py-1 px-2 bg-error/10 border border-error/30 text-error rounded text-xs cursor-pointer"
+                  className="min-h-[40px] sm:min-h-[44px] py-1.5 px-3 bg-error/10 border border-error/30 text-error rounded-lg text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0"
                 >
                   삭제
                 </button>
@@ -2124,7 +2299,7 @@ export function Board() {
             <form onSubmit={handleCommentSubmit} className="flex gap-2 mb-6">
               <input
                 type="text"
-                className={`input-glow flex-1 p-2.5 ${
+                className={`input-glow min-w-0 flex-1 min-h-[40px] sm:min-h-[44px] p-2.5 placeholder:text-muted/80 ${
                   isAuthenticated ? 'opacity-100' : 'opacity-50'
                 }`}
                 value={commentContent}
@@ -2140,10 +2315,10 @@ export function Board() {
               <button
                 type="submit"
                 disabled={!commentContent.trim() || !isAuthenticated}
-                className={`px-5 border-none rounded-md font-bold ${
+                className={`min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 border-none rounded-md font-bold whitespace-nowrap shrink-0 ${
                   commentContent.trim() && isAuthenticated
                     ? 'bg-primary-cyan text-white cursor-pointer'
-                    : 'bg-surface-hover text-dim cursor-not-allowed'
+                    : 'bg-surface-hover text-muted cursor-not-allowed'
                 }`}
               >
                 등록
@@ -2154,11 +2329,11 @@ export function Board() {
               {activePost.comments?.map((comment) => (
                 <div
                   key={comment.id}
-                  className="p-3 bg-surface rounded-lg border border-glass-border"
+                  className="p-3 sm:p-3.5 bg-surface rounded-lg border border-glass-border"
                 >
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-[0.85rem] text-main">
+                  <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                      <span className="font-bold text-[0.85rem] text-main min-w-0">
                         <span
                           className="cursor-pointer underline"
                           onClick={(e) => {
@@ -2203,19 +2378,19 @@ export function Board() {
                         </span>
                       </span>
                       {comment.userId === activePost.userId && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.65rem] font-bold bg-primary-cyan/15 text-primary-cyan border border-primary-cyan/25 leading-none select-none">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.68rem] font-bold bg-primary-cyan/15 text-primary-cyan border border-primary-cyan/25 leading-none select-none whitespace-nowrap shrink-0">
                           작성자
                         </span>
                       )}
-                      <span className="text-[0.7rem] text-dim">
+                      <span className="text-xs sm:text-[0.82rem] text-muted whitespace-nowrap shrink-0">
                         {new Date(comment.createdAt).toLocaleDateString()}
                       </span>
                     </div>
-                    <div className="flex gap-2 items-center">
+                    <div className="flex gap-2 items-center shrink-0">
                       <button
                         onClick={() => handleCommentLike(comment.id)}
-                        className={`bg-transparent border-none p-0 cursor-pointer flex items-center gap-1 text-xs ${
-                          comment.isLiked ? 'text-pink-400' : 'text-dim'
+                        className={`bg-transparent border-none p-0 cursor-pointer flex items-center gap-1 text-xs whitespace-nowrap shrink-0 ${
+                          comment.isLiked ? 'text-pink-400' : 'text-muted'
                         }`}
                       >
                         <svg
@@ -2237,7 +2412,7 @@ export function Board() {
                         onClick={() => {
                           setCommentToReport(comment.id);
                         }}
-                        className="bg-transparent border-none text-error text-xs cursor-pointer p-0"
+                        className="bg-transparent border-none text-error text-xs cursor-pointer p-0 whitespace-nowrap shrink-0"
                       >
                         신고
                       </button>
@@ -2247,7 +2422,7 @@ export function Board() {
                           <span className="text-glass-border-strong">|</span>
                           <button
                             onClick={() => handleCommentDelete(comment.id)}
-                            className="bg-transparent border-none text-dim text-xs cursor-pointer p-0"
+                            className="bg-transparent border-none text-muted text-xs cursor-pointer p-0 whitespace-nowrap shrink-0 hover:text-main"
                           >
                             삭제
                           </button>
@@ -2255,7 +2430,7 @@ export function Board() {
                       )}
                     </div>
                   </div>
-                  <p className="m-0 text-[0.9rem] text-main leading-[1.4]">
+                  <p className="m-0 text-[0.95rem] leading-[1.65] text-main break-words">
                     {comment.content}
                   </p>
 
@@ -2267,7 +2442,7 @@ export function Board() {
                         )
                       }
                       disabled={!isAuthenticated}
-                      className={`bg-transparent border-none text-primary-cyan text-xs p-0 ${
+                      className={`bg-transparent border-none text-primary-cyan text-xs sm:text-[0.82rem] p-0 whitespace-nowrap shrink-0 ${
                         isAuthenticated
                           ? 'cursor-pointer opacity-100'
                           : 'cursor-not-allowed opacity-50'
@@ -2283,7 +2458,7 @@ export function Board() {
                     >
                       <input
                         type="text"
-                        className="input-glow flex-1 p-2 text-[0.85rem]"
+                        className="input-glow min-w-0 flex-1 min-h-[40px] sm:min-h-[44px] p-2 text-[0.85rem] placeholder:text-muted/80"
                         value={replyContent}
                         onChange={(e) => setReplyContent(e.target.value)}
                         placeholder="답글을 입력하세요..."
@@ -2292,10 +2467,10 @@ export function Board() {
                       <button
                         type="submit"
                         disabled={!replyContent.trim()}
-                        className={`px-4 border-none rounded font-bold text-[0.85rem] ${
+                        className={`min-h-[40px] sm:min-h-[44px] px-4 border-none rounded font-bold text-[0.85rem] whitespace-nowrap shrink-0 ${
                           replyContent.trim()
                             ? 'bg-primary-cyan text-white cursor-pointer'
-                            : 'bg-surface-hover text-dim cursor-not-allowed'
+                            : 'bg-surface-hover text-muted cursor-not-allowed'
                         }`}
                       >
                         등록
@@ -2303,15 +2478,15 @@ export function Board() {
                     </form>
                   )}
                   {comment.replies && comment.replies.length > 0 && (
-                    <div className="mt-3 pl-4 border-l-2 border-glass-border-strong flex flex-col gap-2">
+                    <div className="mt-3 pl-3 sm:pl-4 border-l-2 border-glass-border-strong flex flex-col gap-2">
                       {comment.replies.map((reply) => (
                         <div
                           key={reply.id}
-                          className="p-2 bg-surface/60 rounded-md"
+                          className="p-2.5 bg-surface/60 rounded-md"
                         >
-                          <div className="flex justify-between mb-1">
-                            <div className="flex gap-2 items-center">
-                              <span className="font-bold text-[0.8rem] text-main">
+                          <div className="flex flex-wrap justify-between items-start gap-2 mb-1">
+                            <div className="flex flex-wrap gap-x-2 gap-y-1 items-center min-w-0">
+                              <span className="font-bold text-[0.82rem] text-main min-w-0">
                                 <span
                                   className="cursor-pointer underline"
                                   onClick={(e) => {
@@ -2355,27 +2530,27 @@ export function Board() {
                                 </span>
                               </span>
                               {reply.userId === activePost.userId && (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.65rem] font-bold bg-primary-cyan/15 text-primary-cyan border border-primary-cyan/25 leading-none select-none">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[0.68rem] font-bold bg-primary-cyan/15 text-primary-cyan border border-primary-cyan/25 leading-none select-none whitespace-nowrap shrink-0">
                                   작성자
                                 </span>
                               )}
-                              <span className="text-[0.7rem] text-dim">
+                              <span className="text-xs sm:text-[0.82rem] text-muted whitespace-nowrap shrink-0">
                                 {new Date(reply.createdAt).toLocaleDateString()}
                               </span>
                             </div>
-                            <div className="flex gap-2 items-center">
+                            <div className="flex gap-2 items-center shrink-0">
                               {(reply.userId === userId ||
                                 localStorage.getItem('mk')) && (
                                 <button
                                   onClick={() => handleCommentDelete(reply.id)}
-                                  className="bg-transparent border-none text-dim text-[0.7rem] cursor-pointer p-0"
+                                  className="bg-transparent border-none text-muted text-xs cursor-pointer p-0 whitespace-nowrap shrink-0 hover:text-main"
                                 >
                                   삭제
                                 </button>
                               )}
                             </div>
                           </div>
-                          <p className="m-0 text-[0.85rem] text-main">
+                          <p className="m-0 text-[0.95rem] leading-[1.65] text-main break-words">
                             {reply.content}
                           </p>
                         </div>
@@ -2390,9 +2565,9 @@ export function Board() {
       ) : (
         <div className="bento-card p-3 sm:p-4">
           {loading ? (
-            <p className="text-center text-dim py-8">불러오는 중...</p>
+            <p className="text-center text-muted py-8">불러오는 중...</p>
           ) : filteredPosts.length === 0 ? (
-            <p className="text-center text-dim py-10">
+            <p className="text-center text-muted py-10">
               게시글이 존재하지 않습니다.
             </p>
           ) : (
@@ -2400,7 +2575,7 @@ export function Board() {
               {filteredPosts.map((post) => (
                 <div
                   key={post.id}
-                  className="flex items-center py-3 px-4 border-b border-glass-border"
+                  className="flex items-center py-3 px-2 sm:px-4 border-b border-glass-border"
                 >
                   {myPostsOnly && (
                     <label className="mr-4 flex items-center cursor-pointer">
@@ -2444,10 +2619,10 @@ export function Board() {
                   )}
                   <div
                     onClick={() => fetchPostDetail(post.id)}
-                    className="flex justify-between items-center flex-1 cursor-pointer"
+                    className="flex justify-between items-center flex-1 min-w-0 cursor-pointer gap-2"
                   >
-                    <div className="text-left flex-1">
-                      <span className="flex items-center gap-1.5 text-main text-[0.9rem] font-medium text-left">
+                    <div className="text-left flex-1 min-w-0">
+                      <span className="flex flex-wrap items-center gap-1.5 text-main text-[0.98rem] sm:text-base font-semibold leading-snug break-keep text-left">
                         {post.category === 'WINNING' &&
                           post.lottoRank &&
                           post.lottoRank <= 5 && (
@@ -2517,18 +2692,18 @@ export function Board() {
                           );
                         })()}
                       </span>
-                      <div className="text-[0.72rem] text-dim mt-1 text-left flex items-center gap-2">
-                        <span>
+                      <div className="text-xs sm:text-[0.82rem] text-muted mt-1.5 text-left flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                        <span className="min-w-0">
                           {post.isAi ? (
                             <AiBadge className="mr-1" />
                           ) : post.isAdmin ? (
-                            <span className="bg-gradient-to-br from-[#FFD700] to-[#F7931A] bg-clip-text text-transparent font-bold mr-1">
+                            <span className="bg-gradient-to-br from-[#FFD700] to-[#F7931A] bg-clip-text text-transparent font-bold mr-1 whitespace-nowrap">
                               [M] 관리자
                             </span>
                           ) : (
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1 min-w-0">
                               <div
-                                className="w-4 h-4 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[10px]"
+                                className="w-4 h-4 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[10px] shrink-0"
                                 style={
                                   post.user?.avatarUrl
                                     ? {
@@ -2541,17 +2716,25 @@ export function Board() {
                                   (post.user?.nickname?.charAt(0) ||
                                     post.userId.charAt(0))}
                               </div>
-                              {post.user?.nickname ||
-                                post.userId.substring(0, 8)}
+                              <span className="truncate max-w-[120px] sm:max-w-none">
+                                {post.user?.nickname ||
+                                  post.userId.substring(0, 8)}
+                              </span>
                             </div>
                           )}
                         </span>
                         <span>|</span>
-                        <span>
+                        <span className="whitespace-nowrap shrink-0">
                           {new Date(post.createdAt).toLocaleDateString()}
                         </span>
+                        {(post._count?.archiveLinks ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 text-[0.7rem] font-bold whitespace-nowrap shrink-0">
+                            <ArchiveBoxIcon size={11} />
+                            보관함 {post._count?.archiveLinks}
+                          </span>
+                        )}
                         <span
-                          className="flex items-center gap-0.5 ml-auto text-dim"
+                          className="flex items-center gap-0.5 ml-auto text-muted whitespace-nowrap shrink-0"
                           title="조회수"
                         >
                           <svg
@@ -2569,7 +2752,7 @@ export function Board() {
                           </svg>
                           {(post.viewCount ?? 0).toLocaleString()}
                         </span>
-                        <span className="flex items-center gap-0.5 text-primary-cyan">
+                        <span className="flex items-center gap-0.5 text-primary-cyan whitespace-nowrap shrink-0">
                           <svg
                             width="12"
                             height="12"
@@ -2584,7 +2767,7 @@ export function Board() {
                           </svg>
                           {post._count?.likes || 0}
                         </span>
-                        <span className="flex items-center gap-0.5 text-main">
+                        <span className="flex items-center gap-0.5 text-main whitespace-nowrap shrink-0">
                           <svg
                             width="12"
                             height="12"
@@ -2601,7 +2784,9 @@ export function Board() {
                         </span>
                       </div>
                     </div>
-                    <span className="text-[0.8rem] text-dim pl-3">➔</span>
+                    <span className="text-[0.8rem] text-muted pl-1 sm:pl-3 whitespace-nowrap shrink-0">
+                      ➔
+                    </span>
                   </div>
                 </div>
               ))}
@@ -2611,8 +2796,8 @@ export function Board() {
       )}
 
       {showReportModal && (
-        <div className="fixed inset-0 bg-overlay flex justify-center items-center z-[9999]">
-          <div className="p-6 max-w-[400px] w-full bg-card backdrop-blur-2xl border border-error/30 rounded-2xl shadow-glass animate-[zoomIn_0.25s_cubic-bezier(0.34,1.56,0.64,1)]">
+        <div className="fixed inset-0 bg-overlay flex justify-center items-center z-[9999] px-4">
+          <div className="p-4 sm:p-6 max-w-[400px] w-full bg-card backdrop-blur-2xl border border-error/30 rounded-2xl shadow-glass animate-[zoomIn_0.25s_cubic-bezier(0.34,1.56,0.64,1)]">
             <h4 className="m-0 mb-3 text-error">게시글 신고</h4>
             <p className="text-[0.8rem] text-dim mb-4">
               신고 사유를 구체적으로 적어주세요. 허위 신고 시 조치가 취해질 수
@@ -2647,8 +2832,8 @@ export function Board() {
       )}
 
       {commentToReport && (
-        <div className="fixed inset-0 bg-overlay flex justify-center items-center z-[9999]">
-          <div className="p-6 max-w-[400px] w-full bg-card backdrop-blur-2xl border border-error/30 rounded-2xl shadow-glass animate-[zoomIn_0.25s_cubic-bezier(0.34,1.56,0.64,1)]">
+        <div className="fixed inset-0 bg-overlay flex justify-center items-center z-[9999] px-4">
+          <div className="p-4 sm:p-6 max-w-[400px] w-full bg-card backdrop-blur-2xl border border-error/30 rounded-2xl shadow-glass animate-[zoomIn_0.25s_cubic-bezier(0.34,1.56,0.64,1)]">
             <h4 className="m-0 mb-3 text-error">댓글 신고</h4>
             <p className="text-[0.8rem] text-dim mb-4">
               신고 사유를 구체적으로 적어주세요. 허위 신고 시 조치가 취해질 수
@@ -2754,7 +2939,7 @@ export function Board() {
           onClick={() => setNicknameToReport(null)}
         >
           <div
-            className="bg-modal border border-glass-border rounded-2xl p-6 w-[90%] max-w-[400px] shadow-glass"
+            className="bg-modal border border-glass-border rounded-2xl p-4 sm:p-6 w-[90%] max-w-[400px] shadow-glass"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="m-0 mb-4 text-xl font-semibold text-main">
@@ -2871,13 +3056,55 @@ export function Board() {
                   ×
                 </button>
               </div>
-              <div className="p-5 overflow-y-auto text-main text-[0.95rem] leading-[1.6] text-left whitespace-pre-wrap">
-                {renderContentWithImages(content)}
+              <div className="p-4 sm:p-5 overflow-y-auto text-main text-base sm:text-[1.05rem] leading-[1.8] tracking-[-0.01em] text-left flex flex-col gap-5">
+                <BoardContentViewer
+                  content={content}
+                  contentFormat="HTML"
+                  renderLegacyContent={(text) => (
+                    <div className="whitespace-pre-wrap">
+                      {renderContentWithImages(text)}
+                    </div>
+                  )}
+                />
+                {selectedArchiveLinks.length > 0 && (
+                  <div className="pt-4 border-t border-glass-border flex flex-col gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <ArchiveBoxIcon
+                        size={16}
+                        className="text-primary-cyan shrink-0"
+                      />
+                      <h5 className="m-0 text-sm sm:text-base font-bold text-main">
+                        첨부된 보관함 번호
+                      </h5>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 tabular-nums whitespace-nowrap shrink-0">
+                        {selectedArchiveLinks.length}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {selectedArchiveLinks.map((link, idx) => (
+                        <PostArchiveLinkCard
+                          key={
+                            link.id ?? `${link.itemType}-${link.itemId ?? idx}`
+                          }
+                          item={link}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>,
           document.body,
         )}
+
+      <ArchiveLinkPickerModal
+        isOpen={isArchivePickerOpen}
+        onClose={() => setIsArchivePickerOpen(false)}
+        selectedKeys={selectedArchiveKeys}
+        maxCount={Math.max(0, 5 - detachedArchiveCount)}
+        onConfirm={handleConfirmArchiveLinks}
+      />
     </div>
   );
 }

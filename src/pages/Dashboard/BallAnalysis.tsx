@@ -140,7 +140,7 @@ export function BallAnalysis() {
                 key={tab.key}
                 type="button"
                 onClick={() => setTempFilter(tab.key)}
-                className={`py-1.5 px-3.5 rounded-full text-xs cursor-pointer border transition-all duration-200 ${
+                className={`py-1.5 px-3.5 rounded-full text-xs cursor-pointer border transition-all duration-200 whitespace-nowrap shrink-0 ${
                   isActive
                     ? `${tab.activeClasses} font-bold`
                     : 'bg-surface text-dim border-glass-border font-semibold hover:text-main'
@@ -153,7 +153,7 @@ export function BallAnalysis() {
         </div>
 
         {/* Sort Options */}
-        <div className="flex gap-1.5 items-center bg-surface p-1 rounded-xl border border-glass-border">
+        <div className="flex gap-1.5 items-center bg-surface p-1 rounded-xl border border-glass-border overflow-x-auto max-w-full">
           {(
             [
               { key: 'NUMBER' as const, label: '번호순' },
@@ -167,7 +167,7 @@ export function BallAnalysis() {
                 key={opt.key}
                 type="button"
                 onClick={() => setSortBy(opt.key)}
-                className={`py-1.5 px-3 rounded-lg text-xs cursor-pointer border-none transition-all duration-200 ${
+                className={`py-1.5 px-3 rounded-lg text-xs cursor-pointer border-none transition-all duration-200 whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-card text-primary-cyan font-bold shadow-xs'
                     : 'bg-transparent text-dim font-medium hover:text-main'
@@ -252,12 +252,12 @@ export function BallAnalysis() {
               className="glass-card admin-modal-content-wide max-w-[820px]! w-[94%] sm:w-[90%] !p-0 text-left relative border border-glass-border-strong shadow-glass flex flex-col overflow-hidden max-h-[90vh]!"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="pt-7 px-6 sm:px-8 pb-3 overflow-y-auto flex flex-col flex-1">
+              <div className="pt-6 px-3.5 sm:pt-7 sm:px-6 pb-3 overflow-y-auto flex flex-col flex-1">
                 {/* Close Button */}
                 <button
                   type="button"
                   onClick={() => setSelectedBall(null)}
-                  className="absolute top-5 right-5 w-8 h-8 rounded-lg bg-surface border border-glass-border text-dim hover:text-main cursor-pointer flex items-center justify-center transition-colors duration-200 z-10"
+                  className="absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-lg bg-surface border border-glass-border text-dim hover:text-main cursor-pointer flex items-center justify-center transition-colors duration-200 z-10"
                 >
                   ✕
                 </button>
@@ -266,23 +266,23 @@ export function BallAnalysis() {
                 {(() => {
                   const tempMeta = getTemperatureMeta(selectedStat.status);
                   return (
-                    <div className="flex items-center gap-4 mb-6 pr-8">
+                    <div className="flex items-center gap-3 sm:gap-4 mb-5 sm:mb-6 pr-8">
                       <div
-                        className="lotto-ball !w-[56px] !h-[56px] !text-[1.35rem] shrink-0"
+                        className="lotto-ball !w-[48px] !h-[48px] sm:!w-[56px] sm:!h-[56px] !text-[1.15rem] sm:!text-[1.35rem] shrink-0"
                         style={getBallStyle(selectedStat.ball)}
                       >
                         {selectedStat.ball}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-main m-0 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                          <h2 className="font-display text-lg sm:text-2xl font-extrabold text-main m-0 break-keep">
                             {selectedStat.ball}번 추첨 번호 상세 분석
                           </h2>
-                          <span className="text-xs font-bold text-primary-cyan bg-primary-cyan/10 border border-primary-cyan/30 py-0.5 px-2.5 rounded-full whitespace-nowrap">
+                          <span className="text-xs font-bold text-primary-cyan bg-primary-cyan/10 border border-primary-cyan/30 py-0.5 px-2.5 rounded-full whitespace-nowrap shrink-0">
                             전체 출현 {selectedStat.rank}위 / 45개
                           </span>
                           <span
-                            className="text-xs font-bold py-0.5 px-2.5 rounded-full whitespace-nowrap"
+                            className="text-xs font-bold py-0.5 px-2.5 rounded-full whitespace-nowrap shrink-0"
                             style={{
                               color: tempMeta.color,
                               background: tempMeta.bg,
@@ -302,37 +302,37 @@ export function BallAnalysis() {
                 })()}
 
                 {/* Core 4-Metric Summary Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                  <div className="bg-surface border border-glass-border rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-                    <div className="text-xs font-semibold text-dim whitespace-nowrap">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-4 sm:mb-5">
+                  <div className="bg-surface border border-glass-border rounded-2xl p-2.5 sm:p-4 flex flex-col justify-between min-w-0">
+                    <div className="text-[0.72rem] sm:text-xs font-semibold text-dim">
                       총 등장 횟수
                     </div>
-                    <div className="font-display text-xl sm:text-2xl font-extrabold text-main my-1 tabular-nums whitespace-nowrap">
+                    <div className="font-display text-lg sm:text-2xl font-extrabold text-main my-1 tabular-nums">
                       {selectedStat.totalCount}회
                     </div>
-                    <div className="text-[0.72rem] text-primary-purple font-medium whitespace-nowrap">
+                    <div className="text-[0.68rem] sm:text-[0.72rem] text-primary-purple font-medium break-keep">
                       보너스 +{selectedStat.bonusCount}회 별도
                     </div>
                   </div>
 
-                  <div className="bg-surface border border-glass-border rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-                    <div className="text-xs font-semibold text-dim whitespace-nowrap">
+                  <div className="bg-surface border border-glass-border rounded-2xl p-2.5 sm:p-4 flex flex-col justify-between min-w-0">
+                    <div className="text-[0.72rem] sm:text-xs font-semibold text-dim">
                       등장 확률
                     </div>
-                    <div className="font-display text-xl sm:text-2xl font-extrabold text-primary-cyan my-1 tabular-nums whitespace-nowrap">
+                    <div className="font-display text-lg sm:text-2xl font-extrabold text-primary-cyan my-1 tabular-nums">
                       {selectedStat.appearanceRate.toFixed(2)}%
                     </div>
-                    <div className="text-[0.72rem] text-muted whitespace-nowrap">
+                    <div className="text-[0.68rem] sm:text-[0.72rem] text-muted break-keep">
                       전체 회차 대비
                     </div>
                   </div>
 
-                  <div className="bg-surface border border-glass-border rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-                    <div className="text-xs font-semibold text-dim whitespace-nowrap">
+                  <div className="bg-surface border border-glass-border rounded-2xl p-2.5 sm:p-4 flex flex-col justify-between min-w-0">
+                    <div className="text-[0.72rem] sm:text-xs font-semibold text-dim">
                       미출현 간격
                     </div>
                     <div
-                      className="font-display text-base sm:text-lg font-extrabold my-1 whitespace-nowrap"
+                      className="font-display text-xs sm:text-base font-extrabold my-1 break-keep leading-snug"
                       style={{
                         color: getTemperatureMeta(selectedStat.status).color,
                       }}
@@ -341,31 +341,31 @@ export function BallAnalysis() {
                         ? '최근 회차 당첨!'
                         : `${selectedStat.skip}주 연속 미출현`}
                     </div>
-                    <div className="text-[0.72rem] text-muted whitespace-nowrap">
+                    <div className="text-[0.68rem] sm:text-[0.72rem] text-muted break-keep">
                       최근: 제 {selectedStat.latestEpisode}회
                     </div>
                   </div>
 
-                  <div className="bg-surface border border-glass-border rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-                    <div className="text-xs font-semibold text-dim whitespace-nowrap">
+                  <div className="bg-surface border border-glass-border rounded-2xl p-2.5 sm:p-4 flex flex-col justify-between min-w-0">
+                    <div className="text-[0.72rem] sm:text-xs font-semibold text-dim">
                       최근 단기 흐름
                     </div>
-                    <div className="font-display text-base sm:text-lg font-extrabold text-main my-1 tabular-nums whitespace-nowrap">
+                    <div className="font-display text-xs sm:text-base font-extrabold text-main my-1 tabular-nums break-keep leading-snug">
                       10회 중 {selectedStat.recentTen}회
                     </div>
-                    <div className="text-[0.72rem] text-muted whitespace-nowrap">
+                    <div className="text-[0.68rem] sm:text-[0.72rem] text-muted break-keep leading-snug">
                       최근 30회 중 {selectedStat.recentThirty}회 등장
                     </div>
                   </div>
                 </div>
 
                 {/* Section 1: Position-by-Position Counts (1st ~ 6th) */}
-                <div className="bg-surface border border-glass-border rounded-2xl py-4 px-5 mb-4">
+                <div className="bg-surface border border-glass-border rounded-2xl py-3.5 px-3.5 sm:py-4 sm:px-5 mb-4">
                   <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2">
-                    <span className="text-sm font-bold text-main whitespace-nowrap">
+                    <span className="text-sm font-bold text-main break-keep">
                       자리별 등장 횟수 (첫번째 ~ 여섯번째 자리)
                     </span>
-                    <span className="text-xs text-muted font-semibold tabular-nums whitespace-nowrap">
+                    <span className="text-xs text-muted font-semibold tabular-nums whitespace-nowrap shrink-0">
                       총 {selectedStat.totalCount}회 (
                       {selectedStat.appearanceRate.toFixed(2)}%)
                     </span>
@@ -386,7 +386,7 @@ export function BallAnalysis() {
                       return (
                         <div
                           key={label}
-                          className="grid grid-cols-[85px_1fr_125px] items-center gap-3 text-xs"
+                          className="grid grid-cols-[58px_1fr_82px] sm:grid-cols-[85px_1fr_125px] items-center gap-2 sm:gap-3 text-[0.68rem] sm:text-xs"
                         >
                           <span className="text-dim font-semibold whitespace-nowrap">
                             {label}
@@ -409,7 +409,7 @@ export function BallAnalysis() {
                             }`}
                           >
                             {count}회{' '}
-                            <span className="text-[0.7rem] font-medium text-primary-cyan">
+                            <span className="text-[0.64rem] sm:text-[0.7rem] font-medium text-primary-cyan">
                               ({rateInAllEpisodes.toFixed(2)}%)
                             </span>
                           </div>
@@ -420,12 +420,12 @@ export function BallAnalysis() {
                 </div>
 
                 {/* Section 2: Best Friendly Numbers Top 3 */}
-                <div className="bg-surface border border-glass-border rounded-2xl py-4 px-5">
+                <div className="bg-surface border border-glass-border rounded-2xl py-3.5 px-3.5 sm:py-4 sm:px-5">
                   <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
-                    <span className="text-sm font-bold text-main whitespace-nowrap">
+                    <span className="text-sm font-bold text-main break-keep">
                       베스트 궁합 번호 Top 3 (최다 동반 출현 번호)
                     </span>
-                    <span className="text-xs text-muted whitespace-nowrap">
+                    <span className="text-xs text-muted break-keep">
                       번호 클릭 시 해당 번호 분석으로 이동
                     </span>
                   </div>
@@ -497,7 +497,7 @@ export function BallAnalysis() {
               </div>
 
               {/* Modal Footer */}
-              <div className="pt-4 px-6 sm:px-8 pb-6 shrink-0">
+              <div className="pt-4 px-3.5 sm:px-6 pb-5 sm:pb-6 shrink-0">
                 <button
                   type="button"
                   className="btn-submit w-full h-11 flex items-center justify-center"

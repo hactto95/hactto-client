@@ -29,7 +29,7 @@ export const RefundPolicyModal: React.FC<RefundPolicyModalProps> = ({
   return createPortal(
     <div className="admin-modal-overlay z-[1100]" onClick={onClose}>
       <div
-        className="glass-card max-w-[680px] w-[90%] max-h-[85vh] h-auto flex flex-col pt-6 px-[30px] pb-5 relative animate-[fadeIn_0.3s_ease-out] overflow-hidden"
+        className="glass-card max-w-[680px] w-[90%] max-h-[85vh] h-auto flex flex-col pt-6 px-4 sm:px-[30px] pb-5 relative animate-[fadeIn_0.3s_ease-out] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

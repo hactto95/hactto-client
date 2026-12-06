@@ -67,7 +67,7 @@ export const ResetPasswordPage: React.FC = () => {
         <div className="absolute top-6 right-6 z-20">
           <ThemeToggle />
         </div>
-        <div className="bento-card max-w-md p-8 text-center">
+        <div className="bento-card max-w-md p-5 sm:p-8 text-center">
           <div className="text-base font-bold text-error">{errorMsg}</div>
           <button
             type="button"
@@ -87,7 +87,7 @@ export const ResetPasswordPage: React.FC = () => {
         <ThemeToggle />
       </div>
 
-      <div className="mx-auto my-8 w-full max-w-[440px] rounded-3xl border border-glass-border bg-card p-8 shadow-glass sm:p-10">
+      <div className="mx-auto my-8 w-full max-w-[440px] rounded-3xl border border-glass-border bg-card p-5 shadow-glass sm:p-8">
         <h1 className="mb-2 text-center font-display text-2xl font-extrabold text-main">
           새 비밀번호 설정
         </h1>

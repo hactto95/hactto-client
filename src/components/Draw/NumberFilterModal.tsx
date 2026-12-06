@@ -279,11 +279,11 @@ export const NumberFilterModal: React.FC<NumberFilterModalProps> = ({
         {/* 스크롤 가능한 본문 영역 */}
         <div className="flex-1 overflow-y-auto min-h-0 pr-1 -mr-1 space-y-4">
           {/* 1. 상단 모드 전환 탭 (고정수 선택 모드 vs 제외수 선택 모드) */}
-          <div className="grid grid-cols-2 gap-2.5 p-1.5 rounded-2xl bg-surface border border-glass-border">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1.5 rounded-2xl bg-surface border border-glass-border">
             <button
               type="button"
               onClick={() => setSelectMode('FIXED')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-all border ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-all border ${
                 selectMode === 'FIXED'
                   ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-400 shadow-xs'
                   : 'bg-transparent border-transparent text-muted hover:text-main'
@@ -292,7 +292,7 @@ export const NumberFilterModal: React.FC<NumberFilterModalProps> = ({
               <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0" />
               <span>고정수 선택 모드</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[0.72rem] tabular-nums ${
+                className={`shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-[0.72rem] tabular-nums ${
                   selectMode === 'FIXED'
                     ? 'bg-emerald-400/20 text-emerald-300'
                     : 'bg-card text-dim'
@@ -305,7 +305,7 @@ export const NumberFilterModal: React.FC<NumberFilterModalProps> = ({
             <button
               type="button"
               onClick={() => setSelectMode('EXCLUDED')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition-all border ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-all border ${
                 selectMode === 'EXCLUDED'
                   ? 'bg-rose-500/15 border-rose-400/50 text-rose-400 shadow-xs'
                   : 'bg-transparent border-transparent text-muted hover:text-main'
@@ -314,7 +314,7 @@ export const NumberFilterModal: React.FC<NumberFilterModalProps> = ({
               <span className="w-2 h-2 rounded-full bg-rose-400 inline-block shrink-0" />
               <span>제외수 선택 모드</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[0.72rem] tabular-nums ${
+                className={`shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-[0.72rem] tabular-nums ${
                   selectMode === 'EXCLUDED'
                     ? 'bg-rose-400/20 text-rose-300'
                     : 'bg-card text-dim'

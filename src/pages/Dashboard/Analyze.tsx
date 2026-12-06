@@ -596,9 +596,9 @@ export function Analyze() {
       {/* Main Slip Card */}
       <div className="bento-card p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-glass-border">
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-muted">
             {currentEpisode > 0 && (
-              <span className="px-2.5 py-0.5 rounded-full bg-primary-cyan/10 border border-primary-cyan/25 text-primary-cyan font-bold text-xs tabular-nums">
+              <span className="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-primary-cyan/10 border border-primary-cyan/25 text-primary-cyan font-bold text-xs tabular-nums">
                 제 {currentEpisode}회차 기준
               </span>
             )}
@@ -1024,7 +1024,7 @@ export function Analyze() {
               {/* Top Header */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-glass-border">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/12 border border-success/30 text-success text-xs font-bold">
+                  <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/12 border border-success/30 text-success text-xs font-bold">
                     <CheckIcon size={13} />
                     <span>
                       {analyzedResults[currentAnalysisIndex]?.upgraded
@@ -1046,11 +1046,11 @@ export function Analyze() {
                         onClick={() =>
                           setCurrentAnalysisIndex((i) => Math.max(0, i - 1))
                         }
-                        className="px-2 py-1 rounded-lg bg-surface border border-glass-border disabled:opacity-40 cursor-pointer"
+                        className="shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-surface border border-glass-border disabled:opacity-40 cursor-pointer"
                       >
                         이전
                       </button>
-                      <span className="tabular-nums">
+                      <span className="shrink-0 whitespace-nowrap tabular-nums">
                         {currentAnalysisIndex + 1} / {analyzedResults.length}
                       </span>
                       <button
@@ -1063,7 +1063,7 @@ export function Analyze() {
                             Math.min(analyzedResults.length - 1, i + 1),
                           )
                         }
-                        className="px-2 py-1 rounded-lg bg-surface border border-glass-border disabled:opacity-40 cursor-pointer"
+                        className="shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-surface border border-glass-border disabled:opacity-40 cursor-pointer"
                       >
                         다음
                       </button>

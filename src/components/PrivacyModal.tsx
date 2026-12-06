@@ -66,12 +66,12 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({
   return (
     <div className="admin-modal-overlay z-[1000]" onClick={onClose}>
       <div
-        className="glass-card max-w-[680px] w-[90%] max-h-[80vh] h-auto flex flex-col pt-6 px-[30px] pb-5 relative animate-[fadeIn_0.3s_ease-out] overflow-hidden"
+        className="glass-card max-w-[680px] w-[90%] max-h-[80vh] h-auto flex flex-col pt-6 px-4 sm:px-[30px] pb-5 relative animate-[fadeIn_0.3s_ease-out] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex justify-between items-center border-b border-glass-border pb-4 mb-5">
-          <div className="flex items-center gap-[15px]">
+        <div className="flex justify-between items-center gap-2 border-b border-glass-border pb-4 mb-5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-[15px] min-w-0">
             <h2 className="logo-glow text-[1.4rem] m-0 font-bold text-primary-cyan">
               개인정보처리방침
             </h2>
@@ -91,7 +91,7 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="bg-transparent hover:bg-surface border-none text-dim hover:text-main text-2xl cursor-pointer flex items-center justify-center w-[30px] h-[30px] rounded-full transition-all duration-200"
+            className="bg-transparent hover:bg-surface border-none text-dim hover:text-main text-2xl cursor-pointer flex items-center justify-center w-[30px] h-[30px] rounded-full transition-all duration-200 shrink-0"
           >
             &times;
           </button>

@@ -214,7 +214,7 @@ export function AnalysisCharts() {
                 setHoveredSumIndex(null);
                 setHoveredAcIndex(null);
               }}
-              className={`border-none rounded-lg py-1.5 px-3.5 text-xs cursor-pointer transition-all duration-200 ${
+              className={`border-none rounded-lg py-1.5 px-3.5 text-xs cursor-pointer transition-all duration-200 whitespace-nowrap shrink-0 ${
                 period === p
                   ? 'bg-primary-cyan text-white font-bold shadow-xs'
                   : 'bg-transparent text-dim font-semibold hover:text-main'
@@ -230,7 +230,7 @@ export function AnalysisCharts() {
       <div className="flex flex-col gap-5">
         {/* Chart 1: Sum Trendline */}
         <div
-          className="bento-card p-5 sm:p-6 relative overflow-hidden min-w-0"
+          className="bento-card p-3.5 sm:p-6 relative overflow-hidden min-w-0"
           onPointerMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             setSumMousePos({
@@ -248,11 +248,11 @@ export function AnalysisCharts() {
             });
           }}
         >
-          <div className="flex justify-between mb-3">
+          <div className="flex justify-between items-center gap-2 mb-3">
             <span className="text-[0.85rem] font-bold text-main">
               총합 변동 추이 (Sum Trend)
             </span>
-            <span className="text-xs text-primary-cyan font-mono">
+            <span className="text-xs text-primary-cyan font-mono whitespace-nowrap shrink-0">
               범위: {minSum + 5} ~ {maxSum - 5}
             </span>
           </div>
@@ -472,7 +472,7 @@ export function AnalysisCharts() {
 
         {/* Chart 2: AC Trendline */}
         <div
-          className="bento-card p-5 sm:p-6 relative overflow-hidden min-w-0"
+          className="bento-card p-3.5 sm:p-6 relative overflow-hidden min-w-0"
           onPointerMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             setAcMousePos({
@@ -490,11 +490,11 @@ export function AnalysisCharts() {
             });
           }}
         >
-          <div className="flex justify-between mb-3">
+          <div className="flex justify-between items-center gap-2 mb-3">
             <span className="text-[0.85rem] font-bold text-main">
               AC값 변동 추이 (AC Value Trend)
             </span>
-            <span className="text-xs text-primary-purple font-mono">
+            <span className="text-xs text-primary-purple font-mono whitespace-nowrap shrink-0">
               범위: {minAc} ~ {maxAc}
             </span>
           </div>
@@ -711,7 +711,7 @@ export function AnalysisCharts() {
       {/* Grid for smaller distribution charts */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Chart 3: Decades Distribution */}
-        <div className="bento-card p-6 overflow-hidden min-w-0">
+        <div className="bento-card p-3.5 sm:p-6 overflow-hidden min-w-0">
           <span className="text-[0.85rem] font-bold text-main block mb-4 text-left">
             번대수 분포 빈도 (Decade Distribution)
           </span>
@@ -757,7 +757,7 @@ export function AnalysisCharts() {
         </div>
 
         {/* Chart 4: Temperature Distribution */}
-        <div className="bento-card p-6 overflow-hidden min-w-0">
+        <div className="bento-card p-3.5 sm:p-6 overflow-hidden min-w-0">
           <span className="text-[0.85rem] font-bold text-main block mb-4 text-left">
             출현 번호 온도 분포 (Temperature Distribution)
           </span>
@@ -826,7 +826,7 @@ export function AnalysisCharts() {
       </div>
 
       {/* Full width Gauge Card: Odd/Even Ratio */}
-      <div className="bento-card p-6 overflow-hidden min-w-0">
+      <div className="bento-card p-3.5 sm:p-6 overflow-hidden min-w-0">
         <span className="text-[0.88rem] font-bold text-main block mb-3 text-left">
           홀수 vs 짝수 비율 (Odd vs Even Ratio)
         </span>

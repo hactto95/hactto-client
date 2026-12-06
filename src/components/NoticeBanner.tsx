@@ -285,7 +285,7 @@ export function NoticeBanner() {
               <button
                 type="button"
                 onClick={handleBannerNext}
-                className="shrink-0 cursor-pointer rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-[0.72rem] font-semibold text-muted transition-colors hover:bg-surface-hover hover:text-main"
+                className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-[0.72rem] font-semibold text-muted transition-colors hover:bg-surface-hover hover:text-main"
               >
                 {safeBannerIndex + 1} / {notices.length} 다음
               </button>
@@ -294,7 +294,7 @@ export function NoticeBanner() {
             <button
               type="button"
               onClick={handleHideBannerToday}
-              className="shrink-0 cursor-pointer rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-[0.72rem] font-semibold text-dim transition-colors hover:bg-surface-hover hover:text-main"
+              className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-[0.72rem] font-semibold text-dim transition-colors hover:bg-surface-hover hover:text-main"
               title="오늘 하루 상단 배너 숨기기"
             >
               오늘 하루 보지 않기
@@ -313,7 +313,7 @@ export function NoticeBanner() {
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[85vh] w-full max-w-[520px] flex-col overflow-hidden rounded-3xl border border-glass-border bg-modal shadow-2xl"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-glass-border px-6 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-glass-border px-4 sm:px-6 py-4">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="shrink-0 rounded-md bg-primary-cyan/12 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
                   공지사항
@@ -328,18 +328,18 @@ export function NoticeBanner() {
                   <button
                     type="button"
                     onClick={handlePrevModalNotice}
-                    className="cursor-pointer border-none bg-transparent px-1.5 py-0.5 text-xs font-bold text-muted transition-colors hover:text-main"
+                    className="cursor-pointer border-none bg-transparent px-1.5 py-0.5 text-xs font-bold text-muted transition-colors hover:text-main whitespace-nowrap shrink-0"
                     aria-label="이전 공지"
                   >
                     이전
                   </button>
-                  <span className="px-1 text-[0.72rem] font-semibold text-dim">
+                  <span className="px-1 text-[0.72rem] font-semibold text-dim whitespace-nowrap shrink-0">
                     {safeModalIndex + 1} / {notices.length}
                   </span>
                   <button
                     type="button"
                     onClick={handleNextModalNotice}
-                    className="cursor-pointer border-none bg-transparent px-1.5 py-0.5 text-xs font-bold text-muted transition-colors hover:text-main"
+                    className="cursor-pointer border-none bg-transparent px-1.5 py-0.5 text-xs font-bold text-muted transition-colors hover:text-main whitespace-nowrap shrink-0"
                     aria-label="다음 공지"
                   >
                     다음
@@ -348,14 +348,14 @@ export function NoticeBanner() {
               )}
             </div>
 
-            <div className="flex flex-1 flex-col overflow-y-auto p-6">
+            <div className="flex flex-1 flex-col overflow-y-auto p-4 sm:p-6">
               <div className="text-[0.94rem] leading-relaxed break-all whitespace-pre-wrap text-muted">
                 {currentModalNotice.content}
               </div>
             </div>
 
             <div
-              className={`flex items-center gap-3 border-t border-glass-border bg-surface/50 px-6 py-3.5 ${
+              className={`flex items-center gap-3 border-t border-glass-border bg-surface/50 px-4 sm:px-6 py-3.5 ${
                 activeModalMode === 'AUTO_POPUP'
                   ? 'justify-between'
                   : 'justify-end'
@@ -365,7 +365,7 @@ export function NoticeBanner() {
                 <button
                   type="button"
                   onClick={handleHidePopupToday}
-                  className="cursor-pointer rounded-xl border border-glass-border bg-surface px-3.5 py-2 text-[0.82rem] font-semibold text-muted transition-colors hover:bg-surface-hover hover:text-main"
+                  className="cursor-pointer rounded-xl border border-glass-border bg-surface px-3.5 py-2 text-[0.82rem] font-semibold text-muted transition-colors hover:bg-surface-hover hover:text-main whitespace-nowrap shrink-0"
                 >
                   오늘 하루 보지 않기
                 </button>
@@ -374,7 +374,7 @@ export function NoticeBanner() {
               <button
                 type="button"
                 onClick={handleCloseModal}
-                className="btn-submit rounded-xl px-5 py-2 text-[0.88rem]"
+                className="btn-submit rounded-xl px-5 py-2 text-[0.88rem] whitespace-nowrap shrink-0"
               >
                 닫기
               </button>
