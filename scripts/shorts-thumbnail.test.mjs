@@ -40,6 +40,32 @@ describe('resolveIntroThumbnailFrame', () => {
     };
     assert.equal(resolveIntroThumbnailFrame(manifest), 6);
   });
+
+  it('resolves frame 20 inside 2.0s (60f) WeeklyScheduleIntro for all 5 new evening dayTypes', () => {
+    const eveningDayTypes = [
+      'MON_EVENING_TREND',
+      'TUE_EVENING_BACKTEST',
+      'WED_EVENING_FACTCHECK',
+      'THU_EVENING_SIGNAL',
+      'FRI_PREMIUM_ANALYSIS',
+    ];
+    for (const dayType of eveningDayTypes) {
+      const manifest = {
+        dayType,
+        totalFrames: 900,
+        scenes: [
+          {
+            id: 'scene-weekly-intro',
+            startFrame: 0,
+            durationInFrames: 60,
+            visualData: { phase: 'WEEKLY_INTRO' },
+          },
+          { id: 'body-1', startFrame: 60, durationInFrames: 240 },
+        ],
+      };
+      assert.equal(resolveIntroThumbnailFrame(manifest), 20);
+    }
+  });
 });
 
 describe('waitForYoutubeProcessingAndSetThumbnail', () => {

@@ -7,71 +7,159 @@ import {
 } from '../primitives';
 import type { ShortsDayType } from '../types/shorts-manifest.types';
 
-interface WeeklyLineupItem {
+interface WeeklySlotItem {
   dayType: ShortsDayType;
-  dayKr: string;
-  dayEn: string;
-  topic: string;
   uploadTime: string;
+  slotLabel: string;
+  topic: string;
+  shortLabel: string;
   accent: string;
 }
 
-const WEEKLY_LINEUP: readonly WeeklyLineupItem[] = [
+interface WeeklyDayRow {
+  dayKr: string;
+  dayEn: string;
+  slots: WeeklySlotItem[];
+}
+
+const WEEKLY_LINEUP: readonly WeeklyDayRow[] = [
   {
-    dayType: 'MON_TRIVIA',
     dayKr: '월',
     dayEn: 'MON',
-    topic: 'K-로또 찐상식 퀴즈',
-    uploadTime: '18:00',
-    accent: '#38bdf8',
+    slots: [
+      {
+        dayType: 'MON_TRIVIA',
+        uploadTime: '07:00',
+        slotLabel: '출근길',
+        topic: 'K-로또 찐상식 퀴즈',
+        shortLabel: 'K-로또 퀴즈',
+        accent: '#38bdf8',
+      },
+      {
+        dayType: 'MON_EVENING_TREND',
+        uploadTime: '18:00',
+        slotLabel: '퇴근길',
+        topic: '주간 번호 시그널 HOT·COLD',
+        shortLabel: '번호 시그널',
+        accent: '#22d3ee',
+      },
+    ],
   },
   {
-    dayType: 'TUE_TRIVIA',
     dayKr: '화',
     dayEn: 'TUE',
-    topic: '숫자에 숨은 비밀 퀴즈',
-    uploadTime: '18:00',
-    accent: '#a78bfa',
+    slots: [
+      {
+        dayType: 'TUE_TRIVIA',
+        uploadTime: '07:00',
+        slotLabel: '출근길',
+        topic: '숫자에 숨은 비밀 퀴즈',
+        shortLabel: '숫자 퀴즈',
+        accent: '#a78bfa',
+      },
+      {
+        dayType: 'TUE_EVENING_BACKTEST',
+        uploadTime: '18:00',
+        slotLabel: '퇴근길',
+        topic: '극한 조합 역대 백테스트',
+        shortLabel: '역대 백테스트',
+        accent: '#c084fc',
+      },
+    ],
   },
   {
-    dayType: 'WED_TRIVIA',
     dayKr: '수',
     dayEn: 'WED',
-    topic: '세계 역대급 복권 퀴즈',
-    uploadTime: '18:00',
-    accent: '#34d399',
+    slots: [
+      {
+        dayType: 'WED_TRIVIA',
+        uploadTime: '07:00',
+        slotLabel: '출근길',
+        topic: '세계 역대급 복권 퀴즈',
+        shortLabel: '세계 퀴즈',
+        accent: '#34d399',
+      },
+      {
+        dayType: 'WED_EVENING_FACTCHECK',
+        uploadTime: '18:00',
+        slotLabel: '퇴근길',
+        topic: '로또 속설 O/X 팩트체크',
+        shortLabel: '속설 팩트체크',
+        accent: '#10b981',
+      },
+    ],
   },
   {
-    dayType: 'THU_TRIVIA',
     dayKr: '목',
     dayEn: 'THU',
-    topic: '놀라운 과학·확률 퀴즈',
-    uploadTime: '18:00',
-    accent: '#fb7185',
+    slots: [
+      {
+        dayType: 'THU_TRIVIA',
+        uploadTime: '07:00',
+        slotLabel: '출근길',
+        topic: '놀라운 과학·확률 퀴즈',
+        shortLabel: '과학·확률',
+        accent: '#fb7185',
+      },
+      {
+        dayType: 'THU_EVENING_SIGNAL',
+        uploadTime: '18:00',
+        slotLabel: '퇴근길',
+        topic: 'AI 알고리즘 MVP & 금요일 예고',
+        shortLabel: 'AI 예고',
+        accent: '#f43f5e',
+      },
+    ],
   },
   {
-    dayType: 'FRI_RECOMMEND',
     dayKr: '금',
     dayEn: 'FRI',
-    topic: 'AI 이번 주 5조합 공개',
-    uploadTime: '18:00',
-    accent: '#facc15',
+    slots: [
+      {
+        dayType: 'FRI_RECOMMEND',
+        uploadTime: '07:00',
+        slotLabel: '출근길',
+        topic: 'AI 이번 주 5조합 공개',
+        shortLabel: 'AI 5조합',
+        accent: '#facc15',
+      },
+      {
+        dayType: 'FRI_PREMIUM_ANALYSIS',
+        uploadTime: '18:00',
+        slotLabel: '퇴근길',
+        topic: '게임 E PREMIUM 심층 해부',
+        shortLabel: 'PREMIUM 해부',
+        accent: '#fbbf24',
+      },
+    ],
   },
   {
-    dayType: 'SAT_WEATHER',
     dayKr: '토',
     dayEn: 'SAT',
-    topic: '오늘 날씨 닮은 1등 번호',
-    uploadTime: '12:00',
-    accent: '#38bdf8',
+    slots: [
+      {
+        dayType: 'SAT_WEATHER',
+        uploadTime: '12:00',
+        slotLabel: '주말',
+        topic: '오늘 날씨 닮은 1등 번호',
+        shortLabel: '날씨 닮은 1등 번호',
+        accent: '#38bdf8',
+      },
+    ],
   },
   {
-    dayType: 'SUN_REVIEW',
     dayKr: '일',
     dayEn: 'SUN',
-    topic: 'AI 적중 성적표 공개',
-    uploadTime: '12:00',
-    accent: '#f59e0b',
+    slots: [
+      {
+        dayType: 'SUN_REVIEW',
+        uploadTime: '12:00',
+        slotLabel: '주말',
+        topic: 'AI 적중 성적표 공개',
+        shortLabel: 'AI 적중 성적표 공개',
+        accent: '#f59e0b',
+      },
+    ],
   },
 ];
 
@@ -82,8 +170,19 @@ export const WeeklyScheduleIntro: React.FC<{
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  const todayItem =
-    WEEKLY_LINEUP.find((item) => item.dayType === dayType) || WEEKLY_LINEUP[0];
+  const todayRow =
+    WEEKLY_LINEUP.find((row) => row.slots.some((s) => s.dayType === dayType)) ||
+    WEEKLY_LINEUP[0];
+  const todaySlot =
+    todayRow.slots.find((s) => s.dayType === dayType) || todayRow.slots[0];
+  const todayItem = {
+    dayKr: todayRow.dayKr,
+    dayEn: todayRow.dayEn,
+    uploadTime: todaySlot.uploadTime,
+    slotLabel: todaySlot.slotLabel,
+    topic: todaySlot.topic,
+    accent: todaySlot.accent,
+  };
 
   const fadeOutStart = Math.max(
     durationInFrames - 5,
@@ -166,7 +265,7 @@ export const WeeklyScheduleIntro: React.FC<{
         </span>
       </div>
 
-        {/* 상단 HACTTO 브랜드 홍보 영역 */}
+      {/* 상단 HACTTO 브랜드 홍보 영역 */}
       <div
         style={{
           display: 'flex',
@@ -255,7 +354,8 @@ export const WeeklyScheduleIntro: React.FC<{
               letterSpacing: '0.08em',
             }}
           >
-            TODAY · {todayItem.dayKr}요일 {todayItem.uploadTime}
+            TODAY · {todayItem.dayKr}요일 {todayItem.uploadTime} (
+            {todayItem.slotLabel})
           </span>
           <span
             style={{
@@ -300,11 +400,11 @@ export const WeeklyScheduleIntro: React.FC<{
             marginBottom: 4,
           }}
         >
-          WEEKLY LINEUP · 매일 새로운 핵또 숏츠
+          WEEKLY LINEUP · 평일 07:00 / 18:00 · 주말 12:00
         </div>
 
-        {WEEKLY_LINEUP.map((item, idx) => {
-          const isToday = item.dayType === dayType;
+        {WEEKLY_LINEUP.map((row, idx) => {
+          const isTodayRow = row.slots.some((s) => s.dayType === dayType);
           const rowOpacity = interpolate(
             frame,
             [idx * 0.8, idx * 0.8 + 5],
@@ -314,116 +414,125 @@ export const WeeklyScheduleIntro: React.FC<{
               extrapolateRight: 'clamp',
             },
           );
-          const activeScale = isToday
-            ? 1 + 0.025 * Math.sin(frame * 0.35)
+          const activeScale = isTodayRow
+            ? 1 + 0.02 * Math.sin(frame * 0.35)
             : 1;
 
           return (
             <div
-              key={item.dayType}
+              key={row.dayEn}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: isToday ? '20px 28px' : '15px 24px',
+                gap: 16,
+                padding: isTodayRow ? '16px 22px' : '12px 20px',
                 borderRadius: 22,
-                background: isToday
-                  ? 'linear-gradient(90deg, rgba(250, 204, 21, 0.22) 0%, rgba(30, 41, 59, 0.96) 100%)'
+                background: isTodayRow
+                  ? 'linear-gradient(90deg, rgba(250, 204, 21, 0.2) 0%, rgba(30, 41, 59, 0.96) 100%)'
                   : 'rgba(15, 23, 42, 0.62)',
-                border: isToday
+                border: isTodayRow
                   ? '3px solid #facc15'
                   : '1.5px solid rgba(148, 163, 184, 0.18)',
-                boxShadow: isToday
+                boxShadow: isTodayRow
                   ? '0 10px 28px rgba(250, 204, 21, 0.24)'
                   : 'none',
-                opacity: isToday ? rowOpacity : rowOpacity * 0.62,
+                opacity: isTodayRow ? rowOpacity : rowOpacity * 0.62,
                 transform: `scale(${activeScale})`,
               }}
             >
-              <div
+              <span
                 style={{
+                  width: 54,
+                  height: 54,
+                  borderRadius: 15,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 20,
-                  minWidth: 0,
+                  justifyContent: 'center',
+                  fontSize: 28,
+                  fontWeight: 900,
+                  flexShrink: 0,
+                  background: isTodayRow ? '#facc15' : 'rgba(30, 41, 59, 0.9)',
+                  color: isTodayRow ? '#0f172a' : '#94a3b8',
                 }}
               >
-                <span
-                  style={{
-                    width: 58,
-                    height: 58,
-                    borderRadius: 16,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 30,
-                    fontWeight: 900,
-                    flexShrink: 0,
-                    background: isToday
-                      ? '#facc15'
-                      : 'rgba(30, 41, 59, 0.9)',
-                    color: isToday ? '#0f172a' : '#94a3b8',
-                  }}
-                >
-                  {item.dayKr}
-                </span>
-                <span
-                  style={{
-                    fontSize: isToday ? 36 : 30,
-                    fontWeight: isToday ? 900 : 700,
-                    color: isToday ? '#ffffff' : '#cbd5e1',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {item.topic}
-                </span>
-              </div>
+                {row.dayKr}
+              </span>
 
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 12,
-                  flexShrink: 0,
-                  marginLeft: 16,
+                  flex: 1,
+                  minWidth: 0,
                 }}
               >
-                <span
-                  style={{
-                    padding: '6px 16px',
-                    borderRadius: 999,
-                    background: isToday
-                      ? 'rgba(250, 204, 21, 0.2)'
-                      : 'rgba(30, 41, 59, 0.9)',
-                    border: isToday
-                      ? '1.5px solid rgba(250, 204, 21, 0.7)'
-                      : '1px solid rgba(148, 163, 184, 0.28)',
-                    color: isToday ? '#fef08a' : '#94a3b8',
-                    fontSize: 23,
-                    fontWeight: 800,
-                    fontVariantNumeric: 'tabular-nums',
-                    letterSpacing: '0.03em',
-                  }}
-                >
-                  {item.uploadTime}
-                </span>
-                {isToday && (
-                  <span
-                    style={{
-                      padding: '6px 18px',
-                      borderRadius: 999,
-                      background: '#facc15',
-                      color: '#0f172a',
-                      fontSize: 22,
-                      fontWeight: 900,
-                      letterSpacing: '0.06em',
-                    }}
-                  >
-                    NOW
-                  </span>
-                )}
+                {row.slots.map((slot) => {
+                  const isActiveSlot = slot.dayType === dayType;
+                  return (
+                    <div
+                      key={slot.dayType}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        padding: isActiveSlot ? '10px 16px' : '8px 14px',
+                        borderRadius: 14,
+                        background: isActiveSlot
+                          ? 'rgba(250, 204, 21, 0.22)'
+                          : 'rgba(15, 23, 42, 0.72)',
+                        border: isActiveSlot
+                          ? `2px solid ${slot.accent}`
+                          : '1px solid rgba(148, 163, 184, 0.22)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 21,
+                          fontWeight: 900,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: isActiveSlot ? '#fef08a' : '#94a3b8',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {slot.uploadTime}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: isActiveSlot ? 24 : 22,
+                          fontWeight: isActiveSlot ? 900 : 700,
+                          color: isActiveSlot ? '#ffffff' : '#cbd5e1',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          flex: 1,
+                        }}
+                      >
+                        {slot.shortLabel}
+                      </span>
+                      {isActiveSlot && (
+                        <span
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 999,
+                            background: '#facc15',
+                            color: '#0f172a',
+                            fontSize: 18,
+                            fontWeight: 900,
+                            letterSpacing: '0.05em',
+                            flexShrink: 0,
+                          }}
+                        >
+                          NOW
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );

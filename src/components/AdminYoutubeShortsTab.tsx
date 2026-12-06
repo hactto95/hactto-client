@@ -116,6 +116,7 @@ const ShortsFilterDropdown: React.FC<{
 interface AdminYoutubeShortsTabProps {
   appendAuth: (url: string) => string;
   showAlert: (type: 'success' | 'error', message: string) => void;
+  initialJobId?: string;
 }
 
 const DAY_TYPE_LABELS: Record<
@@ -123,38 +124,64 @@ const DAY_TYPE_LABELS: Record<
   { label: string; badgeClass: string; desc: string }
 > = {
   MON_TRIVIA: {
-    label: '월 · 국내로또 퀴즈',
+    label: '월 07:00 · 국내로또 퀴즈',
     badgeClass: 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/40',
-    desc: '한국 로또 6/45 역사·규칙·통계 상식 문항을 추첨해 국내 로또 퀴즈+해설 영상을 생성합니다.',
+    desc: '한국 로또 6/45 역사·규칙·통계 상식 문항을 추첨해 국내 로또 퀴즈+해설 영상을 생성합니다. (일 14시 사전 생성 → 월 07시 업로드)',
+  },
+  MON_EVENING_TREND: {
+    label: '월 18:00 · 주간 번호 시그널',
+    badgeClass: 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40',
+    desc: '최근 10회 HOT TOP 5·최장기 미출현 COLD TOP 5·구간별 쏠림 흐름을 DB 실데이터로 시각화합니다.',
   },
   TUE_TRIVIA: {
-    label: '화 · 수학 퀴즈',
+    label: '화 07:00 · 수학 퀴즈',
     badgeClass: 'bg-violet-500/20 text-violet-300 border border-violet-400/40',
-    desc: '숫자의 유래·수학적 신비·패턴 상식 문항을 추첨해 수학 퀴즈+해설 영상을 생성합니다.',
+    desc: '숫자의 유래·수학적 신비·패턴 상식 문항을 추첨해 수학 퀴즈+해설 영상을 생성합니다. (월 14시 사전 생성 → 화 07시 업로드)',
+  },
+  TUE_EVENING_BACKTEST: {
+    label: '화 18:00 · 극한 조합 백테스트',
+    badgeClass:
+      'bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/40',
+    desc: '흥미로운 극한/인기 조합을 역대 전체 당첨번호에 대입해 1~5등 당첨 이력을 공개합니다.',
   },
   WED_TRIVIA: {
-    label: '수 · 해외로또 퀴즈',
+    label: '수 07:00 · 해외로또 퀴즈',
     badgeClass: 'bg-blue-500/20 text-blue-300 border border-blue-400/40',
-    desc: '미국 파워볼·유로밀리언 등 세계·역사 로또 상식 문항을 추첨해 해외 로또 퀴즈+해설 영상을 생성합니다.',
+    desc: '미국 파워볼·유로밀리언 등 세계·역사 로또 상식 문항을 추첨해 해외 로또 퀴즈+해설 영상을 생성합니다. (화 14시 사전 생성 → 수 07시 업로드)',
+  },
+  WED_EVENING_FACTCHECK: {
+    label: '수 18:00 · 속설 O/X 팩트체크',
+    badgeClass: 'bg-teal-500/20 text-teal-300 border border-teal-400/40',
+    desc: '로또 속설을 역대 전체 회차 DB 통계로 직접 검증하여 O/X 판정과 실제 비율을 공개합니다.',
   },
   THU_TRIVIA: {
-    label: '목 · 과학 퀴즈',
+    label: '목 07:00 · 과학 퀴즈',
     badgeClass:
       'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40',
-    desc: '추첨기 물리·확률·통계 과학 상식 문항을 추첨해 사이언스 퀴즈+해설 영상을 생성합니다.',
+    desc: '추첨기 물리·확률·통계 과학 상식 문항을 추첨해 사이언스 퀴즈+해설 영상을 생성합니다. (수 14시 사전 생성 → 목 07시 업로드)',
+  },
+  THU_EVENING_SIGNAL: {
+    label: '목 18:00 · AI 알고리즘 예고',
+    badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-400/40',
+    desc: '직전 회차 최고 적중 AI 알고리즘 MVP를 소개하고 내일 금요일 07시 5게임 추천번호를 예고합니다.',
   },
   FRI_RECOMMEND: {
-    label: '금요일 · 금주 번호 5조합 추천',
+    label: '금 07:00 · AI 5조합 추천',
     badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40',
-    desc: '다가올 추첨 회차를 대상으로 핵또 알고리즘 5조합(게임 A~E)과 AI 원픽 번호를 생성하고 DB에 박제합니다.',
+    desc: '다가올 추첨 회차를 대상으로 핵또 알고리즘 5조합(게임 A~E)과 AI 원픽 번호를 생성합니다. (목 14시 사전 생성 → 금 07시 업로드)',
+  },
+  FRI_PREMIUM_ANALYSIS: {
+    label: '금 18:00 · 게임 E PREMIUM 해부',
+    badgeClass: 'bg-yellow-500/25 text-yellow-200 border border-yellow-400/50',
+    desc: '금 07시 추천번호 게임 E의 7×7 용지 기하학·동반 출현·역대 시뮬레이션을 PREMIUM 분석하고 07시 영상 링크를 연동합니다.',
   },
   SAT_WEATHER: {
-    label: '토요일 · 날씨 비교 & AI 원픽 대결',
+    label: '토 12:00 · 날씨 비교 & AI 원픽 대결',
     badgeClass: 'bg-sky-500/20 text-sky-300 border border-sky-400/40',
     desc: '오늘 서울 날씨와 가장 닮은 역대 추첨일 1등 당첨번호를 찾아 금요일 AI 원픽 조합과 정면 비교하는 토요일 12시 숏츠를 생성합니다.',
   },
   SUN_REVIEW: {
-    label: '일요일 · 추천 적중 복기 & 당첨번호 분석',
+    label: '일 12:00 · 추천 적중 복기 & 당첨번호 분석',
     badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-400/40',
     desc: '토요일 추첨된 실제 1등 당첨번호 통계(홀짝·총합·고저·AC값)와 금요일 추천 5조합의 적중 결과를 정밀 비교합니다.',
   },
@@ -223,6 +250,7 @@ function recalculateSceneTimeline(scenes: ShortsSceneManifest[]): {
 export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
   appendAuth,
   showAlert,
+  initialJobId,
 }) => {
   const { showConfirm } = useApp();
   const [jobs, setJobs] = useState<YoutubeShortsJobRecord[]>([]);
@@ -343,7 +371,8 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
           setLatestDrawnEpisode(payload.latestDrawnEpisode);
         }
         if (!selectedJob && jobList.length > 0) {
-          await handleSelectJob(jobList[0].id);
+          const targetId = initialJobId || jobList[0].id;
+          await handleSelectJob(targetId);
         }
       }
     } catch {
@@ -661,50 +690,74 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
           )}
         </div>
         <p className="text-xs text-dim m-0 mb-3 leading-relaxed">
-          정기 스케줄(월·화·수·목·금 09:00 생성 ➔ 18:00 업로드 / 토·일 09:30
-          생성 ➔ 12:00 업로드) 외에 원하는 회차·요일의 숏츠를 즉시 생성하고,
-          우측{' '}
+          정기 스케줄(평일 07:00 출근길: 전날 14:00 생성 / 평일 18:00 퇴근길:
+          당일 09:00 생성 / 토·일 12:00 주말: 당일 09:30 생성) 외에 원하는
+          회차·요일·슬롯의 숏츠를 즉시 생성하고, 우측{' '}
           <strong className="text-primary-cyan">실시간 9:16 플레이어</strong>
           에서 씬별 재생 시간(Frame/초), 화면 중앙 카드 텍스트, 자막을 편집한 뒤
           YouTube에 업로드합니다.
         </p>
 
         <form onSubmit={handleGenerateShorts} className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-            {(
-              [
-                'MON_TRIVIA',
-                'TUE_TRIVIA',
-                'WED_TRIVIA',
-                'THU_TRIVIA',
-                'FRI_RECOMMEND',
-                'SAT_WEATHER',
-                'SUN_REVIEW',
-              ] as ShortsDayType[]
-            ).map((dt) => {
-              const info = DAY_TYPE_LABELS[dt];
-              const isSelected = selectedDayType === dt;
-              return (
-                <button
-                  key={dt}
-                  type="button"
-                  onClick={() => setSelectedDayType(dt)}
-                  className={`p-3 rounded-lg border text-left transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-indigo-950/70 border-primary-cyan shadow-md'
-                      : 'bg-slate-900/50 border-slate-700/60 opacity-75 hover:opacity-100'
-                  }`}
-                >
-                  <div className="text-xs font-extrabold text-white mb-1">
-                    {info.label}
-                  </div>
-                  <div className="text-[11px] text-slate-400 leading-snug">
-                    {info.desc}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {(
+            [
+              {
+                groupTitle: '07:00 출근길 슬롯 (전날 14:00 자동 생성)',
+                types: [
+                  'MON_TRIVIA',
+                  'TUE_TRIVIA',
+                  'WED_TRIVIA',
+                  'THU_TRIVIA',
+                  'FRI_RECOMMEND',
+                ] as ShortsDayType[],
+              },
+              {
+                groupTitle: '18:00 퇴근길 슬롯 (당일 09:00 자동 생성)',
+                types: [
+                  'MON_EVENING_TREND',
+                  'TUE_EVENING_BACKTEST',
+                  'WED_EVENING_FACTCHECK',
+                  'THU_EVENING_SIGNAL',
+                  'FRI_PREMIUM_ANALYSIS',
+                ] as ShortsDayType[],
+              },
+              {
+                groupTitle: '12:00 주말 슬롯 (당일 09:30 자동 생성)',
+                types: ['SAT_WEATHER', 'SUN_REVIEW'] as ShortsDayType[],
+              },
+            ] as const
+          ).map((group) => (
+            <div key={group.groupTitle} className="flex flex-col gap-1.5">
+              <div className="text-[11px] font-bold text-slate-400">
+                {group.groupTitle}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {group.types.map((dt) => {
+                  const info = DAY_TYPE_LABELS[dt];
+                  const isSelected = selectedDayType === dt;
+                  return (
+                    <button
+                      key={dt}
+                      type="button"
+                      onClick={() => setSelectedDayType(dt)}
+                      className={`p-3 rounded-lg border text-left transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-indigo-950/70 border-primary-cyan shadow-md'
+                          : 'bg-slate-900/50 border-slate-700/60 opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold text-white mb-1">
+                        {info.label}
+                      </div>
+                      <div className="text-[11px] text-slate-400 leading-snug">
+                        {info.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
             <div className="flex flex-wrap items-center gap-3">
@@ -861,6 +914,48 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                         className="flex items-center gap-1.5 shrink-0"
                         onClick={(e) => e.stopPropagation()}
                       >
+                        {job.dayType === 'FRI_PREMIUM_ANALYSIS' &&
+                          (() => {
+                            const linkedMorning = jobs.find(
+                              (j) =>
+                                (job.sourceJobId && j.id === job.sourceJobId) ||
+                                (j.episode === job.episode &&
+                                  j.dayType === 'FRI_RECOMMEND' &&
+                                  Boolean(j.youtubeVideoId)),
+                            );
+                            if (!linkedMorning?.youtubeVideoId) {
+                              return (
+                                <span className="px-2 py-1 rounded bg-slate-800 text-slate-400 text-[10px] font-semibold whitespace-nowrap">
+                                  07시 미업로드
+                                </span>
+                              );
+                            }
+                            const morningUrl = `https://youtube.com/shorts/${linkedMorning.youtubeVideoId}`;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard
+                                    ?.writeText(morningUrl)
+                                    .then(() =>
+                                      showAlert(
+                                        'success',
+                                        '금요일 07시 영상 링크를 복사했습니다. YouTube Studio 관련 동영상에 붙여넣으세요.',
+                                      ),
+                                    )
+                                    .catch(() =>
+                                      showAlert(
+                                        'error',
+                                        '클립보드 복사에 실패했습니다.',
+                                      ),
+                                    );
+                                }}
+                                className="px-2 py-1 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[11px] font-bold cursor-pointer hover:bg-amber-500/30 whitespace-nowrap"
+                              >
+                                07시 링크 복사
+                              </button>
+                            );
+                          })()}
                         {job.youtubeVideoId && (
                           <a
                             href={`https://www.youtube.com/shorts/${job.youtubeVideoId}`}

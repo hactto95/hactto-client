@@ -1699,6 +1699,7 @@ function AdminDashboardContent() {
                 <AdminYoutubeShortsTab
                   appendAuth={appendAuth}
                   showAlert={showAlert}
+                  initialJobId={searchParams.get('jobId') || undefined}
                 />
               )}
 
