@@ -6,7 +6,12 @@ export type TriviaShortsDayType =
 
 export type ShortsDayType =
   | TriviaShortsDayType
+  | 'MON_EVENING_TREND'
+  | 'TUE_EVENING_BACKTEST'
+  | 'WED_EVENING_FACTCHECK'
+  | 'THU_EVENING_SIGNAL'
   | 'FRI_RECOMMEND'
+  | 'FRI_PREMIUM_ANALYSIS'
   | 'SAT_WEATHER'
   | 'SUN_REVIEW';
 
@@ -154,6 +159,107 @@ export interface ShortsWeatherPayload {
   topThreeCommonNumbers?: Array<{ number: number; count: number }>;
 }
 
+export interface ShortsEveningDataPayload {
+  variant: 'TREND' | 'FACTCHECK';
+  trend?: {
+    latestEpisode: number;
+    recentWindow: number;
+    hotTop5: Array<{ number: number; count: number }>;
+    coldTop5: Array<{ number: number; droughtRounds: number }>;
+    decadeSummary: Array<{ label: string; count: number; percent: number }>;
+    highlightNote: string;
+  };
+  factcheck?: {
+    topicKey: string;
+    mythTitle: string;
+    question: string;
+    verdict: 'O' | 'X' | 'CONDITIONAL';
+    verdictLabel: string;
+    actualPercent: number;
+    matchedCount: number;
+    totalEpisodes: number;
+    evidenceSummary: string;
+  };
+}
+
+export interface ShortsEveningSimSignalPayload {
+  variant: 'BACKTEST' | 'AI_SIGNAL';
+  backtest?: {
+    topicKey: string;
+    title: string;
+    hookQuestion: string;
+    numbers: number[];
+    totalEpisodesTested: number;
+    win1: number;
+    win2: number;
+    win3: number;
+    win4: number;
+    win5: number;
+    totalWins: number;
+    bestRankLabel: string;
+    winRatePercent: number;
+    summaryLine: string;
+  };
+  aiSignal?: {
+    prevEpisode: number;
+    targetEpisode: number;
+    prevWinningNumbers: number[];
+    prevBonusNumber: number;
+    mvpAlgorithmName: string;
+    mvpTier: 'PREMIUM' | 'STANDARD';
+    mvpNumbers: number[];
+    matchedNumbers: number[];
+    bonusMatched: boolean;
+    matchCount: number;
+    isFallback: boolean;
+    nextPatternTeaser: string;
+  };
+}
+
+export interface ShortsFridayPremiumPayload {
+  episode: number;
+  sourceJobId: string;
+  morningVideoId: string | null;
+  morningShortsUrl: string | null;
+  gameLabel: string;
+  algorithmName: string;
+  tier: 'PREMIUM' | 'STANDARD';
+  numbers: number[];
+  stats: {
+    sum: number;
+    oddCount: number;
+    evenCount: number;
+    lowCount: number;
+    highCount: number;
+    acValue: number;
+  };
+  geometry: {
+    shapeType: string;
+    shapeSummary: string;
+    patternScore: number;
+    coverageRatio: number;
+    occupiedRows: number;
+    occupiedCols: number;
+    points: Array<{ number: number; row: number; col: number }>;
+  };
+  cooccurrence: {
+    connectivityScore: number;
+    graphDensity: number;
+    topPairs: Array<{ pair: [number, number]; strength: number }>;
+  };
+  historicalSim: {
+    totalEpisodesTested: number;
+    win1: number;
+    win2: number;
+    win3: number;
+    win4: number;
+    win5: number;
+    totalWins: number;
+    bestRankLabel: string;
+  };
+  summaryLine: string;
+}
+
 export interface ShortsManifest {
   version: number;
   dayType: ShortsDayType;
@@ -169,6 +275,9 @@ export interface ShortsManifest {
   recommendation?: ShortsRecommendationPayload;
   review?: ShortsReviewPayload;
   weather?: ShortsWeatherPayload;
+  eveningData?: ShortsEveningDataPayload;
+  eveningSimSignal?: ShortsEveningSimSignalPayload;
+  premiumAnalysis?: ShortsFridayPremiumPayload;
   scenes: ShortsSceneManifest[];
 }
 
@@ -178,6 +287,8 @@ export interface YoutubeShortsJobRecord {
   dayType: ShortsDayType;
   status: ShortsJobStatus;
   title: string;
+  sourceJobId?: string | null;
+  topicKey?: string | null;
   description: string;
   tags: string;
   triviaId?: string | null;

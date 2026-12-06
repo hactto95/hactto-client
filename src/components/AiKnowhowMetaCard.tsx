@@ -34,10 +34,7 @@ function formatWeatherDisplay(raw: unknown): string {
       `최저 ${(obj.minTemp as number).toFixed(1)}°C / 최고 ${(obj.maxTemp as number).toFixed(1)}°C`,
     );
   }
-  if (
-    typeof obj.avgHumidity === 'number' &&
-    Number.isFinite(obj.avgHumidity)
-  ) {
+  if (typeof obj.avgHumidity === 'number' && Number.isFinite(obj.avgHumidity)) {
     parts.push(`습도 ${Math.round(obj.avgHumidity)}%`);
   }
   return parts.length > 0 ? parts.join(' · ') : '기상 정보 없음';

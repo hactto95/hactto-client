@@ -233,12 +233,18 @@ async function uploadMp4ToYoutube(accessToken, mp4Path, payload) {
 }
 
 function resolveBgmFilePath(manifest) {
-  const defaultTrack =
-    manifest.dayType === 'FRI_RECOMMEND'
-      ? '/audio/bgm/recommend-tech.mp3'
-      : manifest.dayType === 'SUN_REVIEW'
-        ? '/audio/bgm/review-chill.mp3'
-        : '/audio/bgm/quiz-upbeat.mp3';
+  const techTypes = new Set([
+    'FRI_RECOMMEND',
+    'FRI_PREMIUM_ANALYSIS',
+    'MON_EVENING_TREND',
+    'THU_EVENING_SIGNAL',
+    'SAT_WEATHER',
+  ]);
+  const defaultTrack = techTypes.has(manifest.dayType)
+    ? '/audio/bgm/recommend-tech.mp3'
+    : manifest.dayType === 'SUN_REVIEW'
+      ? '/audio/bgm/review-chill.mp3'
+      : '/audio/bgm/quiz-upbeat.mp3';
   const rawTrack = String(manifest.bgmTrack || defaultTrack).replace(/^\/+/, '');
   const relativePath = rawTrack.includes('/')
     ? rawTrack
