@@ -216,6 +216,18 @@ body {
   transform: translateY(-2px);
 }
 
+@media (max-width: 640px) {
+  .glass-card {
+    padding: 18px 16px;
+    border-radius: 18px;
+  }
+  .bento-card,
+  .bento-card-interactive {
+    padding: 16px;
+    border-radius: 16px;
+  }
+}
+
 .logo-container {
   display: flex;
   justify-content: center;
@@ -730,12 +742,13 @@ body {
 
 @media (max-width: 640px) {
   .lotto-balls-container {
-    gap: 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
   }
   .lotto-ball {
-    width: 36px;
-    height: 36px;
-    font-size: 0.9rem;
+    width: 32px;
+    height: 32px;
+    font-size: 0.78rem;
   }
 }
 
@@ -778,6 +791,8 @@ body {
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .badge-pending {
