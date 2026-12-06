@@ -1,19 +1,70 @@
 import { useState, useEffect, useMemo } from 'react';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Area,
+  Line,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ReferenceArea,
+  Cell,
+} from 'recharts';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
+import {
+  calcMovingAverage,
+  exportWinningNumbersCsv,
+} from '../../utils/statsUtils';
 import type { WinningNumber } from '../../types';
+import { SEO } from '../../components/SEO';
+
+const DECADE_META = [
+  {
+    color: '#f59e0b',
+    gradStart: '#fbbf24',
+    gradEnd: '#d97706',
+    range: '1~9',
+    expected: 1.2, // 6 * (9 / 45)
+  },
+  {
+    color: '#3b82f6',
+    gradStart: '#60a5fa',
+    gradEnd: '#2563eb',
+    range: '10~19',
+    expected: 1.33, // 6 * (10 / 45)
+  },
+  {
+    color: '#f43f5e',
+    gradStart: '#fb7185',
+    gradEnd: '#e11d48',
+    range: '20~29',
+    expected: 1.33,
+  },
+  {
+    color: '#94a3b8',
+    gradStart: '#cbd5e1',
+    gradEnd: '#475569',
+    range: '30~39',
+    expected: 1.33,
+  },
+  {
+    color: '#10b981',
+    gradStart: '#34d399',
+    gradEnd: '#059669',
+    range: '40~45',
+    expected: 0.8, // 6 * (6 / 45)
+  },
+] as const;
 
 export function AnalysisCharts() {
   const { appendAuth, showAlert } = useApp();
   const [rawData, setRawData] = useState<WinningNumber[]>([]);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<30 | 50 | 100 | 'all'>(50);
-
-  // States to manage hover tooltips for line charts
-  const [hoveredSumIndex, setHoveredSumIndex] = useState<number | null>(null);
-  const [hoveredAcIndex, setHoveredAcIndex] = useState<number | null>(null);
-  const [sumMousePos, setSumMousePos] = useState({ x: 0, y: 0, width: 600 });
-  const [acMousePos, setAcMousePos] = useState({ x: 0, y: 0, width: 600 });
+  const [showMA5, setShowMA5] = useState(true);
 
   useEffect(() => {
     const fetchWinningNumbers = async () => {
@@ -22,8 +73,7 @@ export function AnalysisCharts() {
         const res = await fetch(appendAuth(`${API_BASE_URL}/winning-numbers`));
         if (res.ok) {
           const d = await res.json();
-          const list = d.data || d;
-          setRawData(list);
+          setRawData(d.data || d || []);
         } else {
           throw new Error('당첨번호 데이터를 가져오지 못했습니다.');
         }
@@ -38,33 +88,45 @@ export function AnalysisCharts() {
     fetchWinningNumbers();
   }, [appendAuth, showAlert]);
 
-  // Filter raw data and order chronologically (oldest to newest) for line charts
   const chartData = useMemo(() => {
     if (!rawData || rawData.length === 0) return [];
-
-    // Filter out items without analysis data just in case
-    const withAnalysis = rawData.filter((item) => !!item.analysis);
-
-    // Sort chronologically (oldest -> newest)
+    const withAnalysis = rawData.filter((item) => Boolean(item.analysis));
     const sorted = [...withAnalysis].sort((a, b) => a.episode - b.episode);
-
-    // Limit to the chosen period (most recent N items from the end)
-    const limited = period === 'all' ? sorted : sorted.slice(-period);
-
-    return limited;
+    return period === 'all' ? sorted : sorted.slice(-period);
   }, [rawData, period]);
 
-  // Calculations for charts
+  const timeSeriesData = useMemo(() => {
+    if (chartData.length === 0) return [];
+    const sums = chartData.map((d) => d.analysis!.sum);
+    const acs = chartData.map((d) => d.analysis!.ac);
+    const sumMA5 = calcMovingAverage(sums, 5);
+    const acMA5 = calcMovingAverage(acs, 5);
+
+    return chartData.map((d, idx) => ({
+      episode: d.episode,
+      label: `${d.episode}회`,
+      numbers: d.numbers.slice(0, 6).join(', '),
+      sum: d.analysis!.sum,
+      sumMA5: sumMA5[idx],
+      ac: d.analysis!.ac,
+      acMA5: acMA5[idx],
+    }));
+  }, [chartData]);
+
   const statsSummary = useMemo(() => {
     if (chartData.length === 0) return null;
 
+    let totalSum = 0;
+    let inNormalSumCount = 0;
+    let totalAc = 0;
+    let optimalAcCount = 0;
     let totalOdd = 0;
     let totalEven = 0;
-
+    let totalLow = 0;
+    let totalHigh = 0;
     let totalHot = 0;
     let totalWarm = 0;
     let totalCold = 0;
-
     let cnt0s = 0;
     let cnt10s = 0;
     let cnt20s = 0;
@@ -73,8 +135,16 @@ export function AnalysisCharts() {
 
     chartData.forEach((item) => {
       const a = item.analysis!;
+      totalSum += a.sum || 0;
+      if (a.sum >= 100 && a.sum <= 175) inNormalSumCount += 1;
+
+      totalAc += a.ac || 0;
+      if (a.ac >= 7) optimalAcCount += 1;
+
       totalOdd += a.odd || 0;
       totalEven += a.even || 0;
+      totalLow += a.low || 0;
+      totalHigh += a.high || 0;
 
       totalHot += a.hot || 0;
       totalWarm += a.warm || 0;
@@ -88,830 +158,884 @@ export function AnalysisCharts() {
     });
 
     const totalGames = chartData.length;
+    const totalBalls = totalOdd + totalEven || 1;
+    const totalLowHigh = totalLow + totalHigh || 1;
+    const totalTemp = totalHot + totalWarm + totalCold || 1;
+    const totalDecadeHits = cnt0s + cnt10s + cnt20s + cnt30s + cnt40s || 1;
+
+    const rawDecadeCounts = [
+      { label: '단번대 (1~9)', short: '단번대', count: cnt0s },
+      { label: '10번대 (10~19)', short: '10번대', count: cnt10s },
+      { label: '20번대 (20~29)', short: '20번대', count: cnt20s },
+      { label: '30번대 (30~39)', short: '30번대', count: cnt30s },
+      { label: '40번대 (40~45)', short: '40번대', count: cnt40s },
+    ];
 
     return {
       totalGames,
-      oddPct: Math.round((totalOdd / (totalOdd + totalEven)) * 100),
-      evenPct: Math.round((totalEven / (totalOdd + totalEven)) * 100),
-      avgHot: (totalHot / totalGames).toFixed(1),
-      avgWarm: (totalWarm / totalGames).toFixed(1),
-      avgCold: (totalCold / totalGames).toFixed(1),
-      decades: [
-        { label: '단번대', val: cnt0s, avg: (cnt0s / totalGames).toFixed(1) },
-        { label: '10번대', val: cnt10s, avg: (cnt10s / totalGames).toFixed(1) },
-        { label: '20번대', val: cnt20s, avg: (cnt20s / totalGames).toFixed(1) },
-        { label: '30번대', val: cnt30s, avg: (cnt30s / totalGames).toFixed(1) },
-        { label: '40번대', val: cnt40s, avg: (cnt40s / totalGames).toFixed(1) },
+      avgSum: (totalSum / totalGames).toFixed(1),
+      normalSumPct: ((inNormalSumCount / totalGames) * 100).toFixed(1),
+      avgAc: (totalAc / totalGames).toFixed(2),
+      optimalAcPct: ((optimalAcCount / totalGames) * 100).toFixed(1),
+      oddPct: Math.round((totalOdd / totalBalls) * 100),
+      evenPct: 100 - Math.round((totalOdd / totalBalls) * 100),
+      avgOdd: (totalOdd / totalGames).toFixed(2),
+      avgEven: (totalEven / totalGames).toFixed(2),
+      lowPct: Math.round((totalLow / totalLowHigh) * 100),
+      highPct: 100 - Math.round((totalLow / totalLowHigh) * 100),
+      avgLow: (totalLow / totalGames).toFixed(2),
+      avgHigh: (totalHigh / totalGames).toFixed(2),
+      avgHot: Number((totalHot / totalGames).toFixed(2)),
+      avgWarm: Number((totalWarm / totalGames).toFixed(2)),
+      avgCold: Number((totalCold / totalGames).toFixed(2)),
+      decades: rawDecadeCounts.map((d, idx) => {
+        const avg = Number((d.count / totalGames).toFixed(2));
+        const expected = DECADE_META[idx].expected;
+        const delta = Number((avg - expected).toFixed(2));
+        const sharePct = Number(((d.count / totalDecadeHits) * 100).toFixed(1));
+        return {
+          ...d,
+          range: DECADE_META[idx].range,
+          avg,
+          expected,
+          delta,
+          sharePct,
+          color: DECADE_META[idx].color,
+        };
+      }),
+      temperatures: [
+        {
+          name: 'HOT',
+          desc: '최근 고빈도',
+          avg: Number((totalHot / totalGames).toFixed(2)),
+          pct: Number(((totalHot / totalTemp) * 100).toFixed(1)),
+          color: '#fb7185',
+          badgeBg: 'bg-rose-500/12 text-rose-500 border-rose-500/25',
+          barGrad: 'from-rose-500 to-orange-400',
+        },
+        {
+          name: 'WARM',
+          desc: '평균 출현',
+          avg: Number((totalWarm / totalGames).toFixed(2)),
+          pct: Number(((totalWarm / totalTemp) * 100).toFixed(1)),
+          color: '#fbbf24',
+          badgeBg: 'bg-amber-500/12 text-amber-500 border-amber-500/25',
+          barGrad: 'from-amber-400 to-yellow-500',
+        },
+        {
+          name: 'COLD',
+          desc: '장기 미출현',
+          avg: Number((totalCold / totalGames).toFixed(2)),
+          pct: Number(((totalCold / totalTemp) * 100).toFixed(1)),
+          color: '#60a5fa',
+          badgeBg: 'bg-sky-500/12 text-sky-500 border-sky-500/25',
+          barGrad: 'from-sky-400 to-indigo-500',
+        },
       ],
     };
   }, [chartData]);
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[350px]">
-        <div className="w-[50px] h-[50px] border-[3px] border-primary-cyan/10 border-t-primary-cyan rounded-full animate-spin mb-4" />
-        <p className="text-dim text-[0.95rem]">
-          당첨 분석 데이터를 로드하고 있습니다...
+      <div className="flex min-h-[380px] flex-col items-center justify-center gap-3">
+        <div className="h-11 w-11 animate-spin rounded-full border-[3px] border-primary-cyan/15 border-t-primary-cyan" />
+        <p className="text-sm font-medium text-muted">
+          당첨번호 종합 통계 차트를 불러오고 있습니다...
         </p>
       </div>
     );
   }
 
-  if (chartData.length === 0) {
+  if (chartData.length === 0 || !statsSummary) {
     return (
-      <div className="text-center p-10 text-dim">
-        표출할 차트 데이터가 존재하지 않습니다.
+      <div className="p-10 text-center text-sm text-muted">
+        표출할 당첨번호 통계 데이터가 존재하지 않습니다.
       </div>
     );
   }
-
-  // Dimension helpers for line charts (Optimized for full-width 1000px display)
-  const width = 1000;
-  const height = 240;
-  const padding = { top: 25, right: 20, bottom: 30, left: 45 };
-  const chartW = width - padding.left - padding.right;
-  const chartH = height - padding.top - padding.bottom;
-
-  // 1. Sum chart min/max scaling
-  const sums = chartData.map((d) => d.analysis!.sum);
-  const minSum = Math.max(21, Math.min(...sums) - 5);
-  const maxSum = Math.min(255, Math.max(...sums) + 5);
-
-  const getSumCoords = (val: number, idx: number, total: number) => {
-    const x = padding.left + (idx / (total - 1)) * chartW;
-    const y =
-      padding.top + chartH - ((val - minSum) / (maxSum - minSum)) * chartH;
-    return { x, y };
-  };
-
-  // Generate paths for Sum Line Chart
-  const sumPoints = chartData.map((d, i) =>
-    getSumCoords(d.analysis!.sum, i, chartData.length),
-  );
-  const sumPathD = sumPoints.reduce(
-    (acc, p, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`,
-    '',
-  );
-  const sumAreaD =
-    sumPoints.length > 0
-      ? `${sumPathD} L ${sumPoints[sumPoints.length - 1].x} ${padding.top + chartH} L ${sumPoints[0].x} ${padding.top + chartH} Z`
-      : '';
-
-  // 2. AC chart min/max scaling (typically AC is between 0 and 10, now set to 0..15 by default)
-  const minAc = 0;
-  const maxAc = 15;
-
-  const getAcCoords = (val: number, idx: number, total: number) => {
-    const x = padding.left + (idx / (total - 1)) * chartW;
-    const y = padding.top + chartH - ((val - minAc) / (maxAc - minAc)) * chartH;
-    return { x, y };
-  };
-
-  // Generate paths for AC Line Chart
-  const acPoints = chartData.map((d, i) =>
-    getAcCoords(d.analysis!.ac, i, chartData.length),
-  );
-  const acPathD = acPoints.reduce(
-    (acc, p, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`,
-    '',
-  );
-  const acAreaD =
-    acPoints.length > 0
-      ? `${acPathD} L ${acPoints[acPoints.length - 1].x} ${padding.top + chartH} L ${acPoints[0].x} ${padding.top + chartH} Z`
-      : '';
-
-  // Grid line levels for Sum
-  const sumGridLines = [
-    minSum + (maxSum - minSum) * 0.25,
-    minSum + (maxSum - minSum) * 0.5,
-    minSum + (maxSum - minSum) * 0.75,
-  ];
-
-  // Grid line levels for AC
-  const acGridLines = [5, 10];
 
   return (
-    <div className="flex flex-col gap-6 text-main pb-5">
-      {/* Title & Period Selector */}
-      <div className="flex justify-between items-end flex-wrap gap-4">
+    <div className="flex flex-col gap-6 pb-8 text-main">
+      <SEO
+        title="당첨통계 차트"
+        description="역대 로또 당첨번호의 총합, 조합 복잡도(AC), 이동평균선(MA5), 번호대별 분포, 홀짝·고저 및 번호 온도 통계를 인터랙티브 차트로 확인하세요."
+      />
+
+      {/* 1. Header & Period Selector */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-main tracking-tight m-0">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full border border-primary-purple/25 bg-primary-purple/10 px-2.5 py-0.5 text-[0.7rem] font-bold text-primary-purple">
+              HISTORICAL ANALYTICS
+            </span>
+            <span className="inline-flex items-center rounded-full border border-glass-border bg-surface px-2.5 py-0.5 text-[0.7rem] font-medium text-muted">
+              최근 {statsSummary.totalGames.toLocaleString()}회차 기준 ·
+              독립시행 통계
+            </span>
+          </div>
+          <h1 className="m-0 font-display text-2xl font-extrabold tracking-tight text-main sm:text-3xl">
             역대 당첨번호 종합 통계 차트
           </h1>
-          <p className="text-sm text-dim mt-1.5 m-0">
-            데이터베이스에 동기화된 역대 당첨 결과를 바탕으로 통계 트렌드를
-            시각화합니다.
+          <p className="mt-1 text-xs text-muted sm:text-sm">
+            당첨번호 총합·조합 복잡도(AC)의 이동평균선(MA5)과 이론적 정상 구간,
+            번호대·온도 분포를 정밀하게 분석합니다.
           </p>
         </div>
 
-        {/* Period selection tabs */}
-        <div className="flex bg-surface p-1 rounded-xl border border-glass-border">
-          {([30, 50, 100, 'all'] as const).map((p) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const descSorted = [...chartData].sort(
+                (a, b) => b.episode - a.episode,
+              );
+              exportWinningNumbersCsv(
+                descSorted,
+                `hactto-winning-stats-${period === 'all' ? 'all' : `recent-${period}`}`,
+              );
+              showAlert('success', '당첨통계 CSV 파일을 다운로드했습니다.');
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-glass-border bg-card px-3 py-1.5 text-xs font-bold text-main shadow-xs transition-colors hover:border-primary-cyan/40 hover:bg-surface-hover"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-primary-cyan"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>CSV 다운로드</span>
+          </button>
+
+          <div className="group relative inline-flex">
             <button
-              key={p}
-              onClick={() => {
-                setPeriod(p);
-                setHoveredSumIndex(null);
-                setHoveredAcIndex(null);
-              }}
-              className={`border-none rounded-lg py-1.5 px-3.5 text-xs cursor-pointer transition-all duration-200 whitespace-nowrap shrink-0 ${
-                period === p
-                  ? 'bg-primary-cyan text-white font-bold shadow-xs'
-                  : 'bg-transparent text-dim font-semibold hover:text-main'
+              type="button"
+              onClick={() => setShowMA5((prev) => !prev)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                showMA5
+                  ? 'border-primary-cyan/40 bg-primary-cyan/12 text-primary-cyan'
+                  : 'border-glass-border bg-surface text-muted hover:text-main'
               }`}
             >
-              {p === 'all' ? '전체' : `${p}회`}
+              <span>MA5 이동평균</span>
+              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-current text-[0.6rem] leading-none opacity-75">
+                ?
+              </span>
             </button>
-          ))}
+            <div className="pointer-events-none absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-glass-border bg-card/95 p-3 text-left text-[0.72rem] leading-relaxed text-muted opacity-0 shadow-xl backdrop-blur-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 sm:left-1/2 sm:right-auto sm:-translate-x-1/2">
+              <div className="mb-1 font-bold text-main">
+                MA5 (5회 이동평균선)
+              </div>
+              최근 5개 회차 값의 평균을 이어 그린 추세선입니다. 회차별 단기
+              변동(노이즈)을 부드럽게 완화해 전체 흐름의 방향성을 파악할 수
+              있습니다.
+            </div>
+          </div>
+
+          <div className="inline-flex rounded-xl border border-glass-border bg-surface p-1">
+            {([30, 50, 100, 'all'] as const).map((p) => (
+              <button
+                key={String(p)}
+                type="button"
+                onClick={() => setPeriod(p)}
+                className={`cursor-pointer rounded-lg border-none px-3 py-1.5 text-xs font-bold transition-all ${
+                  period === p
+                    ? 'bg-card text-primary-cyan shadow-xs'
+                    : 'bg-transparent text-muted hover:text-main'
+                }`}
+              >
+                {p === 'all' ? '전체' : `최근 ${p}회`}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* 100% Width Line Charts (Each occupies a full row) */}
-      <div className="flex flex-col gap-5">
-        {/* Chart 1: Sum Trendline */}
-        <div
-          className="bento-card p-3.5 sm:p-6 relative overflow-hidden min-w-0"
-          onPointerMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            setSumMousePos({
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-              width: rect.width || 600,
-            });
-          }}
-          onPointerDown={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            setSumMousePos({
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-              width: rect.width || 600,
-            });
-          }}
-        >
-          <div className="flex justify-between items-center gap-2 mb-3">
-            <span className="text-[0.85rem] font-bold text-main">
-              총합 변동 추이 (Sum Trend)
-            </span>
-            <span className="text-xs text-primary-cyan font-mono whitespace-nowrap shrink-0">
-              범위: {minSum + 5} ~ {maxSum - 5}
+      {/* 2. 4-Card Summary KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            평균 당첨번호 총합
+          </div>
+          <div className="mt-1.5 font-mono text-xl font-extrabold text-primary-cyan sm:text-2xl tabular-nums">
+            {statsSummary.avgSum}
+          </div>
+          <div className="mt-1 text-xs text-muted">
+            정상구간(100~175) 안착{' '}
+            <span className="font-mono font-bold text-main">
+              {statsSummary.normalSumPct}%
             </span>
           </div>
-
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
-            <defs>
-              <linearGradient id="sumGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="0%"
-                  stopColor="var(--primary-cyan)"
-                  stopOpacity="0.25"
-                />
-                <stop
-                  offset="100%"
-                  stopColor="var(--primary-cyan)"
-                  stopOpacity="0"
-                />
-              </linearGradient>
-            </defs>
-
-            {/* Grid Lines */}
-            <line
-              x1={padding.left}
-              y1={padding.top}
-              x2={width - padding.right}
-              y2={padding.top}
-              stroke="var(--border-glass-color)"
-              strokeDasharray="3 3"
-            />
-            {sumGridLines.map((level, i) => {
-              const y =
-                padding.top +
-                chartH -
-                ((level - minSum) / (maxSum - minSum)) * chartH;
-              return (
-                <g key={i}>
-                  <line
-                    x1={padding.left}
-                    y1={y}
-                    x2={width - padding.right}
-                    y2={y}
-                    stroke="var(--border-glass-color)"
-                    strokeDasharray="3 3"
-                  />
-                  <text
-                    x={padding.left - 8}
-                    y={y + 3}
-                    fill="var(--text-dim)"
-                    fontSize="9"
-                    textAnchor="end"
-                  >
-                    {Math.round(level)}
-                  </text>
-                </g>
-              );
-            })}
-            <line
-              x1={padding.left}
-              y1={padding.top + chartH}
-              x2={width - padding.right}
-              y2={padding.top + chartH}
-              stroke="var(--border-glass-strong)"
-            />
-
-            {/* Y Boundary Texts */}
-            <text
-              x={padding.left - 8}
-              y={padding.top + 3}
-              fill="var(--text-dim)"
-              fontSize="9"
-              textAnchor="end"
-            >
-              {maxSum - 5}
-            </text>
-            <text
-              x={padding.left - 8}
-              y={padding.top + chartH + 3}
-              fill="var(--text-dim)"
-              fontSize="9"
-              textAnchor="end"
-            >
-              {minSum + 5}
-            </text>
-
-            {/* X Axis Labels */}
-            {chartData.map((d, i) => {
-              const total = chartData.length;
-              const step = Math.max(1, Math.ceil(total / 12));
-              if (i % step === 0 || i === total - 1) {
-                if (
-                  i === total - 1 &&
-                  (total - 1) % step < step / 2 &&
-                  (total - 1) % step !== 0
-                ) {
-                  return null;
-                }
-                const p = getSumCoords(d.analysis!.sum, i, total);
-                let anchor: 'start' | 'end' | 'middle' = 'middle';
-                if (i === 0) anchor = 'start';
-                else if (i === total - 1) anchor = 'end';
-
-                return (
-                  <text
-                    key={i}
-                    x={p.x}
-                    y={height - 5}
-                    fill="var(--text-dim)"
-                    fontSize="9.5"
-                    textAnchor={anchor}
-                  >
-                    {d.episode}회
-                  </text>
-                );
-              }
-              return null;
-            })}
-
-            {/* Area Path */}
-            <path d={sumAreaD} fill="url(#sumGrad)" />
-
-            {/* Line Path */}
-            <path
-              d={sumPathD}
-              fill="none"
-              stroke="var(--primary-cyan)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="drop-shadow-[0_0_4px_var(--primary-cyan-glow)]"
-            />
-
-            {/* Interactive dots & hover interaction zones */}
-            {sumPoints.map((p, i) => {
-              const isActive = hoveredSumIndex === i;
-              return (
-                <g key={i}>
-                  {/* Invisible rect for easier hover targeting */}
-                  <rect
-                    x={p.x - chartW / (chartData.length * 2)}
-                    y={padding.top}
-                    width={chartW / Math.max(1, chartData.length - 1)}
-                    height={chartH}
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onPointerEnter={() => setHoveredSumIndex(i)}
-                    onPointerDown={() => setHoveredSumIndex(i)}
-                    onPointerLeave={(e) => {
-                      if (e.pointerType === 'mouse') setHoveredSumIndex(null);
-                    }}
-                  />
-                  {isActive && (
-                    <>
-                      {/* Vertical highlight line */}
-                      <line
-                        x1={p.x}
-                        y1={padding.top}
-                        x2={p.x}
-                        y2={padding.top + chartH}
-                        stroke="var(--primary-cyan-glow)"
-                        strokeWidth="1"
-                      />
-                      {/* Glowing dot */}
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r={6}
-                        fill="var(--primary-cyan)"
-                        opacity="0.3"
-                      />
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r={4.5}
-                        fill="var(--bg-elevated)"
-                        stroke="var(--primary-cyan)"
-                        strokeWidth="1.5"
-                      />
-                    </>
-                  )}
-                  {/* Small static dots for lower density periods */}
-                  {chartData.length <= 50 && !isActive && (
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={2}
-                      fill="var(--primary-cyan)"
-                      opacity="0.6"
-                    />
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-
-          {/* HTML Tooltip overlay */}
-          {hoveredSumIndex !== null && chartData[hoveredSumIndex] && (
-            <div
-              className="absolute bg-modal border border-primary-cyan/30 rounded-lg py-1.5 px-2.5 text-xs pointer-events-none shadow-glass backdrop-blur-sm z-10 whitespace-nowrap"
-              style={{
-                left: `${sumMousePos.x}px`,
-                top: `${Math.max(16, sumMousePos.y)}px`,
-                transform: `translate(${sumMousePos.x > sumMousePos.width * 0.52 ? '-108%' : '12px'}, ${sumMousePos.y > 110 ? '-108%' : '12px'})`,
-              }}
-            >
-              <div className="text-muted font-bold">
-                {chartData[hoveredSumIndex].episode}회차
-              </div>
-              <div className="mt-0.5 text-main">
-                총합:{' '}
-                <span className="text-primary-cyan font-bold">
-                  {chartData[hoveredSumIndex].analysis!.sum}
-                </span>
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Chart 2: AC Trendline */}
-        <div
-          className="bento-card p-3.5 sm:p-6 relative overflow-hidden min-w-0"
-          onPointerMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            setAcMousePos({
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-              width: rect.width || 600,
-            });
-          }}
-          onPointerDown={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            setAcMousePos({
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-              width: rect.width || 600,
-            });
-          }}
-        >
-          <div className="flex justify-between items-center gap-2 mb-3">
-            <span className="text-[0.85rem] font-bold text-main">
-              AC값 변동 추이 (AC Value Trend)
-            </span>
-            <span className="text-xs text-primary-purple font-mono whitespace-nowrap shrink-0">
-              범위: {minAc} ~ {maxAc}
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            평균 조합 복잡도 (AC)
+          </div>
+          <div className="mt-1.5 font-mono text-xl font-extrabold text-primary-purple sm:text-2xl tabular-nums">
+            {statsSummary.avgAc}
+          </div>
+          <div className="mt-1 text-xs text-muted">
+            권장구간(AC 7+) 비율{' '}
+            <span className="font-mono font-bold text-main">
+              {statsSummary.optimalAcPct}%
             </span>
           </div>
+        </div>
 
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
-            <defs>
-              <linearGradient id="acGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="0%"
-                  stopColor="var(--primary-purple)"
-                  stopOpacity="0.25"
-                />
-                <stop
-                  offset="100%"
-                  stopColor="var(--primary-purple)"
-                  stopOpacity="0"
-                />
-              </linearGradient>
-            </defs>
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            홀짝 · 고저 비율
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5 font-mono text-base font-extrabold sm:text-lg tabular-nums">
+            <span className="text-primary-cyan">홀 {statsSummary.oddPct}%</span>
+            <span className="text-dim">:</span>
+            <span className="text-primary-purple">
+              짝 {statsSummary.evenPct}%
+            </span>
+          </div>
+          <div className="mt-1 text-xs text-muted">
+            저(1~22) {statsSummary.lowPct}% · 고(23~45) {statsSummary.highPct}%
+          </div>
+        </div>
 
-            {/* Grid Lines */}
-            <line
-              x1={padding.left}
-              y1={padding.top}
-              x2={width - padding.right}
-              y2={padding.top}
-              stroke="var(--border-glass-color)"
-              strokeDasharray="3 3"
-            />
-            {acGridLines.map((level, i) => {
-              const y =
-                padding.top +
-                chartH -
-                ((level - minAc) / (maxAc - minAc)) * chartH;
-              return (
-                <g key={i}>
-                  <line
-                    x1={padding.left}
-                    y1={y}
-                    x2={width - padding.right}
-                    y2={y}
-                    stroke="var(--border-glass-color)"
-                    strokeDasharray="3 3"
-                  />
-                  <text
-                    x={padding.left - 8}
-                    y={y + 3}
-                    fill="var(--text-dim)"
-                    fontSize="9"
-                    textAnchor="end"
-                  >
-                    {Math.round(level)}
-                  </text>
-                </g>
-              );
-            })}
-            <line
-              x1={padding.left}
-              y1={padding.top + chartH}
-              x2={width - padding.right}
-              y2={padding.top + chartH}
-              stroke="var(--border-glass-strong)"
-            />
-
-            {/* Y Boundary Texts */}
-            <text
-              x={padding.left - 8}
-              y={padding.top + 3}
-              fill="var(--text-dim)"
-              fontSize="9"
-              textAnchor="end"
-            >
-              {maxAc}
-            </text>
-            <text
-              x={padding.left - 8}
-              y={padding.top + chartH + 3}
-              fill="var(--text-dim)"
-              fontSize="9"
-              textAnchor="end"
-            >
-              {minAc}
-            </text>
-
-            {/* X Axis Labels */}
-            {chartData.map((d, i) => {
-              const total = chartData.length;
-              const step = Math.max(1, Math.ceil(total / 12));
-              if (i % step === 0 || i === total - 1) {
-                if (
-                  i === total - 1 &&
-                  (total - 1) % step < step / 2 &&
-                  (total - 1) % step !== 0
-                ) {
-                  return null;
-                }
-                const p = getAcCoords(d.analysis!.ac, i, total);
-                let anchor: 'start' | 'end' | 'middle' = 'middle';
-                if (i === 0) anchor = 'start';
-                else if (i === total - 1) anchor = 'end';
-
-                return (
-                  <text
-                    key={i}
-                    x={p.x}
-                    y={height - 5}
-                    fill="var(--text-dim)"
-                    fontSize="9.5"
-                    textAnchor={anchor}
-                  >
-                    {d.episode}회
-                  </text>
-                );
-              }
-              return null;
-            })}
-
-            {/* Area Path */}
-            <path d={acAreaD} fill="url(#acGrad)" />
-
-            {/* Line Path */}
-            <path
-              d={acPathD}
-              fill="none"
-              stroke="var(--primary-purple)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="drop-shadow-[0_0_4px_var(--primary-purple-glow)]"
-            />
-
-            {/* Interactive dots */}
-            {acPoints.map((p, i) => {
-              const isActive = hoveredAcIndex === i;
-              return (
-                <g key={i}>
-                  <rect
-                    x={p.x - chartW / (chartData.length * 2)}
-                    y={padding.top}
-                    width={chartW / Math.max(1, chartData.length - 1)}
-                    height={chartH}
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onPointerEnter={() => setHoveredAcIndex(i)}
-                    onPointerDown={() => setHoveredAcIndex(i)}
-                    onPointerLeave={(e) => {
-                      if (e.pointerType === 'mouse') setHoveredAcIndex(null);
-                    }}
-                  />
-                  {isActive && (
-                    <>
-                      <line
-                        x1={p.x}
-                        y1={padding.top}
-                        x2={p.x}
-                        y2={padding.top + chartH}
-                        stroke="var(--primary-purple-glow)"
-                        strokeWidth="1"
-                      />
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r={6}
-                        fill="var(--primary-purple)"
-                        opacity="0.3"
-                      />
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r={4.5}
-                        fill="var(--bg-elevated)"
-                        stroke="var(--primary-purple)"
-                        strokeWidth="1.5"
-                      />
-                    </>
-                  )}
-                  {chartData.length <= 50 && !isActive && (
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={2}
-                      fill="var(--primary-purple)"
-                      opacity="0.6"
-                    />
-                  )}
-                </g>
-              );
-            })}
-          </svg>
-
-          {hoveredAcIndex !== null && chartData[hoveredAcIndex] && (
-            <div
-              className="absolute bg-modal border border-primary-purple/30 rounded-lg py-1.5 px-2.5 text-xs pointer-events-none shadow-glass backdrop-blur-sm z-10 whitespace-nowrap"
-              style={{
-                left: `${acMousePos.x}px`,
-                top: `${Math.max(16, acMousePos.y)}px`,
-                transform: `translate(${acMousePos.x > acMousePos.width * 0.52 ? '-108%' : '12px'}, ${acMousePos.y > 110 ? '-108%' : '12px'})`,
-              }}
-            >
-              <div className="text-muted font-bold">
-                {chartData[hoveredAcIndex].episode}회차
-              </div>
-              <div className="mt-0.5 text-main">
-                AC값:{' '}
-                <span className="text-primary-purple font-bold">
-                  {chartData[hoveredAcIndex].analysis!.ac}
-                </span>
-              </div>
-            </div>
-          )}
+        <div className="bento-card p-4">
+          <div className="text-[0.72rem] font-semibold text-muted">
+            회당 번호 온도 평균
+          </div>
+          <div className="mt-1.5 flex items-baseline gap-2 font-mono text-base font-extrabold sm:text-lg tabular-nums">
+            <span className="text-rose-500">H {statsSummary.avgHot}</span>
+            <span className="text-amber-500">W {statsSummary.avgWarm}</span>
+            <span className="text-blue-500">C {statsSummary.avgCold}</span>
+          </div>
+          <div className="mt-1 text-xs text-muted">
+            총 6개 번호 기준 평균 구성
+          </div>
         </div>
       </div>
 
-      {/* Grid for smaller distribution charts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* Chart 3: Decades Distribution */}
-        <div className="bento-card p-3.5 sm:p-6 overflow-hidden min-w-0">
-          <span className="text-[0.85rem] font-bold text-main block mb-4 text-left">
-            번대수 분포 빈도 (Decade Distribution)
-          </span>
+      {/* 3. Sum Trend Chart (Recharts ComposedChart + Normal Range Band) */}
+      <div className="bento-card p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-main sm:text-lg">
+              당첨번호 총합(Sum) 추이
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              이론적 최빈 정상 구간(100~175) 음영 밴드와 5회 이동평균선(MA5)을
+              함께 표시합니다.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 text-[0.72rem] font-semibold text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-primary-cyan" />
+              회차 총합
+            </span>
+            {showMA5 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-4 border-t-2 border-dashed border-amber-400" />
+                MA5
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-4 rounded-xs bg-primary-cyan/15 border border-primary-cyan/30" />
+              정상구간(100~175)
+            </span>
+          </div>
+        </div>
 
-          <div className="flex flex-col gap-3">
-            {statsSummary?.decades.map((d, i) => {
-              // Custom colors per decade
-              const colors = [
-                'linear-gradient(90deg, #ff4e50 0%, #f9d423 100%)', // 0s (Red to Orange)
-                'linear-gradient(90deg, #f093fb 0%, #f5576c 100%)', // 10s (Pink to Red)
-                'linear-gradient(90deg, #4facfe 0%, #00f2fe 100%)', // 20s (Blue to Cyan)
-                'linear-gradient(90deg, #b1f2ff 0%, #bd00ff 100%)', // 30s (Purple to Neon)
-                'linear-gradient(90deg, #11998e 0%, #38ef7d 100%)', // 40s (Green / Mint)
-              ];
+        <div className="h-[260px] w-full sm:h-[300px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart
+              data={timeSeriesData}
+              margin={{ top: 10, right: 16, left: -12, bottom: 5 }}
+            >
+              <defs>
+                <linearGradient id="sumAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.32} />
+                  <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--border-subtle, rgba(148,163,184,0.18))"
+                vertical={false}
+              />
+              <ReferenceArea
+                y1={100}
+                y2={175}
+                fill="#06b6d4"
+                fillOpacity={0.07}
+                strokeOpacity={0}
+              />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                tickLine={false}
+                axisLine={false}
+                minTickGap={22}
+              />
+              <YAxis
+                domain={['dataMin - 12', 'dataMax + 12']}
+                tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload || payload.length === 0) return null;
+                  const row = payload[0].payload as {
+                    label: string;
+                    numbers: string;
+                    sum: number;
+                    sumMA5: number | null;
+                  };
+                  return (
+                    <div className="rounded-xl border border-glass-border bg-card/95 p-3 text-xs shadow-lg backdrop-blur-md">
+                      <div className="font-mono font-bold text-main">
+                        {row.label}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[0.7rem] text-muted">
+                        [{row.numbers}]
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-4">
+                        <span className="text-muted">총합</span>
+                        <span className="font-mono font-bold text-primary-cyan">
+                          {row.sum}
+                        </span>
+                      </div>
+                      {showMA5 && row.sumMA5 !== null && (
+                        <div className="mt-0.5 flex items-center justify-between gap-4">
+                          <span className="text-muted">MA5</span>
+                          <span className="font-mono font-bold text-amber-500">
+                            {row.sumMA5.toFixed(1)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }}
+              />
+              <Area
+                type="monotone"
+                dataKey="sum"
+                stroke="#06b6d4"
+                strokeWidth={2.2}
+                fill="url(#sumAreaGrad)"
+                dot={period === 30 ? { r: 2.5, strokeWidth: 0 } : false}
+                activeDot={{ r: 5 }}
+              />
+              {showMA5 && (
+                <Line
+                  type="monotone"
+                  dataKey="sumMA5"
+                  stroke="#f59e0b"
+                  strokeWidth={1.8}
+                  strokeDasharray="5 4"
+                  dot={false}
+                  connectNulls
+                />
+              )}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
 
-              const totalDecadeCounts =
-                statsSummary.decades.reduce((sum, d) => sum + d.val, 0) || 1;
-              const percent = Math.round((d.val / totalDecadeCounts) * 100);
+      {/* 4. AC Value Trend Chart (Recharts ComposedChart + Optimal Band) */}
+      <div className="bento-card p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-main sm:text-lg">
+              조합 복잡도(AC값) 추이
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              번호 간 산술적 복잡도 지표로, 역대 당첨번호의 대다수가 권장
+              구간(7~10)에 분포합니다.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 text-[0.72rem] font-semibold text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-primary-purple" />
+              AC값
+            </span>
+            {showMA5 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-4 border-t-2 border-dashed border-cyan-400" />
+                MA5
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-4 rounded-xs border border-primary-purple/30 bg-primary-purple/15" />
+              권장구간(7~10)
+            </span>
+          </div>
+        </div>
 
-              return (
-                <div key={i} className="flex flex-col gap-1">
-                  <div className="flex justify-between text-[0.78rem]">
-                    <span className="text-main font-semibold">{d.label}</span>
-                    <span className="text-dim">
-                      평균{' '}
-                      <span className="text-main font-bold">{d.avg}개</span> (
-                      {percent}%)
+        <div className="h-[240px] w-full sm:h-[280px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart
+              data={timeSeriesData}
+              margin={{ top: 10, right: 16, left: -12, bottom: 5 }}
+            >
+              <defs>
+                <linearGradient id="acAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.34} />
+                  <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--border-subtle, rgba(148,163,184,0.18))"
+                vertical={false}
+              />
+              <ReferenceArea
+                y1={7}
+                y2={10}
+                fill="#8b5cf6"
+                fillOpacity={0.08}
+                strokeOpacity={0}
+              />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                tickLine={false}
+                axisLine={false}
+                minTickGap={22}
+              />
+              <YAxis
+                domain={[0, 12]}
+                ticks={[0, 3, 6, 7, 10, 12]}
+                tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload || payload.length === 0) return null;
+                  const row = payload[0].payload as {
+                    label: string;
+                    ac: number;
+                    acMA5: number | null;
+                  };
+                  return (
+                    <div className="rounded-xl border border-glass-border bg-card/95 p-3 text-xs shadow-lg backdrop-blur-md">
+                      <div className="font-mono font-bold text-main">
+                        {row.label}
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between gap-4">
+                        <span className="text-muted">AC값</span>
+                        <span className="font-mono font-bold text-primary-purple">
+                          {row.ac}
+                        </span>
+                      </div>
+                      {showMA5 && row.acMA5 !== null && (
+                        <div className="mt-0.5 flex items-center justify-between gap-4">
+                          <span className="text-muted">MA5</span>
+                          <span className="font-mono font-bold text-primary-cyan">
+                            {row.acMA5.toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }}
+              />
+              <Area
+                type="monotone"
+                dataKey="ac"
+                stroke="#8b5cf6"
+                strokeWidth={2.2}
+                fill="url(#acAreaGrad)"
+                dot={period === 30 ? { r: 2.5, strokeWidth: 0 } : false}
+                activeDot={{ r: 5 }}
+              />
+              {showMA5 && (
+                <Line
+                  type="monotone"
+                  dataKey="acMA5"
+                  stroke="#06b6d4"
+                  strokeWidth={1.8}
+                  strokeDasharray="5 4"
+                  dot={false}
+                  connectNulls
+                />
+              )}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* 5. Bottom 2-Column Bento: Decade Distribution + Balance/Temperature */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Decade Distribution & Theoretical Expectation */}
+        <div className="bento-card flex flex-col justify-between p-5 sm:p-6 lg:col-span-6">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span className="inline-block rounded-full border border-primary-cyan/25 bg-primary-cyan/10 px-2.5 py-0.5 text-[0.65rem] font-bold tracking-wider text-primary-cyan">
+                DECADE SPECTRUM
+              </span>
+              <h2 className="mt-1.5 text-base font-bold text-main sm:text-lg">
+                번호대별 출현 분포
+              </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                회차당 평균 출현 개수와 수학적 기댓값(E[X]) 대비 편차
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-xl border border-glass-border bg-surface px-3 py-1.5 text-[0.7rem] font-semibold text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-linear-to-b from-primary-cyan to-primary-cyan/40" />
+                실측 평균
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-3.5 border-t-2 border-dashed border-slate-400" />
+                이론 기댓값
+              </span>
+            </div>
+          </div>
+
+          <div className="h-[235px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={statsSummary.decades}
+                margin={{ top: 14, right: 12, left: -18, bottom: 2 }}
+              >
+                <defs>
+                  {DECADE_META.map((meta, idx) => (
+                    <linearGradient
+                      key={meta.range}
+                      id={`decadeBarGrad-${idx}`}
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor={meta.gradStart}
+                        stopOpacity={0.95}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={meta.gradEnd}
+                        stopOpacity={0.28}
+                      />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-subtle, rgba(148,163,184,0.14))"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="short"
+                  tick={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    fill: 'var(--text-main, #e2e8f0)',
+                  }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  domain={[0, 1.8]}
+                  ticks={[0, 0.45, 0.9, 1.35, 1.8]}
+                  tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: 'rgba(148,163,184,0.06)', radius: 10 }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload || payload.length === 0)
+                      return null;
+                    const item = payload[0].payload as {
+                      label: string;
+                      count: number;
+                      avg: number;
+                      expected: number;
+                      delta: number;
+                      sharePct: number;
+                      color: string;
+                    };
+                    return (
+                      <div className="min-w-[185px] rounded-2xl border border-glass-border bg-card/95 p-3.5 text-xs shadow-xl backdrop-blur-md">
+                        <div className="flex items-center gap-2 font-bold text-main">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <span>{item.label}</span>
+                        </div>
+                        <div className="mt-2.5 flex flex-col gap-1 border-t border-glass-border pt-2">
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted">실측 평균</span>
+                            <span className="font-mono font-bold text-main">
+                              {item.avg.toFixed(2)}개 ({item.sharePct}%)
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted">이론 기댓값</span>
+                            <span className="font-mono text-muted">
+                              {item.expected.toFixed(2)}개
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-muted">기댓값 편차</span>
+                            <span
+                              className={`font-mono font-bold ${
+                                item.delta > 0
+                                  ? 'text-emerald-500'
+                                  : item.delta < 0
+                                    ? 'text-rose-500'
+                                    : 'text-muted'
+                              }`}
+                            >
+                              {item.delta >= 0 ? '+' : ''}
+                              {item.delta.toFixed(2)}개
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar
+                  dataKey="avg"
+                  radius={[10, 10, 4, 4]}
+                  barSize={38}
+                  background={{
+                    fill: 'rgba(148, 163, 184, 0.06)',
+                    radius: 10,
+                  }}
+                >
+                  {statsSummary.decades.map((_, idx) => (
+                    <Cell key={idx} fill={`url(#decadeBarGrad-${idx})`} />
+                  ))}
+                </Bar>
+                <Line
+                  type="monotone"
+                  dataKey="expected"
+                  stroke="#94a3b8"
+                  strokeWidth={1.75}
+                  strokeDasharray="4 4"
+                  dot={{
+                    r: 3.5,
+                    fill: 'var(--bg-card, #12151e)',
+                    stroke: '#94a3b8',
+                    strokeWidth: 2,
+                  }}
+                  activeDot={{ r: 5 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="mt-5 grid grid-cols-5 gap-2 border-t border-glass-border pt-4">
+            {statsSummary.decades.map((d, idx) => (
+              <div
+                key={d.short}
+                className="group relative overflow-hidden rounded-xl border border-glass-border bg-surface/80 px-2 py-2.5 text-center transition-colors hover:border-glass-border-strong hover:bg-surface-hover/70"
+              >
+                <div
+                  className="mx-auto mb-1.5 h-1 w-6 rounded-full opacity-85"
+                  style={{ backgroundColor: DECADE_META[idx].color }}
+                />
+                <div className="text-[0.68rem] font-bold text-main">
+                  {d.short}
+                </div>
+                <div className="font-mono text-[0.6rem] text-dim">
+                  {d.range}
+                </div>
+                <div className="mt-1 font-mono text-xs font-extrabold text-main sm:text-sm tabular-nums">
+                  {d.avg.toFixed(2)}
+                  <span className="ml-0.5 text-[0.65rem] font-semibold text-muted">
+                    개
+                  </span>
+                </div>
+                <div
+                  className={`mt-0.5 font-mono text-[0.62rem] font-bold tabular-nums ${
+                    d.delta > 0
+                      ? 'text-emerald-500'
+                      : d.delta < 0
+                        ? 'text-rose-500'
+                        : 'text-muted'
+                  }`}
+                >
+                  {d.delta >= 0 ? '+' : ''}
+                  {d.delta.toFixed(2)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right: Thermal Spectrum & Structural Balance Matrix */}
+        <div className="bento-card flex flex-col justify-between gap-5 p-5 sm:p-6 lg:col-span-6">
+          <div>
+            <span className="inline-block rounded-full border border-primary-purple/25 bg-primary-purple/10 px-2.5 py-0.5 text-[0.65rem] font-bold tracking-wider text-primary-purple">
+              THERMAL &amp; PARITY MATRIX
+            </span>
+            <h2 className="mt-1.5 text-base font-bold text-main sm:text-lg">
+              번호 온도 &amp; 밸런스 구성
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              최근 출현 빈도 기반 온도 스펙트럼과 홀짝·고저 구조적 균형도
+            </p>
+          </div>
+
+          {/* Thermal Spectrum Module */}
+          <div className="rounded-2xl border border-glass-border bg-surface/60 p-4">
+            <div className="mb-2.5 flex items-center justify-between text-xs">
+              <span className="font-bold text-main">
+                출현 온도 스펙트럼 (6구 기준)
+              </span>
+              <span className="font-mono text-[0.7rem] text-muted">
+                HOT {statsSummary.temperatures[0].pct}% · WARM{' '}
+                {statsSummary.temperatures[1].pct}% · COLD{' '}
+                {statsSummary.temperatures[2].pct}%
+              </span>
+            </div>
+
+            {/* Multi-segment glowing capsule bar */}
+            <div className="flex h-3 w-full gap-1 overflow-hidden rounded-full border border-glass-border bg-canvas/70 p-0.5">
+              {statsSummary.temperatures.map((t) => (
+                <div
+                  key={t.name}
+                  className={`h-full rounded-full bg-linear-to-r ${t.barGrad} transition-all duration-500`}
+                  style={{ width: `${Math.max(t.pct, 4)}%` }}
+                  title={`${t.name}: 평균 ${t.avg}개 (${t.pct}%)`}
+                />
+              ))}
+            </div>
+
+            {/* 3 Thermal Stat Cards */}
+            <div className="mt-3.5 grid grid-cols-3 gap-2.5">
+              {statsSummary.temperatures.map((t) => (
+                <div
+                  key={t.name}
+                  className="rounded-xl border border-glass-border bg-card/85 p-3 transition-colors hover:border-glass-border-strong"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-[0.65rem] font-extrabold ${t.badgeBg}`}
+                    >
+                      {t.name}
+                    </span>
+                    <span className="font-mono text-[0.68rem] font-bold text-muted tabular-nums">
+                      {t.pct}%
                     </span>
                   </div>
-                  <div className="h-2 w-full bg-surface rounded overflow-hidden border border-glass-border">
-                    <div
-                      className="h-full rounded transition-[width] duration-600 ease-[cubic-bezier(0.1,0.8,0.3,1)]"
-                      style={{
-                        width: `${percent}%`,
-                        background: colors[i],
-                      }}
-                    />
+                  <div className="mt-2 font-mono text-base font-extrabold text-main sm:text-lg tabular-nums">
+                    {t.avg.toFixed(2)}
+                    <span className="ml-0.5 text-xs font-semibold text-muted">
+                      개
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[0.68rem] font-medium text-muted">
+                    {t.desc}
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </div>
 
-        {/* Chart 4: Temperature Distribution */}
-        <div className="bento-card p-3.5 sm:p-6 overflow-hidden min-w-0">
-          <span className="text-[0.85rem] font-bold text-main block mb-4 text-left">
-            출현 번호 온도 분포 (Temperature Distribution)
-          </span>
-
-          <div className="flex justify-around items-end h-[120px] pb-2.5 border-b border-glass-border mb-3">
-            {[
-              {
-                type: 'HOT',
-                label: '열번호 🔥',
-                avg: statsSummary?.avgHot,
-                color: '#ef4444',
-                gradient: 'linear-gradient(180deg, #ef4444 0%, #991b1b 100%)',
-              },
-              {
-                type: 'WARM',
-                label: '온번호 🟠',
-                avg: statsSummary?.avgWarm,
-                color: '#f97316',
-                gradient: 'linear-gradient(180deg, #f97316 0%, #c2410c 100%)',
-              },
-              {
-                type: 'COLD',
-                label: '냉번호 ❄️',
-                avg: statsSummary?.avgCold,
-                color: '#3b82f6',
-                gradient: 'linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%)',
-              },
-            ].map((t) => {
-              const val = parseFloat(t.avg || '0');
-              const heightPct = Math.min(100, Math.max(10, (val / 6) * 100)); // Max is 6 balls
-
-              return (
-                <div
-                  key={t.type}
-                  className="flex flex-col items-center w-[70px] gap-2"
-                >
-                  <span
-                    className="text-[0.8rem] font-bold"
-                    style={{ color: t.color }}
-                  >
-                    {t.avg}개
+          {/* Structural Balance Gauges: Odd/Even & Low/High */}
+          <div className="flex flex-col gap-3">
+            {/* Odd vs Even */}
+            <div className="rounded-2xl border border-glass-border bg-surface/60 p-3.5">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-primary-cyan" />
+                  <span className="font-bold text-main">홀수</span>
+                  <span className="font-mono font-extrabold text-primary-cyan tabular-nums">
+                    {statsSummary.oddPct}%
                   </span>
-                  <div
-                    className="w-8 rounded-t-md transition-[height] duration-600 ease-[cubic-bezier(0.1,0.8,0.3,1)]"
-                    style={{
-                      height: `${heightPct * 0.7}px`,
-                      background: t.gradient,
-                      boxShadow: `0 0 10px rgba(${t.type === 'HOT' ? '239,68,68' : t.type === 'WARM' ? '249,115,22' : '59,130,246'}, 0.25)`,
-                    }}
-                  />
-                  <span className="text-[0.72rem] text-muted font-bold whitespace-nowrap">
-                    {t.label}
+                  <span className="hidden font-mono text-[0.68rem] text-muted sm:inline">
+                    (평균 {statsSummary.avgOdd}구)
                   </span>
                 </div>
-              );
-            })}
-          </div>
+                <div className="flex items-center gap-2">
+                  <span className="hidden font-mono text-[0.68rem] text-muted sm:inline">
+                    (평균 {statsSummary.avgEven}구)
+                  </span>
+                  <span className="font-mono font-extrabold text-primary-purple tabular-nums">
+                    {statsSummary.evenPct}%
+                  </span>
+                  <span className="font-bold text-main">짝수</span>
+                  <span className="h-2 w-2 rounded-full bg-primary-purple" />
+                </div>
+              </div>
 
-          <p className="text-[0.74rem] text-dim leading-[1.4] m-0 text-left">
-            * <b>열번호 🔥:</b> 최근 5회차 이내 다득점 번호들
-            <br />* <b>온번호 🟠:</b> 최근 6~10회차 출현 이력이 있는 번호들
-            <br />* <b>냉번호 ❄️:</b> 최근 10회차 이상 출현하지 않은 미출현
-            번호들
-          </p>
-        </div>
-      </div>
-
-      {/* Full width Gauge Card: Odd/Even Ratio */}
-      <div className="bento-card p-3.5 sm:p-6 overflow-hidden min-w-0">
-        <span className="text-[0.88rem] font-bold text-main block mb-3 text-left">
-          홀수 vs 짝수 비율 (Odd vs Even Ratio)
-        </span>
-
-        <div className="flex gap-6 items-center justify-between flex-wrap">
-          {/* Circular Donut gauge */}
-          <div className="relative w-20 h-20 shrink-0">
-            <svg width="80" height="80" viewBox="0 0 100 100">
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--border-glass-color)"
-                strokeWidth="12"
-              />
-              {/* Even (Cyan) Arc */}
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--color-even, #0ea5e9)"
-                strokeWidth="12"
-                strokeDasharray="251.2"
-                strokeDashoffset={
-                  251.2 - (251.2 * (statsSummary?.evenPct || 50)) / 100
-                }
-                transform={`rotate(${-90 + (360 * (statsSummary?.oddPct || 50)) / 100} 50 50)`}
-                className="transition-[transform,stroke-dashoffset] duration-600 ease-[cubic-bezier(0.1,0.8,0.3,1)] drop-shadow-[0_0_4px_rgba(14,165,233,0.3)]"
-              />
-              {/* Odd (Purple) Arc */}
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="transparent"
-                stroke="var(--color-odd, #f43f5e)"
-                strokeWidth="12"
-                strokeDasharray="251.2"
-                strokeDashoffset={
-                  251.2 - (251.2 * (statsSummary?.oddPct || 50)) / 100
-                }
-                transform="rotate(-90 50 50)"
-                className="transition-[stroke-dashoffset] duration-600 ease-[cubic-bezier(0.1,0.8,0.3,1)] drop-shadow-[0_0_4px_rgba(244,63,94,0.3)]"
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-[0.95rem] font-bold text-main font-mono">
-                {statsSummary?.oddPct}:{statsSummary?.evenPct}
-              </span>
-              <span className="text-[0.55rem] text-dim">홀:짝</span>
-            </div>
-          </div>
-
-          {/* Description list / segmented bars */}
-          <div className="flex-1 min-w-[220px]">
-            <div className="flex justify-between mb-1.5 text-[0.76rem]">
-              <span className="text-odd font-bold">
-                홀수 (Odd): {statsSummary?.oddPct}%
-              </span>
-              <span className="text-even font-bold">
-                짝수 (Even): {statsSummary?.evenPct}%
-              </span>
+              <div className="relative flex h-3 w-full gap-0.5 overflow-hidden rounded-full border border-glass-border bg-canvas/70 p-0.5">
+                <div
+                  className="h-full rounded-l-full bg-linear-to-r from-sky-500 to-primary-cyan transition-all duration-500"
+                  style={{ width: `${statsSummary.oddPct}%` }}
+                />
+                <div
+                  className="h-full rounded-r-full bg-linear-to-r from-primary-purple to-indigo-500 transition-all duration-500"
+                  style={{ width: `${statsSummary.evenPct}%` }}
+                />
+                {/* 50% Equilibrium Marker */}
+                <div
+                  className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-[2px] -translate-x-1/2 bg-white/70 shadow-xs"
+                  title="50:50 이론 균형선"
+                />
+              </div>
             </div>
 
-            {/* Segmented bar */}
-            <div className="h-3 w-full rounded-md flex overflow-hidden border border-glass-border">
-              <div
-                className="bg-gradient-to-r from-[#f43f5e] to-[#fb7185] transition-[width] duration-600 ease-[cubic-bezier(0.1,0.8,0.3,1)]"
-                style={{ width: `${statsSummary?.oddPct}%` }}
-              />
-              <div
-                className="bg-gradient-to-r from-[#0ea5e9] to-[#38bdf8] transition-[width] duration-600 ease-[cubic-bezier(0.1,0.8,0.3,1)]"
-                style={{ width: `${statsSummary?.evenPct}%` }}
-              />
+            {/* Low vs High */}
+            <div className="rounded-2xl border border-glass-border bg-surface/60 p-3.5">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-teal-400" />
+                  <span className="font-bold text-main">저번호(1~22)</span>
+                  <span className="font-mono font-extrabold text-teal-500 dark:text-teal-400 tabular-nums">
+                    {statsSummary.lowPct}%
+                  </span>
+                  <span className="hidden font-mono text-[0.68rem] text-muted sm:inline">
+                    (평균 {statsSummary.avgLow}구)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="hidden font-mono text-[0.68rem] text-muted sm:inline">
+                    (평균 {statsSummary.avgHigh}구)
+                  </span>
+                  <span className="font-mono font-extrabold text-amber-500 dark:text-amber-400 tabular-nums">
+                    {statsSummary.highPct}%
+                  </span>
+                  <span className="font-bold text-main">고번호(23~45)</span>
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />
+                </div>
+              </div>
+
+              <div className="relative flex h-3 w-full gap-0.5 overflow-hidden rounded-full border border-glass-border bg-canvas/70 p-0.5">
+                <div
+                  className="h-full rounded-l-full bg-linear-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                  style={{ width: `${statsSummary.lowPct}%` }}
+                />
+                <div
+                  className="h-full rounded-r-full bg-linear-to-r from-amber-400 to-orange-500 transition-all duration-500"
+                  style={{ width: `${statsSummary.highPct}%` }}
+                />
+                {/* 50% Equilibrium Marker */}
+                <div
+                  className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-[2px] -translate-x-1/2 bg-white/70 shadow-xs"
+                  title="50:50 이론 균형선"
+                />
+              </div>
             </div>
           </div>
         </div>
-
-        <p className="text-xs text-dim mt-3 leading-[1.4] mb-0 text-left">
-          선택한 최근 <b>{period === 'all' ? '전체' : `${period}회차`}</b> 동안
-          출현한 전체 당첨번호 공들 중 홀수와 짝수의 비율입니다. 이론상 로또
-          홀짝 비율의 확률적 기댓값은 약 50:50에 수렴합니다.
-        </p>
       </div>
     </div>
   );

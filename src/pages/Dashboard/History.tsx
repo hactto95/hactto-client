@@ -59,6 +59,7 @@ import {
   type ArchiveItemSummary,
   type ArchiveItemType,
 } from '../../types/archive';
+import { exportArchiveItemsCsv } from '../../utils/statsUtils';
 
 export function History() {
   const { showAlert, showConfirm } = useApp();
@@ -758,6 +759,49 @@ export function History() {
               <span className="px-2.5 py-1.5 rounded-xl bg-surface border border-glass-border text-xs font-bold text-muted tabular-nums shrink-0">
                 {filteredItems.length}건
               </span>
+              <button
+                type="button"
+                disabled={filteredItems.length === 0}
+                onClick={() => {
+                  const targets =
+                    selectedKeys.size > 0
+                      ? filteredItems.filter((i) => selectedKeys.has(i.itemKey))
+                      : filteredItems;
+                  if (targets.length === 0) return;
+                  exportArchiveItemsCsv(targets, folders);
+                  showAlert(
+                    'success',
+                    `보관함 ${targets.length}건 CSV 파일을 다운로드했습니다.`,
+                  );
+                }}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-glass-border bg-card px-3 py-1.5 text-xs font-bold text-main shadow-xs transition-colors hover:border-primary-cyan/40 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+                title={
+                  selectedKeys.size > 0
+                    ? `선택한 ${selectedKeys.size}건 CSV 다운로드`
+                    : `현재 목록 ${filteredItems.length}건 CSV 다운로드`
+                }
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-primary-cyan"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span className="hidden sm:inline">
+                  {selectedKeys.size > 0
+                    ? `선택 CSV (${selectedKeys.size})`
+                    : 'CSV'}
+                </span>
+              </button>
             </div>
 
             {/* Active Filter Chips */}

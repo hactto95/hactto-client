@@ -6,14 +6,38 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { HacttoLogo } from '../../components/HacttoLogo';
 import { PasswordInput } from '../../components/PasswordInput';
 
+const SAVED_EMAIL_STORAGE_KEY = 'hactto-saved-email';
+
+const getInitialSavedEmail = (): string => {
+  try {
+    return localStorage.getItem(SAVED_EMAIL_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+
 export const LoginPage: React.FC = () => {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState<string>(() => getInitialSavedEmail());
+  const [rememberEmail, setRememberEmail] = useState<boolean>(() =>
+    Boolean(getInitialSavedEmail()),
+  );
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+
+  const handleRememberEmailChange = (checked: boolean) => {
+    setRememberEmail(checked);
+    if (!checked) {
+      try {
+        localStorage.removeItem(SAVED_EMAIL_STORAGE_KEY);
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,6 +64,16 @@ export const LoginPage: React.FC = () => {
         avatarUrl: payload.avatarUrl ?? null,
       };
       login(payload.accessToken, payload.refreshToken, userObj);
+
+      try {
+        if (rememberEmail && email.trim()) {
+          localStorage.setItem(SAVED_EMAIL_STORAGE_KEY, email.trim());
+        } else {
+          localStorage.removeItem(SAVED_EMAIL_STORAGE_KEY);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
 
       const stateFrom = (location.state as { from?: string } | null)?.from;
       const isSafeFrom =
@@ -112,11 +146,16 @@ export const LoginPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-muted">
+              <label
+                htmlFor="login-email"
+                className="mb-1.5 block text-xs font-semibold text-muted"
+              >
                 이메일 주소
               </label>
               <input
+                id="login-email"
                 type="email"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-glow"
@@ -135,6 +174,22 @@ export const LoginPage: React.FC = () => {
                 required
                 placeholder="비밀번호를 입력해주세요"
               />
+            </div>
+
+            <div className="flex items-center justify-between pt-0.5">
+              <label
+                htmlFor="remember-email"
+                className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-semibold text-muted transition-colors hover:text-main"
+              >
+                <input
+                  id="remember-email"
+                  type="checkbox"
+                  checked={rememberEmail}
+                  onChange={(e) => handleRememberEmailChange(e.target.checked)}
+                  className="h-4 w-4 cursor-pointer rounded border-glass-border accent-primary-cyan"
+                />
+                <span>아이디 저장</span>
+              </label>
             </div>
 
             {errorMsg && (
