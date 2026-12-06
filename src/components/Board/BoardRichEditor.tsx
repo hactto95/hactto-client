@@ -237,6 +237,63 @@ function normalizeLinkUrl(raw: string): string | null {
   return `https://${trimmed}`;
 }
 
+function ImageIcon() {
+  return (
+    <svg
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <polyline points="21 15 16 10 5 21" />
+    </svg>
+  );
+}
+
+function SmileIcon() {
+  return (
+    <svg
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <line x1="9" y1="9" x2="9.01" y2="9" />
+      <line x1="15" y1="9" x2="15.01" y2="9" />
+    </svg>
+  );
+}
+
+function LinkIcon() {
+  return (
+    <svg
+      className="h-3.5 w-3.5 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
+}
+
 type ActivePopover = 'size' | 'color' | 'bg' | 'emoji' | 'link' | null;
 
 const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
@@ -770,7 +827,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
               aria-label="사진 첨부"
               className={`${btnBase} ${btnIdle}`}
             >
-              <span>🖼️</span>
+              <ImageIcon />
               <span className="text-xs">
                 {uploadingImage ? '업로드 중...' : '사진'}
               </span>
@@ -785,7 +842,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
                 aria-label="이모지 삽입"
                 className={`${btnBase} ${activePopover === 'emoji' ? btnActive : btnIdle}`}
               >
-                <span>😊</span>
+                <SmileIcon />
                 <span className="text-xs">이모지</span>
               </button>
               {activePopover === 'emoji' && (
@@ -924,7 +981,8 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
                   title="링크 삽입/수정"
                   className={`${btnBase} ${activePopover === 'link' || isLinkActive ? btnActive : btnIdle}`}
                 >
-                  <span className="text-xs">🔗 링크</span>
+                  <LinkIcon />
+                  <span className="text-xs">링크</span>
                 </button>
                 {activePopover === 'link' && (
                   <div className="absolute left-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-glass-border-strong bg-modal p-3 shadow-xl">
@@ -1043,7 +1101,7 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
             aria-label="사진 첨부"
             className={`${btnBase} px-2.5 ${btnIdle}`}
           >
-            <span>🖼️</span>
+            <ImageIcon />
             <span className="text-xs">
               {uploadingImage ? '업로드' : '사진'}
             </span>
