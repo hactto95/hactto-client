@@ -164,6 +164,7 @@ export interface ShortsManifest {
   totalFrames: number;
   title: string;
   bgmTrack?: string;
+  ttsVoice?: string;
   trivia?: ShortsTriviaPayload;
   recommendation?: ShortsRecommendationPayload;
   review?: ShortsReviewPayload;

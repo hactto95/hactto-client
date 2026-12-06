@@ -12,6 +12,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execSync } from 'node:child_process';
+import {
+  appendThumbnailStepSummary,
+  resolveIntroThumbnailFrame,
+  waitForYoutubeProcessingAndSetThumbnail,
+} from './shorts-thumbnail.mjs';
 
 const JOB_ID = process.env.JOB_ID;
 const RAW_API_URL = (process.env.HACTTO_API_URL || 'https://hactto.com').replace(
@@ -141,7 +146,7 @@ async function uploadMp4ToYoutube(accessToken, mp4Path, payload) {
     console.log(
       `[Idempotency] Video already uploaded for job ${payload.id}: ${existingVideoId}`,
     );
-    return existingVideoId;
+    return { videoId: existingVideoId, alreadyExisted: true };
   }
 
   const legalDisclaimer =
@@ -224,7 +229,7 @@ async function uploadMp4ToYoutube(accessToken, mp4Path, payload) {
   }
 
   const uploaded = await uploadRes.json();
-  return uploaded.id;
+  return { videoId: uploaded.id, alreadyExisted: false };
 }
 
 function resolveBgmFilePath(manifest) {
@@ -324,6 +329,8 @@ async function renderShortsMp4(manifest, outDir, jobId) {
   const mp4Path = path.join(outDir, `shorts-${jobId}.mp4`);
   const fps = manifest.fps || 30;
   const totalFrames = manifest.totalFrames || 900;
+  const thumbnailFrame = resolveIntroThumbnailFrame(manifest);
+  let thumbnailBuffer = null;
 
   // Start Vite preview server and poll until ready
   const serverProc = spawn('npx', ['vite', 'preview', '--port', '4173', '--host', '127.0.0.1'], {
@@ -402,6 +409,9 @@ async function renderShortsMp4(manifest, outDir, jobId) {
         type: 'jpeg',
         quality: 90,
       });
+      if (f === thumbnailFrame) {
+        thumbnailBuffer = jpegBuffer;
+      }
       const canWrite = ffmpegProc.stdin.write(jpegBuffer);
       if (!canWrite) {
         await new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve));
@@ -418,7 +428,7 @@ async function renderShortsMp4(manifest, outDir, jobId) {
     });
 
     await browser.close();
-    return mp4Path;
+    return { mp4Path, thumbnailBuffer, thumbnailFrame };
   } finally {
     serverProc.kill('SIGTERM');
   }
@@ -444,15 +454,38 @@ async function main() {
     console.log(
       `[3/5] Rendering 1080x1920 30fps MP4 (${payload.totalFrames} frames)...`,
     );
-    const mp4Path = await renderShortsMp4(payload.manifest, outDir, JOB_ID);
+    const { mp4Path, thumbnailBuffer, thumbnailFrame } = await renderShortsMp4(
+      payload.manifest,
+      outDir,
+      JOB_ID,
+    );
 
     console.log(`[4/5] Authenticating with YouTube Data API v3 and uploading...`);
     const accessToken = await getYoutubeAccessToken();
-    const youtubeVideoId = await uploadMp4ToYoutube(
-      accessToken,
-      mp4Path,
-      payload,
+    const { videoId: youtubeVideoId, alreadyExisted } =
+      await uploadMp4ToYoutube(accessToken, mp4Path, payload);
+
+    // Non-blocking custom intro HACTTO thumbnail upload (never fails the video upload)
+    let thumbResult;
+    if (alreadyExisted) {
+      thumbResult = {
+        status: 'SKIPPED',
+        reason: 'Video already existed (idempotency)',
+      };
+    } else {
+      console.log(
+        `[4.5/5] Waiting for YouTube processing & setting intro HACTTO thumbnail (frame #${thumbnailFrame})...`,
+      );
+      thumbResult = await waitForYoutubeProcessingAndSetThumbnail({
+        accessToken,
+        videoId: youtubeVideoId,
+        jpegBuffer: thumbnailBuffer,
+      });
+    }
+    console.log(
+      `[Thumbnail] status=${thumbResult.status}${thumbResult.reason ? ` reason=${thumbResult.reason}` : ''}`,
     );
+    appendThumbnailStepSummary(youtubeVideoId, thumbResult, thumbnailFrame);
 
     console.log(
       `[5/5] Reporting UPLOADED status (youtubeVideoId: ${youtubeVideoId})...`,

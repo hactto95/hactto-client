@@ -249,6 +249,73 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editManifest, setEditManifest] = useState<ShortsManifest | null>(null);
+  const [voicePresets, setVoicePresets] = useState<
+    Array<{
+      id: string;
+      label: string;
+      gender: 'MALE' | 'FEMALE';
+      tone: string;
+      engine: 'CHIRP3_HD' | 'NEURAL2';
+    }>
+  >([
+    {
+      id: 'ko-KR-Chirp3-HD-Puck',
+      label: '퍽 (유쾌·발랄 남성)',
+      gender: 'MALE',
+      tone: '에너지 넘치는 퀴즈 진행자 톤',
+      engine: 'CHIRP3_HD',
+    },
+    {
+      id: 'ko-KR-Chirp3-HD-Zephyr',
+      label: '제퍼 (통통 튀는 여성)',
+      gender: 'FEMALE',
+      tone: '경쾌하고 호기심 자극하는 퀴즈 톤',
+      engine: 'CHIRP3_HD',
+    },
+    {
+      id: 'ko-KR-Chirp3-HD-Fenrir',
+      label: '펜리르 (텐션업 남성)',
+      gender: 'MALE',
+      tone: '강렬하고 임팩트 있는 번호 추천 톤',
+      engine: 'CHIRP3_HD',
+    },
+    {
+      id: 'ko-KR-Chirp3-HD-Aoede',
+      label: '아오이데 (상큼·친근 여성)',
+      gender: 'FEMALE',
+      tone: '밝고 부드러운 날씨 캐스터 톤',
+      engine: 'CHIRP3_HD',
+    },
+    {
+      id: 'ko-KR-Chirp3-HD-Charon',
+      label: '카론 (신뢰·차분 남성)',
+      gender: 'MALE',
+      tone: '안정감 있는 주간 리포트/리뷰 톤',
+      engine: 'CHIRP3_HD',
+    },
+    {
+      id: 'ko-KR-Chirp3-HD-Kore',
+      label: '코레 (또렷·명랑 여성)',
+      gender: 'FEMALE',
+      tone: '명확한 전달력의 아나운서 톤',
+      engine: 'CHIRP3_HD',
+    },
+    {
+      id: 'ko-KR-Neural2-C',
+      label: 'Neural2-C (기본 안정 남성)',
+      gender: 'MALE',
+      tone: '기존 기본 음성 (폴백용)',
+      engine: 'NEURAL2',
+    },
+    {
+      id: 'ko-KR-Neural2-A',
+      label: 'Neural2-A (기본 차분 여성)',
+      gender: 'FEMALE',
+      tone: '부드러운 기본 여성 음성',
+      engine: 'NEURAL2',
+    },
+  ]);
+  const [selectedTtsVoice, setSelectedTtsVoice] = useState<string>('');
   const [activeSceneId, setActiveSceneId] = useState<string | null>(null);
   const [seekSignal, setSeekSignal] = useState<{
     frame: number;
@@ -299,6 +366,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
         setEditTitle(detail.title || '');
         setEditDescription(detail.description || '');
         setEditManifest(detail.manifest || null);
+        setSelectedTtsVoice(detail.manifest?.ttsVoice || 'ko-KR-Neural2-C');
         setActiveSceneId(detail.manifest?.scenes?.[0]?.id || null);
       }
     } catch {
@@ -308,9 +376,24 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
     }
   };
 
+  const fetchVoicePresets = async () => {
+    try {
+      const res = await fetch(
+        appendAuth(`${API_BASE_URL}/manager/youtube-shorts/voices`),
+      );
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.data) && data.data.length > 0) {
+        setVoicePresets(data.data);
+      }
+    } catch {
+      // Keep built-in fallback voice presets
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchShortsJobs();
+    void fetchVoicePresets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -458,6 +541,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
           body: JSON.stringify({
             title: editTitle,
             description: editDescription,
+            ttsVoice: selectedTtsVoice || undefined,
             regenerateTts: regenerateTtsOnSave,
             trivia: editManifest.trivia,
             recommendation: editManifest.recommendation,
@@ -482,6 +566,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       setSelectedJob(updated);
       if (updated.manifest) {
         setEditManifest(updated.manifest);
+        setSelectedTtsVoice(updated.manifest.ttsVoice || 'ko-KR-Neural2-C');
       }
       showAlert(
         'success',
@@ -1371,37 +1456,68 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
-                <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={regenerateTtsOnSave}
-                    onChange={(e) => setRegenerateTtsOnSave(e.target.checked)}
-                    className="accent-primary-cyan"
-                  />
-                  성우 대사 변경 시 Google TTS 음성 다시 합성 (변경된 씬만
-                  재합성)
-                </label>
+              <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-slate-300 whitespace-nowrap">
+                      🎙️ 성우 보이스
+                    </span>
+                    <select
+                      value={selectedTtsVoice}
+                      disabled={
+                        savingEdits || selectedJob.status !== 'READY_FOR_REVIEW'
+                      }
+                      onChange={(e) => setSelectedTtsVoice(e.target.value)}
+                      className="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1 text-xs text-slate-100 disabled:opacity-50"
+                    >
+                      {voicePresets.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.label} — {preset.tone}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {selectedTtsVoice &&
+                    selectedTtsVoice !==
+                      (editManifest.ttsVoice || 'ko-KR-Neural2-C') && (
+                      <span className="text-[11px] text-amber-300 font-semibold">
+                        보이스 변경됨 · 저장 시 전체 씬이 일괄 재합성됩니다
+                      </span>
+                    )}
+                </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={savingEdits}
-                    onClick={handleSaveEdits}
-                    className="px-3.5 py-1.5 rounded-lg bg-primary-cyan text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-                  >
-                    {savingEdits ? '저장 중...' : '수정사항 저장'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={dispatchingId === selectedJob.id}
-                    onClick={() => handleDispatchUpload(selectedJob.id)}
-                    className="px-3.5 py-1.5 rounded-lg bg-primary-purple text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-                  >
-                    {dispatchingId === selectedJob.id
-                      ? '워커 호출 중...'
-                      : '검수 승인 & YouTube 업로드 실행'}
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={regenerateTtsOnSave}
+                      onChange={(e) => setRegenerateTtsOnSave(e.target.checked)}
+                      className="accent-primary-cyan"
+                    />
+                    성우 대사 변경 시 Google TTS 음성 다시 합성 (변경된 씬만
+                    재합성)
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingEdits}
+                      onClick={handleSaveEdits}
+                      className="px-3.5 py-1.5 rounded-lg bg-primary-cyan text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {savingEdits ? '저장 중...' : '수정사항 저장'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={dispatchingId === selectedJob.id}
+                      onClick={() => handleDispatchUpload(selectedJob.id)}
+                      className="px-3.5 py-1.5 rounded-lg bg-primary-purple text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {dispatchingId === selectedJob.id
+                        ? '워커 호출 중...'
+                        : '검수 승인 & YouTube 업로드 실행'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
