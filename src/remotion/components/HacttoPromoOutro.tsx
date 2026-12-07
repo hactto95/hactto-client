@@ -4,18 +4,26 @@ import {
   useVideoConfig,
   spring,
   interpolate,
-  getShortsBallGradient,
 } from '../primitives';
+import { ShortsLottoBall } from './ShortsLottoBall';
 
 /**
- * 모든 YouTube 숏츠 영상의 마지막 2초(60 프레임 @ 30fps)에 결합되는
- * hactto.com 공식 브랜드 홍보 아웃트로 시퀀스 (1080x1920)
+ * 모든 YouTube 숏츠 영상의 마지막(2.0~3.0초 @ 30fps)에 결합되는
+ * hactto.com 공식 브랜드 홍보 + 매일 구독·알림 설정 CTA 아웃트로 시퀀스 (1080x1920)
  */
 export const HacttoPromoOutro: React.FC<{
   subtitle?: string;
-}> = ({ subtitle }) => {
+  showSubscribeCta?: boolean;
+}> = ({ subtitle, showSubscribeCta }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+
+  // Feature-gate: show animated subscribe+bell CTA when explicitly enabled,
+  // or when subtitle contains '구독'/'매일', or when no legacy subtitle is passed.
+  const shouldShowSubscribeCta =
+    showSubscribeCta !== undefined
+      ? showSubscribeCta
+      : !subtitle || subtitle.includes('구독') || subtitle.includes('매일');
 
   const logoScale = spring({ frame, fps, durationInFrames: 10 });
   const searchBarScale = spring({
@@ -27,14 +35,42 @@ export const HacttoPromoOutro: React.FC<{
 
   const domainText = 'hactto.com';
   const typedLength = Math.floor(
-    interpolate(frame, [6, 24], [0, domainText.length], {
+    interpolate(frame, [5, 21], [0, domainText.length], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     }),
   );
   const typedDomain = domainText.slice(0, typedLength);
 
-  const cardsOpacity = interpolate(frame, [20, 32], [0, 1], {
+  // Subscribe + Bell deterministic click & ring animation (frames 20~60)
+  const ctaScale = spring({
+    frame,
+    fps,
+    delay: 18,
+    durationInFrames: 10,
+  });
+  const isSubscribed = frame >= 36;
+  const buttonPressScale =
+    frame >= 32 && frame < 36
+      ? interpolate(frame, [32, 35], [1, 0.9], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : frame >= 36 && frame < 42
+        ? interpolate(frame, [36, 41], [1.08, 1], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          })
+        : 1;
+  const bellElapsed = Math.max(0, frame - 36);
+  const bellSwingDeg = isSubscribed
+    ? Math.sin(bellElapsed * 0.8) * Math.exp(-bellElapsed * 0.1) * 20
+    : 0;
+  const bellHaloOpacity = isSubscribed
+    ? Math.max(0, 0.85 * Math.exp(-bellElapsed * 0.06))
+    : 0;
+
+  const cardsOpacity = interpolate(frame, [16, 28], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -54,10 +90,11 @@ export const HacttoPromoOutro: React.FC<{
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '120px 64px 110px',
+        padding: '112px 56px 104px',
         color: '#ffffff',
         fontFamily:
           '"Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif',
+        boxSizing: 'border-box',
       }}
     >
       {/* 배경 네온 글로우 */}
@@ -76,7 +113,7 @@ export const HacttoPromoOutro: React.FC<{
         }}
       />
 
-      {/* 상단 브랜드 배지 & 로고 */}
+      {/* 상단 브랜드 배지 & 로고 (컴팩트 조정으로 Safe Zone 확보) */}
       <div
         style={{
           display: 'flex',
@@ -88,15 +125,15 @@ export const HacttoPromoOutro: React.FC<{
       >
         <div
           style={{
-            padding: '14px 36px',
+            padding: '12px 32px',
             borderRadius: 999,
             background: 'rgba(99, 102, 241, 0.22)',
             border: '2px solid rgba(129, 140, 248, 0.6)',
             color: '#c7d2fe',
-            fontSize: 30,
+            fontSize: 28,
             fontWeight: 800,
             letterSpacing: '0.08em',
-            marginBottom: 32,
+            marginBottom: 22,
             whiteSpace: 'nowrap',
           }}
         >
@@ -105,7 +142,7 @@ export const HacttoPromoOutro: React.FC<{
 
         <div
           style={{
-            fontSize: 112,
+            fontSize: 96,
             fontWeight: 900,
             letterSpacing: '-0.03em',
             background:
@@ -121,10 +158,10 @@ export const HacttoPromoOutro: React.FC<{
         </div>
         <div
           style={{
-            fontSize: 42,
+            fontSize: 38,
             fontWeight: 700,
             color: '#e2e8f0',
-            marginTop: 18,
+            marginTop: 12,
             whiteSpace: 'nowrap',
           }}
         >
@@ -133,83 +170,64 @@ export const HacttoPromoOutro: React.FC<{
         </div>
       </div>
 
-      {/* 중앙: 로또 볼 플로팅 & 검색창 타이핑 연출 */}
+      {/* 중앙: 3D 광택 로또 볼 & 검색창 타이핑 & 구독·알림 CTA & 기능 카드 */}
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           width: '100%',
-          gap: 44,
+          gap: 30,
           zIndex: 2,
         }}
       >
-        {/* 6개 로또 볼 스프링 애니메이션 */}
+        {/* 6개 통일 3D 로또 볼 스프링 애니메이션 */}
         <div
           style={{
             display: 'flex',
-            gap: 20,
+            gap: 18,
             justifyContent: 'center',
           }}
         >
-          {promoBalls.map((num, idx) => {
-            const s = spring({
-              frame,
-              fps,
-              delay: idx * 2,
-              durationInFrames: 10,
-            });
-            const style = getShortsBallGradient(num);
-            return (
-              <div
-                key={num}
-                style={{
-                  width: 114,
-                  height: 114,
-                  borderRadius: '50%',
-                  background: style.bg,
-                  border: `4px solid ${style.border}`,
-                  color: style.text,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 46,
-                  fontWeight: 900,
-                  boxShadow: '0 16px 32px rgba(0,0,0,0.45)',
-                  transform: `scale(${s})`,
-                }}
-              >
-                {num}
-              </div>
-            );
-          })}
+          {promoBalls.map((num, idx) => (
+            <ShortsLottoBall
+              key={num}
+              number={num}
+              size={106}
+              fontSize={44}
+              animatePop
+              delay={idx * 2}
+              popDuration={10}
+            />
+          ))}
         </div>
 
-        {/* 검색창 타이핑 애니메이션 (hactto.com) — 가드레일 5: 고정 폭 + nowrap + flexShrink: 0으로 줄바꿈/깨짐 원천 차단 */}
+        {/* 검색창 타이핑 애니메이션 (hactto.com) */}
         <div
           style={{
             width: '100%',
             maxWidth: 920,
-            height: 128,
+            height: 114,
             borderRadius: 999,
             background: 'rgba(15, 23, 42, 0.94)',
             border: '4px solid #38bdf8',
             boxShadow:
-              '0 0 50px rgba(56, 189, 248, 0.4), inset 0 0 24px rgba(56, 189, 248, 0.18)',
+              '0 0 46px rgba(56, 189, 248, 0.38), inset 0 0 22px rgba(56, 189, 248, 0.16)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 24,
-            padding: '0 36px',
+            gap: 20,
+            padding: '0 32px',
             overflow: 'hidden',
             transform: `scale(${searchBarScale})`,
+            boxSizing: 'border-box',
           }}
         >
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 22,
+              gap: 20,
               flex: 1,
               minWidth: 0,
               overflow: 'hidden',
@@ -217,11 +235,11 @@ export const HacttoPromoOutro: React.FC<{
           >
             <span
               style={{
-                padding: '10px 22px',
+                padding: '9px 20px',
                 borderRadius: 999,
                 background: 'rgba(56, 189, 248, 0.16)',
                 border: '2px solid rgba(56, 189, 248, 0.45)',
-                fontSize: 28,
+                fontSize: 26,
                 color: '#38bdf8',
                 fontWeight: 900,
                 whiteSpace: 'nowrap',
@@ -241,7 +259,7 @@ export const HacttoPromoOutro: React.FC<{
             >
               <span
                 style={{
-                  fontSize: 56,
+                  fontSize: 52,
                   fontWeight: 900,
                   color: '#ffffff',
                   letterSpacing: '0.01em',
@@ -255,7 +273,7 @@ export const HacttoPromoOutro: React.FC<{
                 style={{
                   display: 'inline-block',
                   width: 6,
-                  height: 52,
+                  height: 48,
                   background: '#facc15',
                   marginLeft: 8,
                   flexShrink: 0,
@@ -267,10 +285,10 @@ export const HacttoPromoOutro: React.FC<{
 
           <div
             style={{
-              padding: '18px 34px',
+              padding: '16px 30px',
               borderRadius: 999,
               background: 'linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)',
-              fontSize: 30,
+              fontSize: 28,
               fontWeight: 900,
               color: '#ffffff',
               whiteSpace: 'nowrap',
@@ -283,12 +301,135 @@ export const HacttoPromoOutro: React.FC<{
           </div>
         </div>
 
-        {/* 핵심 기능 3가지 요약 카드 */}
+        {/* 매일 구독 & 알림 설정 클릭 애니메이션 CTA 배너 */}
+        {shouldShowSubscribeCta && (
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 920,
+              padding: '22px 30px',
+              borderRadius: 30,
+              background: isSubscribed
+                ? 'linear-gradient(135deg, rgba(250,204,21,0.2) 0%, rgba(30,41,59,0.94) 100%)'
+                : 'linear-gradient(135deg, rgba(239,68,68,0.22) 0%, rgba(15,23,42,0.94) 100%)',
+              border: isSubscribed
+                ? '3px solid rgba(250, 204, 21, 0.85)'
+                : '3px solid rgba(248, 113, 113, 0.75)',
+              boxShadow: isSubscribed
+                ? '0 14px 36px rgba(250, 204, 21, 0.24)'
+                : '0 14px 36px rgba(239, 68, 68, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 20,
+              transform: `scale(${ctaScale})`,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div
+                style={{
+                  fontSize: 24,
+                  fontWeight: 800,
+                  color: isSubscribed ? '#fde047' : '#fca5a5',
+                  letterSpacing: '0.02em',
+                }}
+              >
+                {isSubscribed
+                  ? 'DAILY LOTTO SIGNAL · 알림 ON'
+                  : '매일 올라오는 로또 데이터 분석'}
+              </div>
+              <div
+                style={{
+                  fontSize: 34,
+                  fontWeight: 900,
+                  color: '#ffffff',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                구독·알림 설정으로 매일 받아보세요!
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                flexShrink: 0,
+              }}
+            >
+              <div
+                style={{
+                  padding: '16px 32px',
+                  borderRadius: 999,
+                  background: isSubscribed
+                    ? 'rgba(51, 65, 85, 0.95)'
+                    : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                  border: isSubscribed
+                    ? '2.5px solid rgba(226, 232, 240, 0.75)'
+                    : '2.5px solid #fca5a5',
+                  color: '#ffffff',
+                  fontSize: 30,
+                  fontWeight: 900,
+                  whiteSpace: 'nowrap',
+                  boxShadow: isSubscribed
+                    ? 'none'
+                    : '0 10px 24px rgba(239, 68, 68, 0.45)',
+                  transform: `scale(${buttonPressScale})`,
+                }}
+              >
+                {isSubscribed ? '구독중 ✓' : '구독'}
+              </div>
+
+              <div
+                style={{
+                  width: 68,
+                  height: 68,
+                  borderRadius: '50%',
+                  position: 'relative',
+                  background: isSubscribed
+                    ? 'rgba(250, 204, 21, 0.24)'
+                    : 'rgba(30, 41, 59, 0.9)',
+                  border: isSubscribed
+                    ? '2.5px solid #facc15'
+                    : '2px solid rgba(148, 163, 184, 0.45)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: isSubscribed
+                    ? `0 0 24px rgba(250, 204, 21, ${0.35 + bellHaloOpacity * 0.45})`
+                    : 'none',
+                }}
+              >
+                <svg
+                  width="34"
+                  height="34"
+                  viewBox="0 0 24 24"
+                  fill={isSubscribed ? '#facc15' : 'none'}
+                  stroke={isSubscribed ? '#facc15' : '#cbd5e1'}
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{
+                    transform: `rotate(${bellSwingDeg}deg)`,
+                    transformOrigin: '12px 3px',
+                  }}
+                >
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 핵심 기능 3가지 요약 카드 (컴팩트 패딩) */}
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 20,
+            gap: 18,
             width: '100%',
             opacity: cardsOpacity,
           }}
@@ -301,8 +442,8 @@ export const HacttoPromoOutro: React.FC<{
             <div
               key={item.title}
               style={{
-                padding: '28px 20px',
-                borderRadius: 28,
+                padding: '22px 16px',
+                borderRadius: 24,
                 background: 'rgba(30, 41, 59, 0.78)',
                 border: '2px solid rgba(148, 163, 184, 0.25)',
                 textAlign: 'center',
@@ -310,10 +451,10 @@ export const HacttoPromoOutro: React.FC<{
             >
               <div
                 style={{
-                  fontSize: 30,
+                  fontSize: 28,
                   fontWeight: 800,
                   color: '#facc15',
-                  marginBottom: 10,
+                  marginBottom: 8,
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -321,7 +462,7 @@ export const HacttoPromoOutro: React.FC<{
               </div>
               <div
                 style={{
-                  fontSize: 24,
+                  fontSize: 22,
                   color: '#cbd5e1',
                   fontWeight: 600,
                   whiteSpace: 'nowrap',
@@ -340,40 +481,42 @@ export const HacttoPromoOutro: React.FC<{
           width: '100%',
           display: 'flex',
           flexDirection: 'column',
-          gap: 18,
+          gap: 14,
           zIndex: 2,
         }}
       >
         <div
           style={{
             width: '100%',
-            padding: '26px 36px',
-            borderRadius: 28,
+            padding: '22px 32px',
+            borderRadius: 26,
             background: 'rgba(2, 6, 23, 0.88)',
             border: '2px solid rgba(250, 204, 21, 0.5)',
             textAlign: 'center',
-            fontSize: 36,
+            fontSize: 34,
             fontWeight: 800,
             color: '#fef08a',
+            boxSizing: 'border-box',
           }}
         >
           {subtitle ||
-            '데이터로 분석하는 스마트한 로또 · 지금 검색창에 hactto.com 검색!'}
+            '구독·알림 설정으로 매일 분석 받기 · 지금 hactto.com 검색!'}
         </div>
 
         <div
           style={{
             width: '100%',
-            padding: '18px 28px',
-            borderRadius: 20,
+            padding: '16px 24px',
+            borderRadius: 18,
             background: 'rgba(15, 23, 42, 0.92)',
             border: '1.5px solid rgba(148, 163, 184, 0.35)',
             textAlign: 'center',
-            fontSize: 22,
+            fontSize: 21,
             fontWeight: 600,
-            lineHeight: 1.45,
+            lineHeight: 1.42,
             color: '#cbd5e1',
             wordBreak: 'keep-all',
+            boxSizing: 'border-box',
           }}
         >
           ※ [면책 고지] 본 영상의 모든 추천 번호와 분석은 과거 통계 기반
