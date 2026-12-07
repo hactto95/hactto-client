@@ -180,10 +180,20 @@ const DAY_TYPE_LABELS: Record<
     badgeClass: 'bg-sky-500/20 text-sky-300 border border-sky-400/40',
     desc: '오늘 서울 날씨와 가장 닮은 역대 추첨일 1등 당첨번호를 찾아 금요일 AI 원픽 조합과 정면 비교하는 토요일 12시 숏츠를 생성합니다.',
   },
+  SAT_USER_WINNERS: {
+    label: '토 22:00 · 이용자 당첨 리포트',
+    badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40',
+    desc: '토요일 추첨 직후 실제 사이트 이용자 생성 번호(AI + 직접 저장)의 당첨 리스트(0건 시 아차상·회차 리포트)를 자동 집계합니다.',
+  },
   SUN_REVIEW: {
     label: '일 12:00 · 추천 적중 복기 & 당첨번호 분석',
     badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-400/40',
     desc: '토요일 추첨된 실제 1등 당첨번호 통계(홀짝·총합·고저·AC값)와 금요일 추천 5조합의 적중 결과를 정밀 비교합니다.',
+  },
+  SUN_WINNING_PREMIUM: {
+    label: '일 20:00 · 1등 번호 PREMIUM 역해부',
+    badgeClass: 'bg-yellow-500/25 text-yellow-200 border border-yellow-400/50',
+    desc: '어제(토요일) 추첨된 실제 1등 당첨번호를 핵또 PREMIUM 7×7 용지 기하학·동반출현·역대 분포 프로파일링 엔진으로 역해부합니다.',
   },
 };
 
@@ -648,7 +658,9 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
 
   const defaultTargetEpisode =
     latestDrawnEpisode !== null
-      ? selectedDayType === 'SUN_REVIEW'
+      ? selectedDayType === 'SUN_REVIEW' ||
+        selectedDayType === 'SAT_USER_WINNERS' ||
+        selectedDayType === 'SUN_WINNING_PREMIUM'
         ? latestDrawnEpisode
         : latestDrawnEpisode + 1
       : null;
@@ -691,8 +703,9 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
         </div>
         <p className="text-xs text-dim m-0 mb-3 leading-relaxed">
           정기 스케줄(평일 07:00 출근길: 전날 14:00 생성 / 평일 18:00 퇴근길:
-          당일 09:00 생성 / 토·일 12:00 주말: 당일 09:30 생성) 외에 원하는
-          회차·요일·슬롯의 숏츠를 즉시 생성하고, 우측{' '}
+          당일 09:00 생성 / 주말 12:00: 당일 09:30 생성 / 토 22:00: 추첨 직후
+          자동 생성 / 일 20:00: 일 15:00 생성) 외에 원하는 회차·요일·슬롯의
+          숏츠를 즉시 생성하고, 우측{' '}
           <strong className="text-primary-cyan">실시간 9:16 플레이어</strong>
           에서 씬별 재생 시간(Frame/초), 화면 중앙 카드 텍스트, 자막을 편집한 뒤
           YouTube에 업로드합니다.
@@ -722,8 +735,16 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                 ] as ShortsDayType[],
               },
               {
-                groupTitle: '12:00 주말 슬롯 (당일 09:30 자동 생성)',
+                groupTitle: '12:00 주말 낮 슬롯 (당일 09:30 자동 생성)',
                 types: ['SAT_WEATHER', 'SUN_REVIEW'] as ShortsDayType[],
+              },
+              {
+                groupTitle:
+                  '주말 저녁 슬롯 (토 22:00 추첨 직후 자동 생성 / 일 20:00 당일 15:00 생성)',
+                types: [
+                  'SAT_USER_WINNERS',
+                  'SUN_WINNING_PREMIUM',
+                ] as ShortsDayType[],
               },
             ] as const
           ).map((group) => (

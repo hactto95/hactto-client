@@ -10,7 +10,9 @@ export function resolveBgmTrackPath(
     dayType === 'FRI_PREMIUM_ANALYSIS' ||
     dayType === 'MON_EVENING_TREND' ||
     dayType === 'THU_EVENING_SIGNAL' ||
-    dayType === 'SAT_WEATHER'
+    dayType === 'SAT_WEATHER' ||
+    dayType === 'SAT_USER_WINNERS' ||
+    dayType === 'SUN_WINNING_PREMIUM'
   ) {
     return '/audio/bgm/recommend-tech.mp3';
   }

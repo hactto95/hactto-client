@@ -11,6 +11,90 @@ import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
 import { EveningSceneShell } from '../components/EveningSceneShell';
 import { ShortsLottoBall } from '../components/ShortsLottoBall';
 
+const GRID_CELL_SIZE = 54;
+const GRID_GAP = 8;
+const GRID_STEP = GRID_CELL_SIZE + GRID_GAP; // 62
+const GRID_HALF = GRID_CELL_SIZE / 2; // 27
+const GRID_TOTAL_SIZE = 7 * GRID_CELL_SIZE + 6 * GRID_GAP; // 426
+
+function getSlipCellCenter(num: number): { x: number; y: number } {
+  const row = Math.floor((num - 1) / 7);
+  const col = (num - 1) % 7;
+  return {
+    x: col * GRID_STEP + GRID_HALF,
+    y: row * GRID_STEP + GRID_HALF,
+  };
+}
+
+function computeFallbackCentroid(numbers: number[]): {
+  row: number;
+  col: number;
+} {
+  if (numbers.length === 0) return { row: 3, col: 3 };
+  let sumRow = 0;
+  let sumCol = 0;
+  for (const n of numbers) {
+    sumRow += Math.floor((n - 1) / 7);
+    sumCol += (n - 1) % 7;
+  }
+  return {
+    row: Number((sumRow / numbers.length).toFixed(2)),
+    col: Number((sumCol / numbers.length).toFixed(2)),
+  };
+}
+
+function computeFallbackSequential(numbers: number[]): [number, number][] {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  const edges: [number, number][] = [];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    edges.push([sorted[i], sorted[i + 1]]);
+  }
+  return edges;
+}
+
+function computeFallbackHull(numbers: number[]): number[] {
+  const pts = [...numbers]
+    .sort((a, b) => a - b)
+    .map((n) => ({
+      n,
+      x: (n - 1) % 7,
+      y: Math.floor((n - 1) / 7),
+    }))
+    .sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
+  if (pts.length <= 2) return pts.map((p) => p.n);
+
+  const cross = (
+    o: { x: number; y: number },
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+  ) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+
+  const lower: typeof pts = [];
+  for (const p of pts) {
+    while (
+      lower.length >= 2 &&
+      cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0
+    ) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper: typeof pts = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (
+      upper.length >= 2 &&
+      cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0
+    ) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return [...lower, ...upper].map((p) => p.n);
+}
+
 export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
   manifest,
 }) => {
@@ -61,11 +145,54 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
     extrapolateRight: 'clamp',
   });
   const numbers = p?.numbers || [];
+  const isSundayWinning =
+    manifest.dayType === 'SUN_WINNING_PREMIUM' || p?.mode === 'SUNDAY_WINNING';
+
+  const centroid = p?.geometry.centroid || computeFallbackCentroid(numbers);
+  const sequentialEdges =
+    p?.geometry.paths?.sequential && p.geometry.paths.sequential.length > 0
+      ? p.geometry.paths.sequential
+      : computeFallbackSequential(numbers);
+  const hullNumbers =
+    p?.geometry.paths?.hull && p.geometry.paths.hull.length >= 3
+      ? p.geometry.paths.hull
+      : computeFallbackHull(numbers);
+  const hullPolygonPoints =
+    hullNumbers.length >= 3
+      ? hullNumbers
+          .map((n) => {
+            const pt = getSlipCellCenter(n);
+            return `${pt.x},${pt.y}`;
+          })
+          .join(' ')
+      : '';
+  const centroidPx = {
+    x: centroid.col * GRID_STEP + GRID_HALF,
+    y: centroid.row * GRID_STEP + GRID_HALF,
+  };
+  const centroidPop = spring({
+    frame: sceneFrame,
+    fps,
+    delay: 22,
+    durationInFrames: 12,
+  });
+  const lineSettleOpacity = interpolate(sceneFrame, [26, 40], [0.85, 0.45], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const hullOpacity = interpolate(sceneFrame, [16, 28], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
 
   return (
     <EveningSceneShell
       theme="amber"
-      badgeLabel={`금 18:00 · ${p?.gameLabel || '게임 E'} PREMIUM 해부`}
+      badgeLabel={
+        isSundayWinning
+          ? `일 20:00 · 1등 번호 PREMIUM 역해부`
+          : `금 18:00 · ${p?.gameLabel || '게임 E'} PREMIUM 해부`
+      }
       episode={manifest.episode}
       stepIndex={stepIndex}
       totalSteps={contentScenes.length}
@@ -74,7 +201,7 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
     >
       {p && (
         <>
-          {/* Compact Persistent Game E Header Strip */}
+          {/* Compact Persistent Header Strip */}
           <div
             style={{
               padding: '22px 26px',
@@ -94,10 +221,16 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
               }}
             >
               <span style={{ fontSize: 26, fontWeight: 900, color: '#facc15' }}>
-                AI ONE-PICK · {p.algorithmName}
+                {isSundayWinning
+                  ? `제 ${manifest.episode}회 실제 1등 번호 · 통계 분포: ${(p.profileClassification || 'PREMIUM 프로파일').replace(/형$/, '')}`
+                  : `AI ONE-PICK · ${p.algorithmName}`}
               </span>
               <span style={{ fontSize: 23, fontWeight: 800, color: '#cbd5e1' }}>
-                아침 7시 공개 조합
+                {isSundayWinning
+                  ? p.bonusNumber
+                    ? `+ 보너스 ${p.bonusNumber}`
+                    : '역대 분포 프로파일'
+                  : '아침 7시 공개 조합'}
               </span>
             </div>
             <div
@@ -156,10 +289,39 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
                   wordBreak: 'keep-all',
                 }}
               >
-                아침 7시 공개된 {p.gameLabel}
-                <br />
-                <span style={{ color: '#facc15' }}>PREMIUM 알고리즘 해부</span>
+                {isSundayWinning ? (
+                  <>
+                    제 {manifest.episode}회 1등 번호
+                    <br />
+                    <span style={{ color: '#facc15' }}>PREMIUM 역해부</span>
+                  </>
+                ) : (
+                  <>
+                    아침 7시 공개된 {p.gameLabel}
+                    <br />
+                    <span style={{ color: '#facc15' }}>
+                      PREMIUM 알고리즘 해부
+                    </span>
+                  </>
+                )}
               </div>
+              {isSundayWinning && p.profileClassification && (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignSelf: 'center',
+                    padding: '8px 20px',
+                    borderRadius: 999,
+                    background: 'rgba(250, 204, 21, 0.16)',
+                    border: '1.5px solid rgba(250, 204, 21, 0.65)',
+                    fontSize: 26,
+                    fontWeight: 900,
+                    color: '#fde047',
+                  }}
+                >
+                  종합 통계 분포 · {p.profileClassification.replace(/형$/, '')}
+                </div>
+              )}
               <div
                 style={{
                   fontSize: 28,
@@ -172,7 +334,7 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
             </div>
           )}
 
-          {/* Phase 2: PREMIUM_GEOMETRY (Progressive 7x7 cell lighting) */}
+          {/* Phase 2: PREMIUM_GEOMETRY (Progressive 7x7 cell lighting + SVG lines + centroid) */}
           {phase === 'PREMIUM_GEOMETRY' && (
             <div
               style={{
@@ -188,48 +350,163 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
             >
               <div
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(7, 54px)',
-                  gap: 8,
+                  position: 'relative',
+                  width: GRID_TOTAL_SIZE,
+                  height: GRID_TOTAL_SIZE,
+                  flexShrink: 0,
                 }}
               >
-                {Array.from({ length: 45 }, (_, i) => i + 1).map((n) => {
-                  const matchIdx = numbers.indexOf(n);
-                  const isTarget = matchIdx >= 0;
-                  const lit = isTarget && sceneFrame >= matchIdx * 4 + 2;
-                  const cellScale = lit
-                    ? spring({
-                        frame: sceneFrame,
-                        fps,
-                        delay: matchIdx * 4 + 2,
-                        durationInFrames: 10,
-                      })
-                    : 1;
+                {/* Layer 1 & 2: Hull Polygon + Animated Sequential Connecting Lines */}
+                <svg
+                  width={GRID_TOTAL_SIZE}
+                  height={GRID_TOTAL_SIZE}
+                  viewBox={`0 0 ${GRID_TOTAL_SIZE} ${GRID_TOTAL_SIZE}`}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    zIndex: 2,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {hullPolygonPoints && (
+                    <polygon
+                      points={hullPolygonPoints}
+                      fill="rgba(250, 204, 21, 0.12)"
+                      stroke="rgba(250, 204, 21, 0.35)"
+                      strokeWidth={1.5}
+                      strokeDasharray="6 5"
+                      opacity={hullOpacity}
+                    />
+                  )}
+                  {sequentialEdges.map(([fromNum, toNum], edgeIdx) => {
+                    const a = getSlipCellCenter(fromNum);
+                    const b = getSlipCellCenter(toNum);
+                    const length = Math.hypot(b.x - a.x, b.y - a.y);
+                    const edgeStart = edgeIdx * 4 + 4;
+                    const drawProgress = interpolate(
+                      sceneFrame,
+                      [edgeStart, edgeStart + 8],
+                      [0, 1],
+                      {
+                        extrapolateLeft: 'clamp',
+                        extrapolateRight: 'clamp',
+                      },
+                    );
+                    if (drawProgress <= 0) return null;
+                    return (
+                      <line
+                        key={`${fromNum}-${toNum}`}
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        stroke="#facc15"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeDasharray={length}
+                        strokeDashoffset={length * (1 - drawProgress)}
+                        opacity={lineSettleOpacity}
+                      />
+                    );
+                  })}
+                </svg>
 
-                  return (
-                    <div
-                      key={n}
-                      style={{
-                        width: 54,
-                        height: 54,
-                        borderRadius: 12,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 22,
-                        fontWeight: 900,
-                        background: lit ? '#facc15' : 'rgba(30, 41, 59, 0.82)',
-                        color: lit ? '#0f172a' : '#64748b',
-                        boxShadow: lit
-                          ? '0 0 20px rgba(250, 204, 21, 0.8)'
-                          : 'none',
-                        transform: `scale(${cellScale})`,
-                      }}
+                {/* 7x7 Grid Cells (Marked 6 cells elevated to zIndex 3 so digits stay crisp above lines) */}
+                <div
+                  style={{
+                    position: 'relative',
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(7, ${GRID_CELL_SIZE}px)`,
+                    gap: GRID_GAP,
+                  }}
+                >
+                  {Array.from({ length: 45 }, (_, i) => i + 1).map((n) => {
+                    const matchIdx = numbers.indexOf(n);
+                    const isTarget = matchIdx >= 0;
+                    const lit = isTarget && sceneFrame >= matchIdx * 4 + 2;
+                    const cellScale = lit
+                      ? spring({
+                          frame: sceneFrame,
+                          fps,
+                          delay: matchIdx * 4 + 2,
+                          durationInFrames: 10,
+                        })
+                      : 1;
+
+                    return (
+                      <div
+                        key={n}
+                        style={{
+                          position: 'relative',
+                          zIndex: lit ? 3 : 1,
+                          width: GRID_CELL_SIZE,
+                          height: GRID_CELL_SIZE,
+                          borderRadius: 12,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 22,
+                          fontWeight: 900,
+                          background: lit
+                            ? '#facc15'
+                            : 'rgba(30, 41, 59, 0.82)',
+                          color: lit ? '#0f172a' : '#64748b',
+                          boxShadow: lit
+                            ? '0 0 18px rgba(250, 204, 21, 0.8)'
+                            : 'none',
+                          transform: `scale(${cellScale})`,
+                        }}
+                      >
+                        {n}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Layer 4: Cyan Centroid Crosshair & Target Ring */}
+                {sceneFrame >= 22 && (
+                  <svg
+                    width={GRID_TOTAL_SIZE}
+                    height={GRID_TOTAL_SIZE}
+                    viewBox={`0 0 ${GRID_TOTAL_SIZE} ${GRID_TOTAL_SIZE}`}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      zIndex: 4,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <g
+                      transform={`translate(${centroidPx.x}, ${centroidPx.y}) scale(${centroidPop})`}
                     >
-                      {n}
-                    </div>
-                  );
-                })}
+                      <circle
+                        r={16}
+                        fill="rgba(34, 211, 238, 0.2)"
+                        stroke="#22d3ee"
+                        strokeWidth={2.5}
+                      />
+                      <line
+                        x1={-11}
+                        y1={0}
+                        x2={11}
+                        y2={0}
+                        stroke="#22d3ee"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1={0}
+                        y1={-11}
+                        x2={0}
+                        y2={11}
+                        stroke="#22d3ee"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                      />
+                      <circle r={4} fill="#ffffff" />
+                    </g>
+                  </svg>
+                )}
               </div>
 
               <div
@@ -237,7 +514,7 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
                   flex: 1,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 16,
+                  gap: 14,
                 }}
               >
                 <div
@@ -246,20 +523,20 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
                   7×7 용지 기하학 패턴
                 </div>
                 <div
-                  style={{ fontSize: 42, fontWeight: 900, color: '#ffffff' }}
+                  style={{ fontSize: 40, fontWeight: 900, color: '#ffffff' }}
                 >
                   {p.geometry.shapeType}
                 </div>
                 <div
-                  style={{ fontSize: 32, fontWeight: 900, color: '#fde047' }}
+                  style={{ fontSize: 30, fontWeight: 900, color: '#fde047' }}
                 >
-                  패턴 점수 {Math.round(p.geometry.patternScore * barProgress)}
-                  점
+                  {isSundayWinning ? '패턴 지표' : '패턴 점수'}{' '}
+                  {Math.round(p.geometry.patternScore * barProgress)}점
                 </div>
                 <div
                   style={{
                     width: '100%',
-                    height: 16,
+                    height: 14,
                     borderRadius: 999,
                     background: 'rgba(30, 41, 59, 0.9)',
                     overflow: 'hidden',
@@ -276,14 +553,35 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
                 </div>
                 <div
                   style={{
-                    fontSize: 25,
+                    fontSize: 24,
                     fontWeight: 700,
                     color: '#cbd5e1',
-                    lineHeight: 1.4,
+                    lineHeight: 1.35,
                   }}
                 >
                   분산도 {p.geometry.coverageRatio}% ({p.geometry.occupiedRows}
                   행 · {p.geometry.occupiedCols}열)
+                </div>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    alignSelf: 'flex-start',
+                    padding: '8px 14px',
+                    borderRadius: 999,
+                    background: 'rgba(34, 211, 238, 0.14)',
+                    border: '1.5px solid rgba(34, 211, 238, 0.6)',
+                    fontSize: 21,
+                    fontWeight: 800,
+                    color: '#67e8f9',
+                  }}
+                >
+                  <span>⊕</span>
+                  <span>
+                    무게중심 {(centroid.row + 1).toFixed(1)}행 ·{' '}
+                    {(centroid.col + 1).toFixed(1)}열
+                  </span>
                 </div>
               </div>
             </div>
@@ -512,7 +810,9 @@ export const FridayPremiumShorts: React.FC<{ manifest: ShortsManifest }> = ({
                       marginBottom: 8,
                     }}
                   >
-                    게임 A~D 나머지 4조합은 오늘 아침 7시 영상에서 확인!
+                    {isSundayWinning
+                      ? '내 번호도 똑같은 PREMIUM 7×7 엔진으로 무료 분석 · hactto.com'
+                      : '게임 A~D 나머지 4조합은 오늘 아침 7시 영상에서 확인!'}
                   </div>
                   <div
                     style={{
