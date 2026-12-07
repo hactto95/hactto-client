@@ -90,7 +90,7 @@ export const HacttoPromoOutro: React.FC<{
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '112px 56px 104px',
+        padding: '112px 56px 220px',
         color: '#ffffff',
         fontFamily:
           '"Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif',
@@ -488,13 +488,17 @@ export const HacttoPromoOutro: React.FC<{
         <div
           style={{
             width: '100%',
-            padding: '22px 32px',
+            padding: '20px 24px',
             borderRadius: 26,
             background: 'rgba(2, 6, 23, 0.88)',
             border: '2px solid rgba(250, 204, 21, 0.5)',
             textAlign: 'center',
-            fontSize: 34,
+            fontSize: 29,
             fontWeight: 800,
+            letterSpacing: '-0.02em',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
             color: '#fef08a',
             boxSizing: 'border-box',
           }}
