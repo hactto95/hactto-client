@@ -41,13 +41,15 @@ describe('resolveIntroThumbnailFrame', () => {
     assert.equal(resolveIntroThumbnailFrame(manifest), 6);
   });
 
-  it('resolves frame 20 inside 2.0s (60f) WeeklyScheduleIntro for all 5 new evening dayTypes', () => {
+  it('resolves frame 20 inside 2.0s (60f) WeeklyScheduleIntro for all evening & weekend evening dayTypes', () => {
     const eveningDayTypes = [
       'MON_EVENING_TREND',
       'TUE_EVENING_BACKTEST',
       'WED_EVENING_FACTCHECK',
       'THU_EVENING_SIGNAL',
       'FRI_PREMIUM_ANALYSIS',
+      'SAT_USER_WINNERS',
+      'SUN_WINNING_PREMIUM',
     ];
     for (const dayType of eveningDayTypes) {
       const manifest = {

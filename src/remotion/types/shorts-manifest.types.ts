@@ -13,7 +13,9 @@ export type ShortsDayType =
   | 'FRI_RECOMMEND'
   | 'FRI_PREMIUM_ANALYSIS'
   | 'SAT_WEATHER'
-  | 'SUN_REVIEW';
+  | 'SAT_USER_WINNERS'
+  | 'SUN_REVIEW'
+  | 'SUN_WINNING_PREMIUM';
 
 export function isTriviaDayType(
   dayType: string,
@@ -216,7 +218,58 @@ export interface ShortsEveningSimSignalPayload {
   };
 }
 
+export interface ShortsUserWinnerEntry {
+  id: number;
+  displayName: string;
+  createdAtLabel: string;
+  rank: 1 | 2 | 3 | 4 | 5 | null;
+  rankLabel: string;
+  matchedCount: number;
+  bonusMatched: boolean;
+  numbers: number[];
+  matchedNumbers: number[];
+  sourceType: 'ALGORITHM' | 'PERSONAL';
+  shortLabel: string;
+  tier: 'PREMIUM' | 'STANDARD' | 'PERSONAL';
+}
+
+export interface ShortsUserWinnersPayload {
+  episode: number;
+  mode: 'WINNERS' | 'NEAR_MISS';
+  winningNumbers: number[];
+  bonusNumber: number;
+  totalGeneratedGames: number;
+  totalWinners: number;
+  bestRank: 1 | 2 | 3 | 4 | 5 | null;
+  rankCounts: {
+    rank1: number;
+    rank2: number;
+    rank3: number;
+    rank4: number;
+    rank5: number;
+  };
+  nearMissCount: number;
+  maxMatchCount: number;
+  drawProfile: {
+    sum: number;
+    oddCount: number;
+    evenCount: number;
+    consecutivePairs: number;
+    carryOverCount: number;
+    missingDecades: string[];
+    decadeCounts: {
+      d1: number;
+      d10: number;
+      d20: number;
+      d30: number;
+      d40: number;
+    };
+  };
+  featuredEntries: ShortsUserWinnerEntry[];
+}
+
 export interface ShortsFridayPremiumPayload {
+  mode?: 'FRIDAY_GAME_E' | 'SUNDAY_WINNING';
   episode: number;
   sourceJobId: string;
   morningVideoId: string | null;
@@ -225,6 +278,8 @@ export interface ShortsFridayPremiumPayload {
   algorithmName: string;
   tier: 'PREMIUM' | 'STANDARD';
   numbers: number[];
+  bonusNumber?: number;
+  profileClassification?: '정석 균형형' | '부분 편중형' | '희귀 이례형';
   stats: {
     sum: number;
     oddCount: number;
@@ -241,6 +296,12 @@ export interface ShortsFridayPremiumPayload {
     occupiedRows: number;
     occupiedCols: number;
     points: Array<{ number: number; row: number; col: number }>;
+    centroid?: { row: number; col: number };
+    paths?: {
+      sequential: [number, number][];
+      mst: [number, number][];
+      hull: number[];
+    };
   };
   cooccurrence: {
     connectivityScore: number;
@@ -278,6 +339,7 @@ export interface ShortsManifest {
   eveningData?: ShortsEveningDataPayload;
   eveningSimSignal?: ShortsEveningSimSignalPayload;
   premiumAnalysis?: ShortsFridayPremiumPayload;
+  userWinners?: ShortsUserWinnersPayload;
   scenes: ShortsSceneManifest[];
 }
 
