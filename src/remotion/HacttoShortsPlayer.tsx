@@ -11,6 +11,7 @@ import { SundayReviewShorts } from './compositions/SundayReviewShorts';
 import { EveningDataShorts } from './compositions/EveningDataShorts';
 import { EveningSimSignalShorts } from './compositions/EveningSimSignalShorts';
 import { FridayPremiumShorts } from './compositions/FridayPremiumShorts';
+import { SaturdayUserWinnersShorts } from './compositions/SaturdayUserWinnersShorts';
 import { ShortsProgressBar } from './components/ShortsProgressBar';
 import { WeeklyScheduleIntro } from './components/WeeklyScheduleIntro';
 import { resolveBgmTrackPath } from './utils/bgm';
@@ -68,11 +69,15 @@ export const HacttoShortsComposition: React.FC<{
               manifest.dayType === 'THU_EVENING_SIGNAL') && (
               <EveningSimSignalShorts manifest={manifest} />
             )}
-            {manifest.dayType === 'FRI_PREMIUM_ANALYSIS' && (
+            {(manifest.dayType === 'FRI_PREMIUM_ANALYSIS' ||
+              manifest.dayType === 'SUN_WINNING_PREMIUM') && (
               <FridayPremiumShorts manifest={manifest} />
             )}
             {manifest.dayType === 'SAT_WEATHER' && (
               <SaturdayWeatherShorts manifest={manifest} />
+            )}
+            {manifest.dayType === 'SAT_USER_WINNERS' && (
+              <SaturdayUserWinnersShorts manifest={manifest} />
             )}
             {manifest.dayType === 'SUN_REVIEW' && (
               <SundayReviewShorts manifest={manifest} />
