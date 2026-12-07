@@ -4,13 +4,13 @@ import {
   useCurrentFrame,
   useVideoConfig,
   spring,
-  getShortsBallGradient,
 } from '../primitives';
 import type {
   ShortsManifest,
   ShortsSceneManifest,
 } from '../types/shorts-manifest.types';
 import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
+import { ShortsLottoBall } from '../components/ShortsLottoBall';
 
 const SundaySceneView: React.FC<{
   manifest: ShortsManifest;
@@ -90,7 +90,6 @@ const SundaySceneView: React.FC<{
           }}
         >
           {winningNumbers.map((num, idx) => {
-            const st = getShortsBallGradient(num);
             const s = spring({
               frame,
               fps,
@@ -98,52 +97,25 @@ const SundaySceneView: React.FC<{
               durationInFrames: 14,
             });
             return (
-              <div
+              <ShortsLottoBall
                 key={num}
-                style={{
-                  width: 108,
-                  height: 108,
-                  borderRadius: '50%',
-                  background: st.bg,
-                  border: `3px solid ${st.border}`,
-                  color: st.text,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 42,
-                  fontWeight: 900,
-                  transform: `scale(${s})`,
-                }}
-              >
-                {num}
-              </div>
+                number={num}
+                size={108}
+                fontSize={42}
+                borderWidth={3}
+                scale={s}
+              />
             );
           })}
           <span style={{ fontSize: 42, fontWeight: 900, color: '#94a3b8' }}>
             +
           </span>
-          {(() => {
-            const st = getShortsBallGradient(bonusNumber);
-            return (
-              <div
-                style={{
-                  width: 108,
-                  height: 108,
-                  borderRadius: '50%',
-                  background: st.bg,
-                  border: '4px dashed #facc15',
-                  color: st.text,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 42,
-                  fontWeight: 900,
-                }}
-              >
-                {bonusNumber}
-              </div>
-            );
-          })()}
+          <ShortsLottoBall
+            number={bonusNumber}
+            size={108}
+            fontSize={42}
+            isBonus
+          />
         </div>
 
         {/* 당첨번호 핵심 통계 4종 */}
@@ -265,7 +237,18 @@ const SundaySceneView: React.FC<{
                   g.matchedNumbers.includes(num) ||
                   (g.bonusMatched && num === bonusNumber);
                 const isNearMiss = g.nearMissNumbers.includes(num);
-                const st = getShortsBallGradient(num);
+
+                if (isExactMatch) {
+                  return (
+                    <ShortsLottoBall
+                      key={num}
+                      number={num}
+                      size={96}
+                      fontSize={36}
+                      isHit
+                    />
+                  );
+                }
 
                 return (
                   <div
@@ -274,29 +257,18 @@ const SundaySceneView: React.FC<{
                       width: 96,
                       height: 96,
                       borderRadius: '50%',
-                      background: isExactMatch
-                        ? st.bg
-                        : isNearMiss
-                          ? 'rgba(30, 58, 138, 0.85)'
-                          : 'rgba(30, 41, 59, 0.65)',
-                      border: isExactMatch
-                        ? '5px solid #facc15'
-                        : isNearMiss
-                          ? '3px dashed #38bdf8'
-                          : '2px solid rgba(148,163,184,0.25)',
-                      color: isExactMatch
-                        ? st.text
-                        : isNearMiss
-                          ? '#bae6fd'
-                          : '#94a3b8',
+                      background: isNearMiss
+                        ? 'rgba(30, 58, 138, 0.85)'
+                        : 'rgba(30, 41, 59, 0.65)',
+                      border: isNearMiss
+                        ? '3px dashed #38bdf8'
+                        : '2px solid rgba(148,163,184,0.25)',
+                      color: isNearMiss ? '#bae6fd' : '#94a3b8',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       fontSize: 36,
                       fontWeight: 900,
-                      boxShadow: isExactMatch
-                        ? '0 0 28px rgba(250, 204, 21, 0.75)'
-                        : 'none',
                     }}
                   >
                     {num}

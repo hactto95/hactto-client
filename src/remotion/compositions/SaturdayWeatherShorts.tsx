@@ -5,7 +5,6 @@ import {
   useVideoConfig,
   spring,
   interpolate,
-  getShortsBallGradient,
 } from '../primitives';
 import type {
   ShortsManifest,
@@ -14,6 +13,7 @@ import type {
   ShortsWeatherPayload,
 } from '../types/shorts-manifest.types';
 import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
+import { ShortsLottoBall } from '../components/ShortsLottoBall';
 import { AiOnePickCrownIcon } from '../components/ShortsIcons';
 import {
   ArrowDownCueIcon,
@@ -306,7 +306,6 @@ const RunnerUpRankCard: React.FC<{
         }}
       >
         {item.winningNumbers.map((num, idx) => {
-          const st = getShortsBallGradient(num);
           const scale = compact
             ? 1
             : spring({
@@ -316,26 +315,14 @@ const RunnerUpRankCard: React.FC<{
                 durationInFrames: 10,
               });
           return (
-            <div
+            <ShortsLottoBall
               key={`r${rank}-${num}-${idx}`}
-              style={{
-                width: ballSize,
-                height: ballSize,
-                borderRadius: '50%',
-                background: st.bg,
-                border: `3px solid ${st.border}`,
-                color: st.text,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: compact ? 32 : 42,
-                fontWeight: 900,
-                transform: `scale(${scale})`,
-                boxShadow: '0 8px 18px rgba(0, 0, 0, 0.38)',
-              }}
-            >
-              {num}
-            </div>
+              number={num}
+              size={ballSize}
+              fontSize={compact ? 32 : 42}
+              borderWidth={3}
+              scale={scale}
+            />
           );
         })}
 
@@ -350,7 +337,6 @@ const RunnerUpRankCard: React.FC<{
         </span>
 
         {(() => {
-          const st = getShortsBallGradient(item.bonusNumber);
           const bScale = compact
             ? 1
             : spring({
@@ -360,25 +346,14 @@ const RunnerUpRankCard: React.FC<{
                 durationInFrames: 10,
               });
           return (
-            <div
-              style={{
-                width: bonusSize,
-                height: bonusSize,
-                borderRadius: '50%',
-                background: st.bg,
-                border: '3px dashed #facc15',
-                color: st.text,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: compact ? 28 : 36,
-                fontWeight: 900,
-                transform: `scale(${bScale})`,
-                boxShadow: '0 0 18px rgba(250, 204, 21, 0.45)',
-              }}
-            >
-              {item.bonusNumber}
-            </div>
+            <ShortsLottoBall
+              number={item.bonusNumber}
+              size={bonusSize}
+              fontSize={compact ? 28 : 36}
+              borderWidth={3}
+              scale={bScale}
+              isBonus
+            />
           );
         })()}
       </div>
@@ -966,7 +941,6 @@ const SaturdaySceneView: React.FC<{
                 }}
               >
                 {rank1.winningNumbers.map((num, idx) => {
-                  const st = getShortsBallGradient(num);
                   const ballScale = spring({
                     frame,
                     fps,
@@ -974,26 +948,14 @@ const SaturdaySceneView: React.FC<{
                     durationInFrames: 12,
                   });
                   return (
-                    <div
+                    <ShortsLottoBall
                       key={`rank1-${num}-${idx}`}
-                      style={{
-                        width: 146,
-                        height: 146,
-                        borderRadius: '50%',
-                        background: st.bg,
-                        border: `5px solid ${st.border}`,
-                        color: st.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 60,
-                        fontWeight: 900,
-                        transform: `scale(${ballScale})`,
-                        boxShadow: '0 14px 30px rgba(0, 0, 0, 0.45)',
-                      }}
-                    >
-                      {num}
-                    </div>
+                      number={num}
+                      size={146}
+                      fontSize={60}
+                      borderWidth={5}
+                      scale={ballScale}
+                    />
                   );
                 })}
               </div>
@@ -1015,7 +977,6 @@ const SaturdaySceneView: React.FC<{
                   + 보너스 볼
                 </span>
                 {(() => {
-                  const st = getShortsBallGradient(rank1.bonusNumber);
                   const bonusScale = spring({
                     frame,
                     fps,
@@ -1023,25 +984,13 @@ const SaturdaySceneView: React.FC<{
                     durationInFrames: 12,
                   });
                   return (
-                    <div
-                      style={{
-                        width: 98,
-                        height: 98,
-                        borderRadius: '50%',
-                        background: st.bg,
-                        border: '4px dashed #facc15',
-                        color: st.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 42,
-                        fontWeight: 900,
-                        transform: `scale(${bonusScale})`,
-                        boxShadow: '0 0 24px rgba(250, 204, 21, 0.5)',
-                      }}
-                    >
-                      {rank1.bonusNumber}
-                    </div>
+                    <ShortsLottoBall
+                      number={rank1.bonusNumber}
+                      size={98}
+                      fontSize={42}
+                      scale={bonusScale}
+                      isBonus
+                    />
                   );
                 })()}
               </div>
@@ -1370,7 +1319,6 @@ const SaturdaySceneView: React.FC<{
                 }}
               >
                 {weather.matchedWinningNumbers.map((num, idx) => {
-                  const st = getShortsBallGradient(num);
                   const ballScale = spring({
                     frame,
                     fps,
@@ -1378,25 +1326,14 @@ const SaturdaySceneView: React.FC<{
                     durationInFrames: 12,
                   });
                   return (
-                    <div
+                    <ShortsLottoBall
                       key={`reveal-${num}-${idx}`}
-                      style={{
-                        width: 164,
-                        height: 164,
-                        borderRadius: '50%',
-                        background: st.bg,
-                        border: `5px solid ${st.border}`,
-                        color: st.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 66,
-                        fontWeight: 900,
-                        transform: `scale(${ballScale})`,
-                      }}
-                    >
-                      {num}
-                    </div>
+                      number={num}
+                      size={164}
+                      fontSize={66}
+                      borderWidth={5}
+                      scale={ballScale}
+                    />
                   );
                 })}
               </div>
@@ -1418,7 +1355,6 @@ const SaturdaySceneView: React.FC<{
                   + 보너스 볼
                 </span>
                 {(() => {
-                  const st = getShortsBallGradient(weather.matchedBonusNumber);
                   const bonusScale = spring({
                     frame,
                     fps,
@@ -1426,24 +1362,13 @@ const SaturdaySceneView: React.FC<{
                     durationInFrames: 12,
                   });
                   return (
-                    <div
-                      style={{
-                        width: 110,
-                        height: 110,
-                        borderRadius: '50%',
-                        background: st.bg,
-                        border: '4px dashed #facc15',
-                        color: st.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 46,
-                        fontWeight: 900,
-                        transform: `scale(${bonusScale})`,
-                      }}
-                    >
-                      {weather.matchedBonusNumber}
-                    </div>
+                    <ShortsLottoBall
+                      number={weather.matchedBonusNumber}
+                      size={110}
+                      fontSize={46}
+                      scale={bonusScale}
+                      isBonus
+                    />
                   );
                 })()}
               </div>
@@ -1545,36 +1470,18 @@ const SaturdaySceneView: React.FC<{
                 }}
               >
                 {rank1.winningNumbers.map((num, idx) => {
-                  const st = getShortsBallGradient(num);
                   const isOverlap = overlapSet.has(num);
                   return (
-                    <div
+                    <ShortsLottoBall
                       key={`vs-matched-${num}-${idx}`}
-                      style={{
-                        width: 118,
-                        height: 118,
-                        borderRadius: '50%',
-                        background: st.bg,
-                        border: isOverlap
-                          ? '6px solid #facc15'
-                          : `3px solid ${st.border}`,
-                        color: st.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 46,
-                        fontWeight: 900,
-                        opacity: hasOverlaps && !isOverlap ? 0.65 : 1,
-                        transform: isOverlap
-                          ? `scale(${overlapPulse})`
-                          : 'scale(1)',
-                        boxShadow: isOverlap
-                          ? '0 0 32px rgba(250, 204, 21, 0.95), 0 0 12px rgba(254, 240, 138, 0.9)'
-                          : '0 10px 22px rgba(0, 0, 0, 0.35)',
-                      }}
-                    >
-                      {num}
-                    </div>
+                      number={num}
+                      size={118}
+                      fontSize={46}
+                      borderWidth={isOverlap ? 6 : 3}
+                      isHit={isOverlap}
+                      dimmed={hasOverlaps && !isOverlap}
+                      scale={isOverlap ? overlapPulse : 1}
+                    />
                   );
                 })}
               </div>
@@ -1713,36 +1620,18 @@ const SaturdaySceneView: React.FC<{
                 }}
               >
                 {weather.fridayOnePick.numbers.map((num, idx) => {
-                  const st = getShortsBallGradient(num);
                   const isOverlap = overlapSet.has(num);
                   return (
-                    <div
+                    <ShortsLottoBall
                       key={`vs-onepick-${num}-${idx}`}
-                      style={{
-                        width: 118,
-                        height: 118,
-                        borderRadius: '50%',
-                        background: st.bg,
-                        border: isOverlap
-                          ? '6px solid #facc15'
-                          : `3px solid ${st.border}`,
-                        color: st.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 46,
-                        fontWeight: 900,
-                        opacity: hasOverlaps && !isOverlap ? 0.65 : 1,
-                        transform: isOverlap
-                          ? `scale(${overlapPulse})`
-                          : 'scale(1)',
-                        boxShadow: isOverlap
-                          ? '0 0 32px rgba(250, 204, 21, 0.95), 0 0 12px rgba(254, 240, 138, 0.9)'
-                          : '0 10px 22px rgba(0, 0, 0, 0.35)',
-                      }}
-                    >
-                      {num}
-                    </div>
+                      number={num}
+                      size={118}
+                      fontSize={46}
+                      borderWidth={isOverlap ? 6 : 3}
+                      isHit={isOverlap}
+                      dimmed={hasOverlaps && !isOverlap}
+                      scale={isOverlap ? overlapPulse : 1}
+                    />
                   );
                 })}
               </div>
@@ -1777,49 +1666,36 @@ const SaturdaySceneView: React.FC<{
                   <span>TOP 3 공통 출현</span>
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {commonNumbers.slice(0, 5).map((entry) => {
-                    const st = getShortsBallGradient(entry.number);
-                    return (
-                      <div
-                        key={`common-${entry.number}`}
+                  {commonNumbers.slice(0, 5).map((entry) => (
+                    <div
+                      key={`common-${entry.number}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '5px 12px 5px 6px',
+                        borderRadius: 999,
+                        background: 'rgba(30, 41, 59, 0.92)',
+                        border: '1.5px solid rgba(250, 204, 21, 0.6)',
+                      }}
+                    >
+                      <ShortsLottoBall
+                        number={entry.number}
+                        size={44}
+                        fontSize={22}
+                        borderWidth={2}
+                      />
+                      <span
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '5px 12px 5px 6px',
-                          borderRadius: 999,
-                          background: 'rgba(30, 41, 59, 0.92)',
-                          border: '1.5px solid rgba(250, 204, 21, 0.6)',
+                          fontSize: 20,
+                          fontWeight: 900,
+                          color: '#fef08a',
                         }}
                       >
-                        <span
-                          style={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: '50%',
-                            background: st.bg,
-                            color: st.text,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: 22,
-                            fontWeight: 900,
-                          }}
-                        >
-                          {entry.number}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 20,
-                            fontWeight: 900,
-                            color: '#fef08a',
-                          }}
-                        >
-                          ×{entry.count}
-                        </span>
-                      </div>
-                    );
-                  })}
+                        ×{entry.count}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

@@ -4,13 +4,13 @@ import {
   useCurrentFrame,
   useVideoConfig,
   spring,
-  getShortsBallGradient,
 } from '../primitives';
 import type {
   ShortsManifest,
   ShortsSceneManifest,
 } from '../types/shorts-manifest.types';
 import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
+import { ShortsLottoBall } from '../components/ShortsLottoBall';
 import {
   AiOnePickCrownIcon,
   GoldLockSparkIcon,
@@ -422,7 +422,6 @@ const FridaySceneView: React.FC<{
                     );
                   }
 
-                  const ballStyle = getShortsBallGradient(num);
                   const ballScale =
                     activeGameIndex === idx
                       ? spring({
@@ -432,26 +431,14 @@ const FridaySceneView: React.FC<{
                         })
                       : 1;
                   return (
-                    <div
+                    <ShortsLottoBall
                       key={num}
-                      style={{
-                        width: 118,
-                        height: 118,
-                        borderRadius: '50%',
-                        background: ballStyle.bg,
-                        border: `3px solid ${ballStyle.border}`,
-                        color: ballStyle.text,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 44,
-                        fontWeight: 900,
-                        transform: `scale(${ballScale})`,
-                        boxShadow: '0 10px 22px rgba(0,0,0,0.35)',
-                      }}
-                    >
-                      {num}
-                    </div>
+                      number={num}
+                      size={118}
+                      fontSize={44}
+                      borderWidth={3}
+                      scale={ballScale}
+                    />
                   );
                 })}
               </div>
