@@ -197,7 +197,6 @@ export function AlgorithmComparisonTable({
               {rows.map((row, idx) => {
                 const selectedIdx = comparedAlgorithms.indexOf(row.algorithm);
                 const isSelected = selectedIdx !== -1;
-                const isPrimary = selectedIdx === 0;
                 const seriesColor = isSelected
                   ? CHART_SERIES_COLORS[
                       selectedIdx % CHART_SERIES_COLORS.length
@@ -251,14 +250,6 @@ export function AlgorithmComparisonTable({
                         <span className="font-bold text-main">
                           {getDisplayName(row.algorithm)}
                         </span>
-                        {isSelected && (
-                          <span
-                            className="shrink-0 rounded px-1.5 py-0.5 text-[0.6rem] font-extrabold text-white"
-                            style={{ backgroundColor: seriesColor }}
-                          >
-                            {isPrimary ? '기준' : `비교${selectedIdx}`}
-                          </span>
-                        )}
                       </div>
                     </td>
                     <td className="px-2 py-3 text-right font-mono font-bold text-main tabular-nums">

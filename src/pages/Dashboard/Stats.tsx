@@ -205,27 +205,6 @@ export function Stats() {
     });
   };
 
-  const promotePrimaryAlgorithm = (algo: string) => {
-    setComparedAlgorithms((prev) => {
-      const rest = prev.filter((a) => a !== algo);
-      return [algo, ...rest].slice(0, 3);
-    });
-  };
-
-  const focusAlgorithmFromKpi = (algo: string) => {
-    setComparedAlgorithms((prev) => {
-      if (prev[0] === algo) return prev;
-      if (prev.includes(algo)) {
-        return [algo, ...prev.filter((a) => a !== algo)];
-      }
-      if (prev.length < 3) {
-        return [algo, ...prev];
-      }
-      // Non-destructive: promote clicked algorithm to Primary while keeping top 2 existing
-      return [algo, prev[0], prev[1]];
-    });
-  };
-
   const applyQuickPreset = (preset: QuickPresetType) => {
     const valid = overview.filter((item) => item.episodeCount > 0);
     const pool = valid.length > 0 ? valid : overview;
@@ -420,13 +399,11 @@ export function Stats() {
         </button>
       </div>
 
-      {/* 2. Compact 4-KPI Strip with plain-Korean subtitles, '?' tooltips & chart focus */}
+      {/* 2. Compact 4-KPI Strip with plain-Korean subtitles & '?' tooltips */}
       <StatsKpiStrip
         kpis={kpis}
         algorithmCount={overview.length}
-        comparedAlgorithms={comparedAlgorithms}
         getDisplayName={getDisplayName}
-        onFocusAlgorithm={focusAlgorithmFromKpi}
       />
 
       {/* 3. Graph-First 2-Column Split Workspace (xl+: Left Chart / Right Selector; <xl: Slim Chip Bar above Chart) */}
@@ -443,7 +420,6 @@ export function Stats() {
             onChangePeriod={setHistoryPeriod}
             onToggleMA5={() => setShowMA5((prev) => !prev)}
             onToggleAlgorithm={toggleComparedAlgorithm}
-            onPromotePrimary={promotePrimaryAlgorithm}
             onPointClick={handlePointClick}
           />
         </div>
@@ -454,7 +430,6 @@ export function Stats() {
             comparedAlgorithms={comparedAlgorithms}
             getDisplayName={getDisplayName}
             onToggleAlgorithm={toggleComparedAlgorithm}
-            onPromotePrimary={promotePrimaryAlgorithm}
             onApplyPreset={applyQuickPreset}
           />
         </div>

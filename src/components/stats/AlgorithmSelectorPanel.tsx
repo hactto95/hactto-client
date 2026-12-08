@@ -10,7 +10,6 @@ interface AlgorithmSelectorPanelProps {
   comparedAlgorithms: string[];
   getDisplayName: (algoCode: string) => string;
   onToggleAlgorithm: (algoCode: string) => void;
-  onPromotePrimary: (algoCode: string) => void;
   onApplyPreset: (preset: QuickPresetType) => void;
 }
 
@@ -25,7 +24,6 @@ export function AlgorithmSelectorPanel({
   comparedAlgorithms,
   getDisplayName,
   onToggleAlgorithm,
-  onPromotePrimary,
   onApplyPreset,
 }: AlgorithmSelectorPanelProps) {
   return (
@@ -35,8 +33,7 @@ export function AlgorithmSelectorPanel({
         <div>
           <h2 className="text-sm font-bold text-main">비교 알고리즘 선택</h2>
           <p className="mt-0.5 text-[0.7rem] text-muted">
-            최대 3개 동시 비교 · 1번이{' '}
-            <strong className="text-main">기준</strong>
+            최대 3개 동시 비교 · 클릭해 그래프에 추가/해제
           </p>
         </div>
         <span className="rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-0.5 font-mono text-[0.72rem] font-bold text-primary-cyan">
@@ -88,23 +85,17 @@ export function AlgorithmSelectorPanel({
               }`}
             >
               <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full border"
+                className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[0.58rem] font-extrabold text-white"
                 style={{
                   backgroundColor: isSelected && color ? color : 'transparent',
-                  borderColor:
+                  border:
                     isSelected && color
-                      ? color
-                      : 'var(--border-subtle, #64748b)',
+                      ? `1px solid ${color}`
+                      : '1.5px solid var(--border-subtle, #64748b)',
                 }}
-              />
-              {isSelected && (
-                <span
-                  className="rounded px-1 py-0.2 text-[0.62rem] font-extrabold text-white"
-                  style={{ backgroundColor: color }}
-                >
-                  {selectedIdx === 0 ? '기준' : `비교${selectedIdx}`}
-                </span>
-              )}
+              >
+                {isSelected ? '✓' : ''}
+              </span>
               <span>{getDisplayName(item.algorithm)}</span>
               <span className="font-mono text-[0.7rem] opacity-80 tabular-nums">
                 {item.average.toFixed(1)}%
@@ -119,7 +110,6 @@ export function AlgorithmSelectorPanel({
         {items.map((item) => {
           const selectedIdx = comparedAlgorithms.indexOf(item.algorithm);
           const isSelected = selectedIdx !== -1;
-          const isPrimary = selectedIdx === 0;
           const color = isSelected
             ? CHART_SERIES_COLORS[selectedIdx % CHART_SERIES_COLORS.length]
             : undefined;
@@ -152,7 +142,7 @@ export function AlgorithmSelectorPanel({
                   : 'border-glass-border/80 bg-surface/60 text-muted hover:border-glass-border hover:bg-surface-hover/70 hover:text-main'
               }`}
             >
-              {/* Row 1: Checkbox + Full Algorithm Name (wraps cleanly without truncation) */}
+              {/* Row 1: Checkbox + Full Algorithm Name */}
               <div className="flex items-start gap-2">
                 <span
                   className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[0.62rem] font-extrabold text-white transition-colors"
@@ -172,47 +162,23 @@ export function AlgorithmSelectorPanel({
                 </span>
               </div>
 
-              {/* Row 2: Role Badge + Metrics + Promote Primary */}
-              <div className="flex items-center justify-between gap-2 pl-6">
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[0.7rem] tabular-nums">
-                  {isSelected && (
-                    <span
-                      className="shrink-0 rounded px-1.5 py-0.5 font-sans text-[0.6rem] font-extrabold text-white"
-                      style={{ backgroundColor: color }}
-                    >
-                      {isPrimary ? '기준' : `비교${selectedIdx}`}
-                    </span>
-                  )}
-                  <span className="font-semibold text-main">
-                    평균 {item.average.toFixed(1)}%
-                  </span>
-                  <span
-                    className={
-                      item.momentum > 0
-                        ? 'text-emerald-500'
-                        : item.momentum < 0
-                          ? 'text-rose-500'
-                          : 'text-muted'
-                    }
-                  >
-                    {item.momentum >= 0 ? '+' : ''}
-                    {item.momentum.toFixed(1)}%p
-                  </span>
-                </div>
-
-                {isSelected && !isPrimary && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onPromotePrimary(item.algorithm);
-                    }}
-                    title="기준 알고리즘(MA5·상세 분석 대상)으로 올리기"
-                    className="shrink-0 cursor-pointer rounded-md border border-glass-border bg-card px-1.5 py-0.5 text-[0.64rem] font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan"
-                  >
-                    기준으로
-                  </button>
-                )}
+              {/* Row 2: Metrics */}
+              <div className="flex items-center gap-2 pl-6 font-mono text-[0.7rem] tabular-nums">
+                <span className="font-semibold text-main">
+                  평균 {item.average.toFixed(1)}%
+                </span>
+                <span
+                  className={
+                    item.momentum > 0
+                      ? 'text-emerald-500'
+                      : item.momentum < 0
+                        ? 'text-rose-500'
+                        : 'text-muted'
+                  }
+                >
+                  {item.momentum >= 0 ? '+' : ''}
+                  {item.momentum.toFixed(1)}%p
+                </span>
               </div>
             </div>
           );

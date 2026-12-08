@@ -26,7 +26,6 @@ interface StatsTrendChartProps {
   onChangePeriod: (period: HistoryPeriod) => void;
   onToggleMA5: () => void;
   onToggleAlgorithm: (algoCode: string) => void;
-  onPromotePrimary: (algoCode: string) => void;
   onPointClick: (episode: number, algorithm: string) => void;
 }
 
@@ -41,11 +40,10 @@ export function StatsTrendChart({
   onChangePeriod,
   onToggleMA5,
   onToggleAlgorithm,
-  onPromotePrimary,
   onPointClick,
 }: StatsTrendChartProps) {
-  const primaryAlgo = comparedAlgorithms[0];
-  const primaryName = primaryAlgo ? getDisplayName(primaryAlgo) : '';
+  const firstAlgo = comparedAlgorithms[0];
+  const firstName = firstAlgo ? getDisplayName(firstAlgo) : '';
 
   return (
     <section className="bento-card flex flex-col p-4 sm:p-5">
@@ -58,15 +56,15 @@ export function StatsTrendChart({
             </h2>
             <MetricTooltip
               title="회차별 신뢰도 시계열 비교"
-              description="선택한 알고리즘들의 회차별 평균 분석 점수(%) 추이를 겹쳐서 비교합니다. 차트의 회차 포인트를 클릭하면 '기준(1번)' 알고리즘의 해당 회차 최고 점수 조합을 상세히 볼 수 있습니다."
+              description="선택한 알고리즘들의 회차별 평균 분석 점수(%) 추이를 색상별로 겹쳐 비교합니다. 차트 포인트를 클릭하면 첫 번째 선택 알고리즘의 해당 회차 최고 점수 조합을 상세히 확인할 수 있습니다."
             />
           </div>
           <p className="mt-0.5 text-xs text-muted">
-            {primaryName ? (
+            {firstName ? (
               <>
-                포인트 클릭 시{' '}
-                <strong className="text-main">{primaryName}</strong> (기준)의
-                해당 회차 최고 조합을 확인합니다.
+                차트 포인트 클릭 시{' '}
+                <strong className="text-main">{firstName}</strong>의 해당 회차
+                최고 조합을 확인합니다.
               </>
             ) : (
               '비교할 알고리즘을 선택하면 회차별 추이가 표시됩니다.'
@@ -95,9 +93,9 @@ export function StatsTrendChart({
             <MetricTooltip
               title="MA5 (5회 이동평균선)"
               description={
-                primaryName
-                  ? `현재 기준 알고리즘(${primaryName})의 최근 5회차 점수 평균을 이어 그린 점선 추세선입니다. 단기 변동(노이즈)을 완화해 상승·하락 흐름을 쉽게 파악할 수 있습니다.`
-                  : '기준 알고리즘의 최근 5회차 점수 평균을 이어 그린 추세선입니다.'
+                firstName
+                  ? `첫 번째 선택 알고리즘(${firstName})의 최근 5회차 점수 평균을 이어 그린 점선 추세선입니다. 단기 변동(노이즈)을 완화해 상승·하락 흐름을 쉽게 파악할 수 있습니다.`
+                  : '첫 번째 선택 알고리즘의 최근 5회차 점수 평균을 이어 그린 추세선입니다.'
               }
               align="right"
               variant="inline"
@@ -129,7 +127,7 @@ export function StatsTrendChart({
         </div>
       </div>
 
-      {/* Selected Algorithms Summary Bar (Clear 1-second visual recognition, zero text clipping) */}
+      {/* Selected Algorithms Summary Bar (Equal color-coded cards, zero text clipping) */}
       {comparedAlgorithms.length > 0 && (
         <div
           className={`mt-3.5 grid grid-cols-1 gap-2 ${
@@ -142,7 +140,6 @@ export function StatsTrendChart({
         >
           {comparedAlgorithms.map((algo, idx) => {
             const color = CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length];
-            const isPrimary = idx === 0;
             const stat = overviewMap[algo];
 
             return (
@@ -155,62 +152,48 @@ export function StatsTrendChart({
                 }}
                 className="flex flex-col justify-between gap-1.5 rounded-xl border px-3 py-2.5 transition-all"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2">
                     <span
-                      className="shrink-0 rounded px-1.5 py-0.5 text-[0.62rem] font-extrabold text-white"
+                      className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: color }}
-                    >
-                      {isPrimary ? '기준' : `비교${idx}`}
+                    />
+                    <span className="text-xs leading-snug font-bold break-keep text-main">
+                      {getDisplayName(algo)}
                     </span>
-                    {stat && (
-                      <div className="flex items-center gap-1.5 font-mono text-[0.7rem] tabular-nums">
-                        <span className="font-bold text-main">
-                          평균 {stat.average.toFixed(1)}%
-                        </span>
-                        <span
-                          className={
-                            stat.momentum > 0
-                              ? 'text-emerald-500'
-                              : stat.momentum < 0
-                                ? 'text-rose-500'
-                                : 'text-muted'
-                          }
-                        >
-                          {stat.momentum >= 0 ? '+' : ''}
-                          {stat.momentum.toFixed(1)}%p
-                        </span>
-                      </div>
-                    )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
-                    {!isPrimary && (
-                      <button
-                        type="button"
-                        onClick={() => onPromotePrimary(algo)}
-                        title="기준 알고리즘으로 전환"
-                        className="cursor-pointer rounded-md border border-glass-border bg-card/90 px-1.5 py-0.5 text-[0.64rem] font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan"
-                      >
-                        기준으로
-                      </button>
-                    )}
-                    {comparedAlgorithms.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={`${getDisplayName(algo)} 비교 해제`}
-                        onClick={() => onToggleAlgorithm(algo)}
-                        className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-md border border-transparent text-xs font-bold text-muted transition-colors hover:border-glass-border hover:bg-card hover:text-main"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
+                  {comparedAlgorithms.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`${getDisplayName(algo)} 비교 해제`}
+                      onClick={() => onToggleAlgorithm(algo)}
+                      className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-xs font-bold text-muted transition-colors hover:border-glass-border hover:bg-card hover:text-main"
+                    >
+                      ×
+                    </button>
+                  )}
                 </div>
 
-                <div className="text-xs leading-snug font-bold break-keep text-main">
-                  {getDisplayName(algo)}
-                </div>
+                {stat && (
+                  <div className="flex items-center gap-2 pl-4.5 font-mono text-[0.7rem] tabular-nums">
+                    <span className="font-bold text-main">
+                      평균 {stat.average.toFixed(1)}%
+                    </span>
+                    <span
+                      className={
+                        stat.momentum > 0
+                          ? 'text-emerald-500'
+                          : stat.momentum < 0
+                            ? 'text-rose-500'
+                            : 'text-muted'
+                      }
+                    >
+                      {stat.momentum >= 0 ? '+' : ''}
+                      {stat.momentum.toFixed(1)}%p
+                    </span>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -239,8 +222,8 @@ export function StatsTrendChart({
                     ? state.activeTooltipIndex
                     : -1;
                 const row = idx >= 0 ? mergedChartData[idx] : undefined;
-                if (row && typeof row.episode === 'number' && primaryAlgo) {
-                  onPointClick(row.episode, primaryAlgo);
+                if (row && typeof row.episode === 'number' && firstAlgo) {
+                  onPointClick(row.episode, firstAlgo);
                 }
               }}
             >
@@ -275,9 +258,6 @@ export function StatsTrendChart({
                         {payload.map((entry) => {
                           const key = String(entry.dataKey);
                           const isMA5 = key === '__ma5';
-                          const seriesIdx = isMA5
-                            ? -1
-                            : comparedAlgorithms.indexOf(key);
                           return (
                             <div
                               key={key}
@@ -288,20 +268,17 @@ export function StatsTrendChart({
                                   className="h-2 w-2 rounded-full"
                                   style={{ backgroundColor: entry.color }}
                                 />
-                                {isMA5 ? (
-                                  <span>{primaryName} (MA5)</span>
-                                ) : (
-                                  <>
-                                    {seriesIdx === 0 && (
-                                      <span className="rounded bg-primary-cyan/15 px-1 text-[0.62rem] font-bold text-primary-cyan">
-                                        기준
-                                      </span>
-                                    )}
-                                    <span className="font-medium text-main">
-                                      {getDisplayName(key)}
-                                    </span>
-                                  </>
-                                )}
+                                <span
+                                  className={
+                                    isMA5
+                                      ? 'text-muted'
+                                      : 'font-medium text-main'
+                                  }
+                                >
+                                  {isMA5
+                                    ? `${firstName} (MA5)`
+                                    : getDisplayName(key)}
+                                </span>
                               </span>
                               <span className="font-mono font-bold text-main tabular-nums">
                                 {typeof entry.value === 'number'
@@ -312,9 +289,9 @@ export function StatsTrendChart({
                           );
                         })}
                       </div>
-                      {primaryName && (
+                      {firstName && (
                         <div className="mt-2 border-t border-glass-border pt-1.5 text-[0.68rem] font-medium text-primary-cyan">
-                          클릭하여 {primaryName} 최고 조합 상세 보기
+                          클릭하여 {firstName} 최고 조합 상세 보기
                         </div>
                       )}
                     </div>
@@ -328,10 +305,9 @@ export function StatsTrendChart({
                   type="monotone"
                   dataKey={algo}
                   stroke={CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length]}
-                  strokeWidth={idx === 0 ? 3 : 2}
-                  strokeOpacity={idx === 0 ? 1 : 0.85}
-                  dot={{ r: idx === 0 ? 3.5 : 2.5, strokeWidth: 0 }}
-                  activeDot={{ r: idx === 0 ? 6.5 : 5, cursor: 'pointer' }}
+                  strokeWidth={2.5}
+                  dot={{ r: 3, strokeWidth: 0 }}
+                  activeDot={{ r: 6, cursor: 'pointer' }}
                   connectNulls
                 />
               ))}
