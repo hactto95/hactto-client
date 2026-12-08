@@ -45,13 +45,13 @@ export function AlgorithmSelectorPanel({
       </div>
 
       {/* Quick Presets */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         {PRESETS.map((preset) => (
           <button
             key={preset.id}
             type="button"
             onClick={() => onApplyPreset(preset.id)}
-            className="cursor-pointer rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-[0.7rem] font-bold text-muted transition-colors hover:border-primary-cyan/45 hover:bg-surface-hover hover:text-main"
+            className="cursor-pointer rounded-lg border border-glass-border bg-surface px-2 py-1.5 text-center text-[0.7rem] font-bold whitespace-nowrap text-muted transition-colors hover:border-primary-cyan/45 hover:bg-surface-hover hover:text-main"
           >
             {preset.label}
           </button>
@@ -115,7 +115,7 @@ export function AlgorithmSelectorPanel({
       </div>
 
       {/* xl+: Vertical Scrollable Workspace Panel */}
-      <div className="mt-3 hidden flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 xl:flex xl:max-h-[400px]">
+      <div className="mt-3 hidden flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 xl:flex xl:max-h-[440px]">
         {items.map((item) => {
           const selectedIdx = comparedAlgorithms.indexOf(item.algorithm);
           const isSelected = selectedIdx !== -1;
@@ -146,41 +146,43 @@ export function AlgorithmSelectorPanel({
                     }
                   : undefined
               }
-              className={`group flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-all ${
+              className={`group flex cursor-pointer flex-col gap-1.5 rounded-xl border px-3 py-2.5 transition-all ${
                 isSelected
                   ? 'text-main'
                   : 'border-glass-border/80 bg-surface/60 text-muted hover:border-glass-border hover:bg-surface-hover/70 hover:text-main'
               }`}
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[0.62rem] font-extrabold text-white transition-colors"
-                    style={{
-                      backgroundColor:
-                        isSelected && color ? color : 'transparent',
-                      border:
-                        isSelected && color
-                          ? `1px solid ${color}`
-                          : '1.5px solid var(--border-subtle, #64748b)',
-                    }}
-                  >
-                    {isSelected ? '✓' : ''}
-                  </span>
-                  <span className="truncate text-xs font-bold text-main">
-                    {getDisplayName(item.algorithm)}
-                  </span>
+              {/* Row 1: Checkbox + Full Algorithm Name (wraps cleanly without truncation) */}
+              <div className="flex items-start gap-2">
+                <span
+                  className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[0.62rem] font-extrabold text-white transition-colors"
+                  style={{
+                    backgroundColor:
+                      isSelected && color ? color : 'transparent',
+                    border:
+                      isSelected && color
+                        ? `1px solid ${color}`
+                        : '1.5px solid var(--border-subtle, #64748b)',
+                  }}
+                >
+                  {isSelected ? '✓' : ''}
+                </span>
+                <span className="text-xs leading-snug font-bold break-keep text-main">
+                  {getDisplayName(item.algorithm)}
+                </span>
+              </div>
+
+              {/* Row 2: Role Badge + Metrics + Promote Primary */}
+              <div className="flex items-center justify-between gap-2 pl-6">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[0.7rem] tabular-nums">
                   {isSelected && (
                     <span
-                      className="shrink-0 rounded px-1.5 py-0.5 text-[0.6rem] font-extrabold text-white"
+                      className="shrink-0 rounded px-1.5 py-0.5 font-sans text-[0.6rem] font-extrabold text-white"
                       style={{ backgroundColor: color }}
                     >
                       {isPrimary ? '기준' : `비교${selectedIdx}`}
                     </span>
                   )}
-                </div>
-
-                <div className="mt-1 flex items-center gap-2 pl-5.5 font-mono text-[0.7rem] tabular-nums">
                   <span className="font-semibold text-main">
                     평균 {item.average.toFixed(1)}%
                   </span>
@@ -197,21 +199,21 @@ export function AlgorithmSelectorPanel({
                     {item.momentum.toFixed(1)}%p
                   </span>
                 </div>
-              </div>
 
-              {isSelected && !isPrimary && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onPromotePrimary(item.algorithm);
-                  }}
-                  title="기준 알고리즘(MA5·상세 분석 대상)으로 올리기"
-                  className="shrink-0 cursor-pointer rounded-md border border-glass-border bg-card px-1.5 py-1 text-[0.64rem] font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan"
-                >
-                  기준으로
-                </button>
-              )}
+                {isSelected && !isPrimary && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPromotePrimary(item.algorithm);
+                    }}
+                    title="기준 알고리즘(MA5·상세 분석 대상)으로 올리기"
+                    className="shrink-0 cursor-pointer rounded-md border border-glass-border bg-card px-1.5 py-0.5 text-[0.64rem] font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan"
+                  >
+                    기준으로
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

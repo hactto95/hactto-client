@@ -430,7 +430,7 @@ export function Stats() {
       />
 
       {/* 3. Graph-First 2-Column Split Workspace (xl+: Left Chart / Right Selector; <xl: Slim Chip Bar above Chart) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_288px] xl:items-stretch">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-stretch 2xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="order-2 min-w-0 xl:order-1">
           <StatsTrendChart
             mergedChartData={mergedChartData}

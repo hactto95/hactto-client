@@ -5,6 +5,7 @@ interface MetricTooltipProps {
   title: string;
   description: string;
   align?: 'center' | 'left' | 'right';
+  variant?: 'default' | 'inline';
 }
 
 interface TooltipCoords {
@@ -27,6 +28,7 @@ export function MetricTooltip({
   title,
   description,
   align = 'center',
+  variant = 'default',
 }: MetricTooltipProps) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<TooltipCoords | null>(null);
@@ -146,7 +148,11 @@ export function MetricTooltip({
         onMouseLeave={scheduleClose}
         onFocus={openTooltip}
         onBlur={scheduleClose}
-        className="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-glass-border bg-surface text-[0.62rem] leading-none font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-cyan"
+        className={
+          variant === 'inline'
+            ? 'inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-current/60 bg-transparent text-[0.62rem] leading-none font-bold text-current opacity-85 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-cyan'
+            : 'inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-glass-border bg-surface text-[0.62rem] leading-none font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-cyan'
+        }
       >
         ?
       </button>

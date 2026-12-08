@@ -92,11 +92,11 @@ export function StatsKpiStrip({
           </p>
         </div>
 
-        <div className="mt-2.5 flex items-baseline justify-between gap-2">
+        <div className="mt-2.5 flex flex-col gap-1">
           <span className="font-mono text-xl font-extrabold text-primary-cyan tabular-nums sm:text-2xl">
             {kpis.topAvg ? `${kpis.topAvg.average.toFixed(2)}%` : '-'}
           </span>
-          <span className="truncate text-xs font-bold text-main">
+          <span className="text-xs leading-snug font-bold break-keep text-main">
             {kpis.topAvg
               ? getDisplayName(kpis.topAvg.algorithm)
               : '데이터 없음'}
@@ -141,7 +141,7 @@ export function StatsKpiStrip({
           </p>
         </div>
 
-        <div className="mt-2.5 flex items-baseline justify-between gap-2">
+        <div className="mt-2.5 flex flex-col gap-1">
           <span
             className={`font-mono text-xl font-extrabold tabular-nums sm:text-2xl ${
               kpis.topMomentum && kpis.topMomentum.momentum >= 0
@@ -153,7 +153,7 @@ export function StatsKpiStrip({
               ? `${kpis.topMomentum.momentum >= 0 ? '+' : ''}${kpis.topMomentum.momentum.toFixed(2)}%p`
               : '-'}
           </span>
-          <span className="truncate text-xs font-bold text-main">
+          <span className="text-xs leading-snug font-bold break-keep text-main">
             {kpis.topMomentum
               ? getDisplayName(kpis.topMomentum.algorithm)
               : '데이터 없음'}
@@ -198,11 +198,11 @@ export function StatsKpiStrip({
           </p>
         </div>
 
-        <div className="mt-2.5 flex items-baseline justify-between gap-2">
+        <div className="mt-2.5 flex flex-col gap-1">
           <span className="font-mono text-xl font-extrabold text-primary-purple tabular-nums sm:text-2xl">
             {kpis.mostStable ? `±${kpis.mostStable.stdDev.toFixed(2)}` : '-'}
           </span>
-          <span className="truncate text-xs font-bold text-main">
+          <span className="text-xs leading-snug font-bold break-keep text-main">
             {kpis.mostStable
               ? getDisplayName(kpis.mostStable.algorithm)
               : '데이터 없음'}
@@ -232,12 +232,12 @@ export function StatsKpiStrip({
           </p>
         </div>
 
-        <div className="mt-2.5 flex items-baseline justify-between gap-2">
+        <div className="mt-2.5 flex flex-col gap-1">
           <span className="font-mono text-xl font-extrabold text-main tabular-nums sm:text-2xl">
             {kpis.totalSamples.toLocaleString()}건
           </span>
-          <span className="truncate text-[0.72rem] font-medium text-muted">
-            활성 알고리즘 전체
+          <span className="text-xs leading-snug font-medium text-muted">
+            활성 알고리즘 전체 누적 집계
           </span>
         </div>
       </div>

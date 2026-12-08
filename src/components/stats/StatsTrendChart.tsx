@@ -75,17 +75,19 @@ export function StatsTrendChart({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* MA5 Toggle + Portal Tooltip */}
-          <div className="inline-flex items-center gap-1">
+          {/* MA5 Toggle Pill with integrated '?' Tooltip */}
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+              showMA5
+                ? 'border-primary-cyan/45 bg-primary-cyan/12 text-primary-cyan'
+                : 'border-glass-border bg-surface text-muted hover:text-main'
+            }`}
+          >
             <button
               type="button"
               onClick={onToggleMA5}
               aria-pressed={showMA5}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
-                showMA5
-                  ? 'border-primary-cyan/40 bg-primary-cyan/12 text-primary-cyan'
-                  : 'border-glass-border bg-surface text-muted hover:text-main'
-              }`}
+              className="inline-flex cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-inherit"
             >
               <span className="inline-block h-0.5 w-3 border-t-2 border-dashed border-current" />
               <span>MA5 추세선</span>
@@ -98,6 +100,7 @@ export function StatsTrendChart({
                   : '기준 알고리즘의 최근 5회차 점수 평균을 이어 그린 추세선입니다.'
               }
               align="right"
+              variant="inline"
             />
           </div>
 
@@ -126,9 +129,17 @@ export function StatsTrendChart({
         </div>
       </div>
 
-      {/* Selected Algorithms Summary Bar (Clear 1-second visual recognition) */}
+      {/* Selected Algorithms Summary Bar (Clear 1-second visual recognition, zero text clipping) */}
       {comparedAlgorithms.length > 0 && (
-        <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div
+          className={`mt-3.5 grid grid-cols-1 gap-2 ${
+            comparedAlgorithms.length === 1
+              ? ''
+              : comparedAlgorithms.length === 2
+                ? 'md:grid-cols-2'
+                : 'md:grid-cols-2 2xl:grid-cols-3'
+          }`}
+        >
           {comparedAlgorithms.map((algo, idx) => {
             const color = CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length];
             const isPrimary = idx === 0;
@@ -142,9 +153,9 @@ export function StatsTrendChart({
                   backgroundColor: `${color}12`,
                   boxShadow: `inset 4px 0 0 0 ${color}`,
                 }}
-                className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition-all"
+                className="flex flex-col justify-between gap-1.5 rounded-xl border px-3 py-2.5 transition-all"
               >
-                <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <span
                       className="shrink-0 rounded px-1.5 py-0.5 text-[0.62rem] font-extrabold text-white"
@@ -152,52 +163,53 @@ export function StatsTrendChart({
                     >
                       {isPrimary ? '기준' : `비교${idx}`}
                     </span>
-                    <span className="truncate text-xs font-bold text-main">
-                      {getDisplayName(algo)}
-                    </span>
+                    {stat && (
+                      <div className="flex items-center gap-1.5 font-mono text-[0.7rem] tabular-nums">
+                        <span className="font-bold text-main">
+                          평균 {stat.average.toFixed(1)}%
+                        </span>
+                        <span
+                          className={
+                            stat.momentum > 0
+                              ? 'text-emerald-500'
+                              : stat.momentum < 0
+                                ? 'text-rose-500'
+                                : 'text-muted'
+                          }
+                        >
+                          {stat.momentum >= 0 ? '+' : ''}
+                          {stat.momentum.toFixed(1)}%p
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  {stat && (
-                    <div className="mt-1 flex items-center gap-2 font-mono text-[0.7rem] tabular-nums">
-                      <span className="font-bold text-main">
-                        평균 {stat.average.toFixed(1)}%
-                      </span>
-                      <span
-                        className={
-                          stat.momentum > 0
-                            ? 'text-emerald-500'
-                            : stat.momentum < 0
-                              ? 'text-rose-500'
-                              : 'text-muted'
-                        }
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    {!isPrimary && (
+                      <button
+                        type="button"
+                        onClick={() => onPromotePrimary(algo)}
+                        title="기준 알고리즘으로 전환"
+                        className="cursor-pointer rounded-md border border-glass-border bg-card/90 px-1.5 py-0.5 text-[0.64rem] font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan"
                       >
-                        {stat.momentum >= 0 ? '+' : ''}
-                        {stat.momentum.toFixed(1)}%p
-                      </span>
-                    </div>
-                  )}
+                        기준으로
+                      </button>
+                    )}
+                    {comparedAlgorithms.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`${getDisplayName(algo)} 비교 해제`}
+                        onClick={() => onToggleAlgorithm(algo)}
+                        className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-md border border-transparent text-xs font-bold text-muted transition-colors hover:border-glass-border hover:bg-card hover:text-main"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
-                  {!isPrimary && (
-                    <button
-                      type="button"
-                      onClick={() => onPromotePrimary(algo)}
-                      title="기준 알고리즘으로 전환"
-                      className="cursor-pointer rounded-md border border-glass-border bg-card/90 px-1.5 py-0.5 text-[0.64rem] font-bold text-muted transition-colors hover:border-primary-cyan/50 hover:text-primary-cyan"
-                    >
-                      기준
-                    </button>
-                  )}
-                  {comparedAlgorithms.length > 1 && (
-                    <button
-                      type="button"
-                      aria-label={`${getDisplayName(algo)} 비교 해제`}
-                      onClick={() => onToggleAlgorithm(algo)}
-                      className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-md border border-transparent text-xs font-bold text-muted transition-colors hover:border-glass-border hover:bg-card hover:text-main"
-                    >
-                      ×
-                    </button>
-                  )}
+                <div className="text-xs leading-snug font-bold break-keep text-main">
+                  {getDisplayName(algo)}
                 </div>
               </div>
             );
