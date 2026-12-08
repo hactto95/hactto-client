@@ -1,0 +1,159 @@
+import { type AlgorithmOverviewItem } from '../../utils/statsUtils';
+import { CrownIcon } from '../Archive/ArchiveIcons';
+import { MetricTooltip } from './MetricTooltip';
+
+export interface StatsKpiSummary {
+  topAvg: AlgorithmOverviewItem | null;
+  topMomentum: AlgorithmOverviewItem | null;
+  mostStable: AlgorithmOverviewItem | null;
+  totalSamples: number;
+}
+
+interface StatsKpiStripProps {
+  kpis: StatsKpiSummary;
+  algorithmCount: number;
+  getDisplayName: (algoCode: string) => string;
+  isPremiumAlgo: (algoCode: string) => boolean;
+}
+
+export function StatsKpiStrip({
+  kpis,
+  algorithmCount,
+  getDisplayName,
+  isPremiumAlgo,
+}: StatsKpiStripProps) {
+  const renderAlgoName = (algoCode?: string) => {
+    if (!algoCode) return '데이터 없음';
+    const premium = isPremiumAlgo(algoCode);
+    return (
+      <span className="inline-flex items-start gap-1.5 text-xs leading-snug font-bold break-keep text-main">
+        {premium && (
+          <span
+            title="PREMIUM"
+            aria-label="PREMIUM"
+            className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500"
+          >
+            <CrownIcon size={9} />
+          </span>
+        )}
+        <span>{getDisplayName(algoCode)}</span>
+      </span>
+    );
+  };
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 1. 평균 신뢰도 1위 */}
+      <div className="bento-card flex flex-col justify-between p-3.5">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-main">평균 신뢰도 1위</span>
+            <MetricTooltip
+              title="평균 신뢰도 1위"
+              description="지금까지 집계된 전체 회차에서 예측 조합의 평균 분석 점수(%)가 가장 높은 알고리즘입니다. 수치가 높을수록 전반적인 통계 적합도가 우수합니다."
+            />
+          </div>
+          <p className="mt-0.5 text-[0.7rem] text-muted">
+            전체 회차 평균 점수가 가장 높은 알고리즘
+          </p>
+        </div>
+
+        <div className="mt-2.5 flex flex-col gap-1">
+          <span className="font-mono text-xl font-extrabold text-primary-cyan tabular-nums sm:text-2xl">
+            {kpis.topAvg ? `${kpis.topAvg.average.toFixed(2)}%` : '-'}
+          </span>
+          {renderAlgoName(kpis.topAvg?.algorithm)}
+        </div>
+      </div>
+
+      {/* 2. 최근 10회 모멘텀 1위 */}
+      <div className="bento-card flex flex-col justify-between p-3.5">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-main">
+              최근 10회 모멘텀 1위
+            </span>
+            <MetricTooltip
+              title="최근 10회 모멘텀 (Δ%p)"
+              description="최근 10회차 평균 점수에서 전체 누적 평균을 뺀 변화량(%p)입니다. 양수(+)가 클수록 최근 컨디션이 평소보다 강하게 상승 중임을 의미합니다."
+            />
+          </div>
+          <p className="mt-0.5 text-[0.7rem] text-muted">
+            평소 평균 대비 최근 10회 상승폭이 가장 큼
+          </p>
+        </div>
+
+        <div className="mt-2.5 flex flex-col gap-1">
+          <span
+            className={`font-mono text-xl font-extrabold tabular-nums sm:text-2xl ${
+              kpis.topMomentum && kpis.topMomentum.momentum >= 0
+                ? 'text-emerald-500'
+                : 'text-rose-500'
+            }`}
+          >
+            {kpis.topMomentum
+              ? `${kpis.topMomentum.momentum >= 0 ? '+' : ''}${kpis.topMomentum.momentum.toFixed(2)}%p`
+              : '-'}
+          </span>
+          {renderAlgoName(kpis.topMomentum?.algorithm)}
+        </div>
+      </div>
+
+      {/* 3. 최고 안정성 (최저 σ) */}
+      <div className="bento-card flex flex-col justify-between p-3.5">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-main">
+              최고 안정성 (최저 σ)
+            </span>
+            <MetricTooltip
+              title="안정성 (표준편차 σ)"
+              description="회차별 점수가 평균에서 얼마나 크게 오르내리는지 나타내는 지표입니다. 값이 작을수록 기복 없이 매 회차 꾸준한 점수를 유지합니다."
+            />
+          </div>
+          <p className="mt-0.5 text-[0.7rem] text-muted">
+            회차별 점수 흔들림(기복)이 가장 적음
+          </p>
+        </div>
+
+        <div className="mt-2.5 flex flex-col gap-1">
+          <span className="font-mono text-xl font-extrabold text-primary-purple tabular-nums sm:text-2xl">
+            {kpis.mostStable ? `±${kpis.mostStable.stdDev.toFixed(2)}` : '-'}
+          </span>
+          {renderAlgoName(kpis.mostStable?.algorithm)}
+        </div>
+      </div>
+
+      {/* 4. 총 누적 분석 샘플 */}
+      <div className="bento-card flex flex-col justify-between p-3.5">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-main">
+                총 누적 분석 샘플
+              </span>
+              <MetricTooltip
+                title="총 누적 분석 샘플"
+                description="모든 활성 알고리즘이 생성해 실제 당첨번호와 대조·채점한 누적 예측 조합 수입니다. 표본이 많을수록 통계의 신뢰도가 높아집니다."
+              />
+            </div>
+            <span className="inline-flex items-center rounded-full border border-glass-border bg-surface px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+              {algorithmCount}종 집계
+            </span>
+          </div>
+          <p className="mt-0.5 text-[0.7rem] text-muted">
+            실제 당첨번호와 대조 검증된 누적 조합 수
+          </p>
+        </div>
+
+        <div className="mt-2.5 flex flex-col gap-1">
+          <span className="font-mono text-xl font-extrabold text-main tabular-nums sm:text-2xl">
+            {kpis.totalSamples.toLocaleString()}건
+          </span>
+          <span className="text-xs leading-snug font-medium text-muted">
+            활성 알고리즘 전체 누적 집계
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
