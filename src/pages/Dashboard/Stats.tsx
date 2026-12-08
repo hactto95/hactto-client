@@ -112,7 +112,10 @@ export function Stats() {
         let overviewList: AlgorithmOverviewItem[] = [];
         if (overviewRes.ok) {
           const d = await overviewRes.json();
-          overviewList = d.data || d || [];
+          const rawList: AlgorithmOverviewItem[] = d.data || d || [];
+          overviewList = rawList.filter(
+            (item) => item.sampleCount > 0 && item.episodeCount > 0,
+          );
         } else {
           // Graceful fallback to legacy /Analysis/averages if overview is not yet deployed
           const avgRes = await fetch(
@@ -122,19 +125,21 @@ export function Stats() {
             const d = await avgRes.json();
             const legacy: { algorithm: string; average: number }[] =
               d.data || d || [];
-            overviewList = legacy.map((item) => ({
-              algorithm: item.algorithm,
-              average: item.average,
-              recentAverage: item.average,
-              momentum: 0,
-              stdDev: 0,
-              bestScore: item.average,
-              worstScore: item.average,
-              sampleCount: 0,
-              episodeCount: 0,
-              highScoreRate: 0,
-              sparkline: [],
-            }));
+            overviewList = legacy
+              .filter((item) => item.average > 0)
+              .map((item) => ({
+                algorithm: item.algorithm,
+                average: item.average,
+                recentAverage: item.average,
+                momentum: 0,
+                stdDev: 0,
+                bestScore: item.average,
+                worstScore: item.average,
+                sampleCount: 0,
+                episodeCount: 0,
+                highScoreRate: 0,
+                sparkline: [],
+              }));
           }
         }
 
