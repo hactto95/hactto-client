@@ -1,9 +1,21 @@
 /* eslint-disable */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { useAuth, authFetch } from '../context/AuthContext';
 import { API_BASE_URL } from '../utils';
-import { AvatarUpload } from './AvatarUpload';
+import { ProfileHeroCard } from './profile/ProfileHeroCard';
+import {
+  PredictionStatsCard,
+  FavoriteNumbersCard,
+  CommunitySummaryCard,
+} from './profile/ProfileStatsDashboard';
+import { ProfileVisibilityPanel } from './profile/ProfileVisibilityPanel';
+import {
+  DEFAULT_PROFILE_VISIBILITY,
+  type ProfileVisibilitySettings,
+  type StatsFilterScope,
+  type UserProfileStatsData,
+} from './profile/types';
 
 interface UserDetailModalProps {
   isOpen: boolean;
@@ -11,7 +23,7 @@ interface UserDetailModalProps {
   openPaymentModal: (target?: 'HON' | 'SUBSCRIPTION') => void;
 }
 
-type TabType = 'PROFILE' | 'HISTORY' | 'NOTIFICATIONS';
+type TabType = 'PROFILE' | 'VISIBILITY' | 'HISTORY' | 'NOTIFICATIONS';
 type HistoryTabType = 'ALL' | 'FREE' | 'PAID';
 
 interface HonEvent {
@@ -63,6 +75,134 @@ export function UserDetailModal({
   const [loadingNoti, setLoadingNoti] = useState(false);
   const [expandedNotiId, setExpandedNotiId] = useState<number | null>(null);
 
+  // Profile Stats State
+  const [profileStats, setProfileStats] = useState<UserProfileStatsData | null>(
+    null,
+  );
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [statsError, setStatsError] = useState(false);
+  const [statsFilter, setStatsFilter] = useState<StatsFilterScope>('all');
+  const statsFetchedRef = useRef(false);
+
+  // Profile Visibility State
+  const [visibilitySettings, setVisibilitySettings] =
+    useState<ProfileVisibilitySettings>(DEFAULT_PROFILE_VISIBILITY);
+  const [loadingVisibility, setLoadingVisibility] = useState(false);
+  const [savingVisibilityKey, setSavingVisibilityKey] = useState<
+    keyof ProfileVisibilitySettings | 'ALL' | null
+  >(null);
+  const visibilityFetchedRef = useRef(false);
+
+  const fetchProfileVisibility = useCallback(async () => {
+    if (visibilityFetchedRef.current) return;
+    visibilityFetchedRef.current = true;
+    setLoadingVisibility(true);
+    try {
+      const res = await authFetch(`${API_BASE_URL}/user/profile-visibility`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) {
+          setVisibilitySettings(json.data);
+        }
+      } else {
+        visibilityFetchedRef.current = false;
+      }
+    } catch {
+      visibilityFetchedRef.current = false;
+      showAlert('error', '공개 설정을 불러오지 못했습니다.');
+    } finally {
+      setLoadingVisibility(false);
+    }
+  }, [showAlert]);
+
+  const handleToggleVisibility = async (
+    key: keyof ProfileVisibilitySettings,
+    value: boolean,
+  ) => {
+    const prev = visibilitySettings;
+    const next = { ...prev, [key]: value };
+    setVisibilitySettings(next);
+    setSavingVisibilityKey(key);
+    try {
+      const res = await authFetch(`${API_BASE_URL}/user/profile-visibility`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [key]: value }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) setVisibilitySettings(json.data);
+      } else {
+        setVisibilitySettings(prev);
+        showAlert('error', '공개 설정 저장에 실패했습니다.');
+      }
+    } catch {
+      setVisibilitySettings(prev);
+      showAlert('error', '공개 설정 저장 중 오류가 발생했습니다.');
+    } finally {
+      setSavingVisibilityKey(null);
+    }
+  };
+
+  const handleSetAllVisibility = async (value: boolean) => {
+    const prev = visibilitySettings;
+    const next: ProfileVisibilitySettings = {
+      showPredictionStats: value,
+      showFavoriteNumbers: value,
+      showCommunityStats: value,
+      showJoinedAt: value,
+    };
+    setVisibilitySettings(next);
+    setSavingVisibilityKey('ALL');
+    try {
+      const res = await authFetch(`${API_BASE_URL}/user/profile-visibility`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) setVisibilitySettings(json.data);
+        showAlert(
+          'success',
+          value
+            ? '모든 항목이 공개로 설정되었습니다.'
+            : '모든 항목이 비공개로 설정되었습니다.',
+        );
+      } else {
+        setVisibilitySettings(prev);
+        showAlert('error', '공개 설정 저장에 실패했습니다.');
+      }
+    } catch {
+      setVisibilitySettings(prev);
+      showAlert('error', '공개 설정 저장 중 오류가 발생했습니다.');
+    } finally {
+      setSavingVisibilityKey(null);
+    }
+  };
+
+  const fetchProfileStats = useCallback(async (force = false) => {
+    if (!force && statsFetchedRef.current) return;
+    statsFetchedRef.current = true;
+    setLoadingStats(true);
+    setStatsError(false);
+    try {
+      const res = await authFetch(`${API_BASE_URL}/user/profile-stats`);
+      if (res.ok) {
+        const json = await res.json();
+        setProfileStats(json.data ?? null);
+      } else {
+        setStatsError(true);
+        statsFetchedRef.current = false;
+      }
+    } catch {
+      setStatsError(true);
+      statsFetchedRef.current = false;
+    } finally {
+      setLoadingStats(false);
+    }
+  }, []);
+
   const handleCopyId = () => {
     if (userId) {
       navigator.clipboard.writeText(userId);
@@ -106,27 +246,36 @@ export function UserDetailModal({
   }, [showAlert]);
 
   useEffect(() => {
-    if (isOpen) {
-      if (!nickname) {
-        setNicknameInput('');
+    if (!isOpen) {
+      statsFetchedRef.current = false;
+      visibilityFetchedRef.current = false;
+      return;
+    }
 
-        setIsAvailable(null);
-
-        setErrorMsg('');
+    if (!nickname) {
+      setNicknameInput('');
+      setIsAvailable(null);
+      setErrorMsg('');
+    }
+    if (activeTab === 'PROFILE') {
+      checkIpStatus(true);
+      if (nickname) {
+        fetchProfileStats();
       }
-      if (activeTab === 'PROFILE') {
-        checkIpStatus(true);
-      } else if (activeTab === 'HISTORY') {
-        fetchHistory();
-      } else if (activeTab === 'NOTIFICATIONS') {
-        fetchNotifications();
-      }
+    } else if (activeTab === 'VISIBILITY') {
+      fetchProfileVisibility();
+    } else if (activeTab === 'HISTORY') {
+      fetchHistory();
+    } else if (activeTab === 'NOTIFICATIONS') {
+      fetchNotifications();
     }
   }, [
     isOpen,
     activeTab,
     nickname,
     checkIpStatus,
+    fetchProfileStats,
+    fetchProfileVisibility,
     fetchHistory,
     fetchNotifications,
   ]);
@@ -264,27 +413,28 @@ export function UserDetailModal({
       onClick={onClose}
     >
       <div
-        className="glass-card max-w-[560px] w-full h-[88dvh] sm:h-[85vh] bg-card border border-glass-border rounded-2xl flex flex-col relative overflow-hidden p-3 sm:p-5"
+        className="glass-card max-w-[880px] w-full h-[90dvh] sm:h-[84vh] sm:max-h-[760px] bg-card border border-glass-border rounded-2xl flex flex-col relative overflow-hidden p-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-3.5 py-3.5 sm:p-6 border-b border-glass-border shrink-0 flex justify-between items-center gap-2">
-          <h2 className="m-0 text-[1.25rem] sm:text-[1.4rem] text-main">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-glass-border/80 shrink-0 flex justify-between items-center gap-2">
+          <h2 className="m-0 text-[1.15rem] sm:text-[1.3rem] font-extrabold text-main tracking-tight">
             내 프로필
           </h2>
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <button
               onClick={() => {
                 onClose();
                 logout();
               }}
-              className="bg-error/10 border border-error text-error cursor-pointer text-[0.8rem] sm:text-[0.85rem] px-3 py-1.5 rounded font-bold whitespace-nowrap shrink-0"
+              className="bg-error/10 hover:bg-error/20 border border-error/60 text-error cursor-pointer text-[0.78rem] sm:text-[0.82rem] px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               로그아웃
             </button>
             <button
               onClick={onClose}
-              className="bg-transparent border-none text-dim cursor-pointer text-[1.2rem] shrink-0"
+              aria-label="모달 닫기"
+              className="w-8 h-8 rounded-lg bg-transparent hover:bg-surface border-none text-dim hover:text-main cursor-pointer text-[1.1rem] shrink-0 flex items-center justify-center transition-colors"
             >
               ✕
             </button>
@@ -292,19 +442,20 @@ export function UserDetailModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex overflow-x-auto border-b border-glass-border px-3 sm:px-6 shrink-0">
+        <div className="flex overflow-x-auto border-b border-glass-border/80 px-4 sm:px-6 shrink-0 gap-1">
           {[
             { id: 'PROFILE', label: '상세 정보' },
+            { id: 'VISIBILITY', label: '공개 설정' },
             { id: 'HISTORY', label: 'HON 사용 내역' },
             { id: 'NOTIFICATIONS', label: '개별 알림' },
           ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as TabType)}
-              className={`bg-transparent border-none border-b-2 px-3 sm:px-5 py-3.5 sm:py-4 text-xs sm:text-[0.95rem] cursor-pointer transition-all duration-200 whitespace-nowrap shrink-0 ${
+              className={`bg-transparent border-none border-b-2 px-3 sm:px-4 py-3 text-[0.82rem] sm:text-[0.9rem] cursor-pointer transition-all duration-200 whitespace-nowrap shrink-0 ${
                 activeTab === tab.id
                   ? 'border-b-primary-cyan text-primary-cyan font-bold'
-                  : 'border-b-transparent text-dim font-normal'
+                  : 'border-b-transparent text-dim hover:text-main font-medium'
               }`}
             >
               {tab.label}
@@ -317,70 +468,139 @@ export function UserDetailModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-6">
-          {activeTab === 'PROFILE' && (
-            <div className="flex flex-col gap-6 sm:gap-8">
-              {/* Nickname Section */}
-              <section>
-                {nickname ? (
-                  <div className="py-6 px-3.5 sm:py-10 sm:px-6 w-full bg-surface rounded-[20px] border border-glass-border shadow-glass flex flex-col items-center justify-center gap-5">
-                    <AvatarUpload
-                      currentAvatarUrl={user?.avatarUrl || null}
-                      nickname={nickname}
-                      onUploadSuccess={(newUrl) => {
-                        if (user) {
-                          // Update AuthContext user state indirectly if possible, or just force reload
-                          // AuthContext might need a refresh method, but for now this will update local state
-                          // if user is mutated, though React might not re-render. We can rely on next login or add setAvatar.
-                          // Let's just mutate and alert, maybe trigger a reload if needed, but it's ok.
-                          user.avatarUrl = newUrl;
-                        }
-                      }}
-                      showAlert={showAlert}
-                    />
-                    <div className="text-[1.8rem] font-extrabold text-main tracking-[1px]">
-                      {nickname}
-                    </div>
-                    <div className="text-[0.8rem] sm:text-[0.85rem] text-dim bg-canvas/70 px-3.5 py-2 rounded-full flex gap-2 items-center mt-2 max-w-full">
-                      <span className="text-primary-cyan font-bold shrink-0">
-                        고유 식별자
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          {activeTab === 'PROFILE' &&
+            (nickname ? (
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                {/* Row 1 Left: Profile Identity */}
+                <div className="order-1 md:order-1 md:col-span-5">
+                  <ProfileHeroCard
+                    nickname={nickname}
+                    userId={userId || ''}
+                    avatarUrl={user?.avatarUrl || null}
+                    isSubscribed={Boolean(isSubscribed)}
+                    isYearly={Boolean(isYearly)}
+                    bestRank={profileStats?.buckets.all.bestRank ?? null}
+                    loadingStats={loadingStats && !profileStats}
+                    onCopyId={handleCopyId}
+                    onAvatarUploadSuccess={(newUrl) => {
+                      if (user) {
+                        updateUser({ ...user, avatarUrl: newUrl });
+                      }
+                    }}
+                    showAlert={showAlert}
+                  />
+                </div>
+
+                {/* Row 1 Right: 내 예측 성적 */}
+                <div className="order-4 md:order-2 md:col-span-7">
+                  <PredictionStatsCard
+                    stats={profileStats}
+                    loading={loadingStats}
+                    error={statsError}
+                    filterScope={statsFilter}
+                    onFilterChange={setStatsFilter}
+                    onRetry={() => fetchProfileStats(true)}
+                  />
+                </div>
+
+                {/* Row 2 Left: 보유 HON */}
+                <div className="order-2 md:order-3 md:col-span-5">
+                  <div className="h-full p-4 sm:p-5 rounded-2xl bg-surface border border-primary-cyan/25 flex flex-col justify-between relative overflow-hidden">
+                    <div className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 bg-primary-cyan blur-2xl opacity-15" />
+                    <div className="flex items-baseline justify-between gap-2 mb-2.5">
+                      <span className="text-[0.82rem] text-primary-cyan font-bold">
+                        보유 HON
                       </span>
-                      <span className="truncate">{userId}</span>
-                      <button
-                        onClick={handleCopyId}
-                        title="복사하기"
-                        className="bg-transparent border-none text-dim cursor-pointer px-1 flex items-center"
-                      >
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <rect
-                            x="9"
-                            y="9"
-                            width="13"
-                            height="13"
-                            rx="2"
-                            ry="2"
-                          ></rect>
-                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                        </svg>
-                      </button>
+                      <span className="text-[1.65rem] font-extrabold text-main tabular-nums leading-none">
+                        {totalHon.toLocaleString()}
+                      </span>
                     </div>
+                    <div className="flex items-center justify-between text-[0.78rem] text-dim bg-canvas/55 rounded-xl px-3 py-2 mb-3.5 border border-glass-border/60">
+                      <div className="flex items-center gap-1.5">
+                        <span>무료</span>
+                        <span className="text-main font-semibold tabular-nums">
+                          {freeHon.toLocaleString()}
+                        </span>
+                      </div>
+                      <span className="text-glass-border">|</span>
+                      <div className="flex items-center gap-1.5">
+                        <span>유료</span>
+                        <span className="text-main font-semibold tabular-nums">
+                          {paidHon.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => openPaymentModal('HON')}
+                      className="mt-auto w-full py-2.5 px-3 bg-primary-cyan/12 hover:bg-primary-cyan/22 text-primary-cyan border border-primary-cyan/30 rounded-xl text-[0.84rem] font-bold cursor-pointer transition-all duration-200"
+                    >
+                      HON 충전하기
+                    </button>
                   </div>
-                ) : (
-                  <div className="py-6 px-3.5 sm:py-10 sm:px-6 w-full bg-surface rounded-[20px] border border-glass-border shadow-glass flex flex-col justify-center items-center">
-                    <div className="mb-8 text-[0.8rem] sm:text-[0.85rem] text-dim bg-canvas/70 px-3.5 py-2 rounded-full flex gap-2 items-center max-w-full">
+                </div>
+
+                {/* Row 2 Right: 최애 번호 TOP 6 */}
+                <div className="order-5 md:order-4 md:col-span-7">
+                  <FavoriteNumbersCard
+                    stats={profileStats}
+                    loading={loadingStats}
+                    filterScope={statsFilter}
+                  />
+                </div>
+
+                {/* Row 3 Left: 구독 상태 */}
+                <div className="order-3 md:order-5 md:col-span-5">
+                  <div className="h-full p-4 sm:p-5 rounded-2xl bg-surface border border-primary-purple/25 flex flex-col justify-between relative overflow-hidden">
+                    <div className="pointer-events-none absolute -top-6 -right-6 w-24 h-24 bg-primary-purple blur-2xl opacity-15" />
+                    <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                      <span className="text-[0.82rem] text-primary-purple font-bold">
+                        구독 상태
+                      </span>
+                      <span className="text-[1.15rem] font-extrabold text-main leading-tight">
+                        {isSubscribed
+                          ? isYearly
+                            ? '연간 무제한'
+                            : '월간 무제한'
+                          : '미구독'}
+                      </span>
+                    </div>
+                    <div className="text-[0.78rem] text-dim mb-3.5 leading-relaxed">
+                      {isSubscribed && subscription?.endsAt ? (
+                        <>
+                          만료일:{' '}
+                          {new Date(subscription.endsAt).toLocaleDateString()}
+                        </>
+                      ) : (
+                        <>구독 시 HON 소모 없이 모든 기능을 무제한 이용</>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => openPaymentModal('SUBSCRIPTION')}
+                      className="mt-auto w-full py-2.5 px-3 bg-primary-purple/12 hover:bg-primary-purple/22 text-primary-purple border border-primary-purple/30 rounded-xl text-[0.84rem] font-bold cursor-pointer transition-all duration-200"
+                    >
+                      {isSubscribed ? '구독 관리' : '무제한 구독하기'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 3 Right: 커뮤니티 & 아카이빙 */}
+                <div className="order-6 md:order-6 md:col-span-7">
+                  <CommunitySummaryCard
+                    stats={profileStats}
+                    loading={loadingStats}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="max-w-[520px] mx-auto flex flex-col gap-5">
+                <section>
+                  <div className="py-6 px-4 sm:py-8 sm:px-6 w-full bg-surface rounded-2xl border border-glass-border shadow-glass flex flex-col justify-center items-center">
+                    <div className="mb-6 text-[0.8rem] sm:text-[0.85rem] text-dim bg-canvas/70 px-3.5 py-2 rounded-full flex gap-2 items-center max-w-full">
                       <span className="text-primary-cyan font-bold shrink-0">
                         고유 식별자
                       </span>
-                      <span className="truncate">{userId}</span>
+                      <span className="truncate font-mono">{userId}</span>
                       <button
                         onClick={handleCopyId}
                         title="복사하기"
@@ -408,7 +628,7 @@ export function UserDetailModal({
                         </svg>
                       </button>
                     </div>
-                    <p className="m-0 mb-6 text-[0.95rem] text-dim leading-[1.6] text-center">
+                    <p className="m-0 mb-5 text-[0.92rem] text-dim leading-[1.6] text-center">
                       아직 닉네임을 설정하지 않으셨습니다.
                       <br />
                       닉네임은{' '}
@@ -450,83 +670,53 @@ export function UserDetailModal({
                       )}
                     </div>
                   </div>
-                )}
-              </section>
+                </section>
 
-              {/* Balance & Sub Section */}
-              {true && (
-                <section>
-                  <h3 className="m-0 mb-4 text-[1.1rem] text-main flex items-center gap-2">
-                    <div className="w-1 h-4 bg-dim rounded-xs" />
-                    HON/구독
-                  </h3>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* HON Card */}
-                    <div className="p-5 rounded-xl bg-surface border border-primary-cyan/25 flex flex-col relative overflow-hidden">
-                      <div className="absolute -top-5 -right-5 w-20 h-20 bg-primary-cyan blur-2xl opacity-20" />
-                      <div className="text-[0.85rem] text-primary-cyan font-bold mb-2">
-                        보유 HON
-                      </div>
-                      <div className="text-[2rem] font-extrabold text-main mb-4">
-                        {totalHon.toLocaleString()}
-                      </div>
-                      <div className="flex flex-col gap-1 text-[0.8rem] text-dim mb-5">
-                        <div className="flex justify-between">
-                          <span>이벤트 무료</span>
-                          <span className="text-main">
-                            {freeHon.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>충전 유료</span>
-                          <span className="text-main">
-                            {paidHon.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => openPaymentModal('HON')}
-                        className="mt-auto w-full p-2.5 bg-primary-cyan/10 hover:bg-primary-cyan/20 text-primary-cyan border border-primary-cyan/30 rounded-lg font-bold cursor-pointer transition-all duration-200"
-                      >
-                        충전하기
-                      </button>
+                <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="p-4 rounded-2xl bg-surface border border-primary-cyan/25 flex flex-col relative overflow-hidden">
+                    <div className="text-[0.8rem] text-primary-cyan font-bold mb-1">
+                      보유 HON
                     </div>
-
-                    {/* Subscribe Card */}
-                    <div className="p-5 rounded-xl bg-surface border border-primary-purple/25 flex flex-col relative overflow-hidden">
-                      <div className="absolute -top-5 -right-5 w-20 h-20 bg-primary-purple blur-2xl opacity-20" />
-                      <div className="text-[0.85rem] text-primary-purple font-bold mb-2">
-                        구독 상태
-                      </div>
-                      <div className="text-[1.4rem] font-extrabold text-main mb-4 leading-[1.2]">
-                        {isSubscribed
-                          ? isYearly
-                            ? '연간 무제한'
-                            : '월간 무제한'
-                          : '미구독'}
-                      </div>
-                      <div className="text-[0.8rem] text-dim mb-5">
-                        {isSubscribed && subscription?.endsAt ? (
-                          <>
-                            만료일:{' '}
-                            {new Date(subscription.endsAt).toLocaleDateString()}
-                          </>
-                        ) : (
-                          <>구독 시 HON 소모 없이 무제한 사용</>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => openPaymentModal('SUBSCRIPTION')}
-                        className="mt-auto w-full p-2.5 bg-primary-purple/10 hover:bg-primary-purple/20 text-primary-purple border border-primary-purple/30 rounded-lg font-bold cursor-pointer transition-all duration-200"
-                      >
-                        {isSubscribed ? '구독 관리' : '구독하기'}
-                      </button>
+                    <div className="text-[1.65rem] font-extrabold text-main tabular-nums mb-3">
+                      {totalHon.toLocaleString()}
                     </div>
+                    <button
+                      onClick={() => openPaymentModal('HON')}
+                      className="mt-auto w-full py-2 px-3 bg-primary-cyan/12 hover:bg-primary-cyan/22 text-primary-cyan border border-primary-cyan/30 rounded-xl text-[0.84rem] font-bold cursor-pointer transition-all"
+                    >
+                      HON 충전하기
+                    </button>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-surface border border-primary-purple/25 flex flex-col relative overflow-hidden">
+                    <div className="text-[0.8rem] text-primary-purple font-bold mb-1">
+                      구독 상태
+                    </div>
+                    <div className="text-[1.2rem] font-extrabold text-main mb-3">
+                      {isSubscribed
+                        ? isYearly
+                          ? '연간 무제한'
+                          : '월간 무제한'
+                        : '미구독'}
+                    </div>
+                    <button
+                      onClick={() => openPaymentModal('SUBSCRIPTION')}
+                      className="mt-auto w-full py-2 px-3 bg-primary-purple/12 hover:bg-primary-purple/22 text-primary-purple border border-primary-purple/30 rounded-xl text-[0.84rem] font-bold cursor-pointer transition-all"
+                    >
+                      {isSubscribed ? '구독 관리' : '무제한 구독하기'}
+                    </button>
                   </div>
                 </section>
-              )}
-            </div>
+              </div>
+            ))}
+
+          {activeTab === 'VISIBILITY' && (
+            <ProfileVisibilityPanel
+              settings={visibilitySettings}
+              loading={loadingVisibility}
+              savingKey={savingVisibilityKey}
+              onToggle={handleToggleVisibility}
+              onSetAll={handleSetAllVisibility}
+            />
           )}
 
           {activeTab === 'HISTORY' && (
