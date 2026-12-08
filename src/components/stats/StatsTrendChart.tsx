@@ -11,6 +11,7 @@ import {
   type AlgorithmOverviewItem,
   CHART_SERIES_COLORS,
 } from '../../utils/statsUtils';
+import { CrownIcon } from '../Archive/ArchiveIcons';
 import { MetricTooltip } from './MetricTooltip';
 
 export type HistoryPeriod = 10 | 20 | 50;
@@ -23,6 +24,7 @@ interface StatsTrendChartProps {
   showMA5: boolean;
   historyLoading: boolean;
   getDisplayName: (algoCode: string) => string;
+  isPremiumAlgo: (algoCode: string) => boolean;
   onChangePeriod: (period: HistoryPeriod) => void;
   onToggleMA5: () => void;
   onToggleAlgorithm: (algoCode: string) => void;
@@ -37,6 +39,7 @@ export function StatsTrendChart({
   showMA5,
   historyLoading,
   getDisplayName,
+  isPremiumAlgo,
   onChangePeriod,
   onToggleMA5,
   onToggleAlgorithm,
@@ -158,8 +161,17 @@ export function StatsTrendChart({
                       className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: color }}
                     />
-                    <span className="text-xs leading-snug font-bold break-keep text-main">
-                      {getDisplayName(algo)}
+                    <span className="inline-flex items-start gap-1.5 text-xs leading-snug font-bold break-keep text-main">
+                      {isPremiumAlgo(algo) && (
+                        <span
+                          title="PREMIUM"
+                          aria-label="PREMIUM"
+                          className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500"
+                        >
+                          <CrownIcon size={9} />
+                        </span>
+                      )}
+                      <span>{getDisplayName(algo)}</span>
                     </span>
                   </div>
 

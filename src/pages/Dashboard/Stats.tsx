@@ -1,7 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
-import { API_BASE_URL, parseAlgorithmName, getBallStyle } from '../../utils';
+import {
+  API_BASE_URL,
+  parseAlgorithmName,
+  getBallStyle,
+  isPremiumAlgorithm,
+} from '../../utils';
 import {
   type AlgorithmOverviewItem,
   calcMovingAverage,
@@ -58,6 +63,14 @@ export function Stats() {
   const getDisplayName = useCallback(
     (algoCode: string) =>
       parseAlgorithmName(
+        algorithmTypes.find((a) => a.type === algoCode) || algoCode,
+      ),
+    [algorithmTypes],
+  );
+
+  const isPremiumAlgo = useCallback(
+    (algoCode: string) =>
+      isPremiumAlgorithm(
         algorithmTypes.find((a) => a.type === algoCode) || algoCode,
       ),
     [algorithmTypes],
@@ -404,6 +417,7 @@ export function Stats() {
         kpis={kpis}
         algorithmCount={overview.length}
         getDisplayName={getDisplayName}
+        isPremiumAlgo={isPremiumAlgo}
       />
 
       {/* 3. Graph-First 2-Column Split Workspace (xl+: Left Chart / Right Selector; <xl: Slim Chip Bar above Chart) */}
@@ -417,6 +431,7 @@ export function Stats() {
             showMA5={showMA5}
             historyLoading={historyLoading}
             getDisplayName={getDisplayName}
+            isPremiumAlgo={isPremiumAlgo}
             onChangePeriod={setHistoryPeriod}
             onToggleMA5={() => setShowMA5((prev) => !prev)}
             onToggleAlgorithm={toggleComparedAlgorithm}
@@ -429,6 +444,7 @@ export function Stats() {
             items={selectorItems}
             comparedAlgorithms={comparedAlgorithms}
             getDisplayName={getDisplayName}
+            isPremiumAlgo={isPremiumAlgo}
             onToggleAlgorithm={toggleComparedAlgorithm}
             onApplyPreset={applyQuickPreset}
           />
@@ -442,6 +458,7 @@ export function Stats() {
         sortKey={sortKey}
         sortDir={sortDir}
         getDisplayName={getDisplayName}
+        isPremiumAlgo={isPremiumAlgo}
         onSort={handleSort}
         onToggleAlgorithm={toggleComparedAlgorithm}
       />

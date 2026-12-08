@@ -2,6 +2,7 @@ import {
   type AlgorithmOverviewItem,
   CHART_SERIES_COLORS,
 } from '../../utils/statsUtils';
+import { CrownIcon } from '../Archive/ArchiveIcons';
 
 export type QuickPresetType = 'topAverage' | 'topMomentum' | 'mostStable';
 
@@ -9,6 +10,7 @@ interface AlgorithmSelectorPanelProps {
   items: AlgorithmOverviewItem[];
   comparedAlgorithms: string[];
   getDisplayName: (algoCode: string) => string;
+  isPremiumAlgo: (algoCode: string) => boolean;
   onToggleAlgorithm: (algoCode: string) => void;
   onApplyPreset: (preset: QuickPresetType) => void;
 }
@@ -23,6 +25,7 @@ export function AlgorithmSelectorPanel({
   items,
   comparedAlgorithms,
   getDisplayName,
+  isPremiumAlgo,
   onToggleAlgorithm,
   onApplyPreset,
 }: AlgorithmSelectorPanelProps) {
@@ -96,6 +99,15 @@ export function AlgorithmSelectorPanel({
               >
                 {isSelected ? '✓' : ''}
               </span>
+              {isPremiumAlgo(item.algorithm) && (
+                <span
+                  title="PREMIUM"
+                  aria-label="PREMIUM"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500"
+                >
+                  <CrownIcon size={9} />
+                </span>
+              )}
               <span>{getDisplayName(item.algorithm)}</span>
               <span className="font-mono text-[0.7rem] opacity-80 tabular-nums">
                 {item.average.toFixed(1)}%
@@ -157,8 +169,17 @@ export function AlgorithmSelectorPanel({
                 >
                   {isSelected ? '✓' : ''}
                 </span>
-                <span className="text-xs leading-snug font-bold break-keep text-main">
-                  {getDisplayName(item.algorithm)}
+                <span className="inline-flex items-start gap-1.5 text-xs leading-snug font-bold break-keep text-main">
+                  {isPremiumAlgo(item.algorithm) && (
+                    <span
+                      title="PREMIUM"
+                      aria-label="PREMIUM"
+                      className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500"
+                    >
+                      <CrownIcon size={9} />
+                    </span>
+                  )}
+                  <span>{getDisplayName(item.algorithm)}</span>
                 </span>
               </div>
 

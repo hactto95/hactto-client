@@ -3,6 +3,7 @@ import {
   type AlgorithmOverviewItem,
   CHART_SERIES_COLORS,
 } from '../../utils/statsUtils';
+import { CrownIcon } from '../Archive/ArchiveIcons';
 import { MetricTooltip } from './MetricTooltip';
 
 export type StatsSortKey =
@@ -20,6 +21,7 @@ interface AlgorithmComparisonTableProps {
   sortKey: StatsSortKey;
   sortDir: 'asc' | 'desc';
   getDisplayName: (algoCode: string) => string;
+  isPremiumAlgo: (algoCode: string) => boolean;
   onSort: (key: StatsSortKey) => void;
   onToggleAlgorithm: (algoCode: string) => void;
 }
@@ -88,6 +90,7 @@ export function AlgorithmComparisonTable({
   sortKey,
   sortDir,
   getDisplayName,
+  isPremiumAlgo,
   onSort,
   onToggleAlgorithm,
 }: AlgorithmComparisonTableProps) {
@@ -138,17 +141,20 @@ export function AlgorithmComparisonTable({
           aria-labelledby="stats-table-caption"
           className="-mx-4 overflow-x-auto px-4 focus-visible:outline-2 focus-visible:outline-primary-cyan sm:mx-0 sm:px-0"
         >
-          <table className="w-full min-w-[840px] border-collapse text-left text-xs sm:text-sm">
+          <table className="w-full min-w-[960px] border-collapse text-left text-xs sm:text-sm">
             <caption id="stats-table-caption" className="sr-only">
               알고리즘별 평균 신뢰도, 최근 10회 평균, 모멘텀, 안정성, 최고점,
               50점 이상 비율 및 샘플 수 비교표
             </caption>
             <thead>
-              <tr className="border-b border-glass-border text-[0.72rem] font-bold text-muted">
-                <th scope="col" className="py-2.5 pr-3">
+              <tr className="border-b border-glass-border text-[0.72rem] font-bold whitespace-nowrap text-muted">
+                <th
+                  scope="col"
+                  className="py-2.5 pr-3 pl-2.5 whitespace-nowrap"
+                >
                   순위
                 </th>
-                <th scope="col" className="py-2.5 pr-3">
+                <th scope="col" className="py-2.5 pr-3 whitespace-nowrap">
                   알고리즘
                 </th>
                 {SORTABLE_COLUMNS.map((key) => {
@@ -165,14 +171,14 @@ export function AlgorithmComparisonTable({
                             : 'descending'
                           : undefined
                       }
-                      className="px-2 py-2.5 text-right"
+                      className="px-2 py-2.5 text-right whitespace-nowrap"
                     >
-                      <div className="inline-flex items-center justify-end gap-1">
+                      <div className="inline-flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
                         <button
                           type="button"
                           aria-description="정렬 가능"
                           onClick={() => onSort(key)}
-                          className={`inline-flex min-h-6 cursor-pointer items-center border-none bg-transparent p-0 font-bold transition-colors hover:text-main focus-visible:outline-2 focus-visible:outline-primary-cyan ${
+                          className={`inline-flex min-h-6 shrink-0 cursor-pointer items-center border-none bg-transparent p-0 font-bold whitespace-nowrap transition-colors hover:text-main focus-visible:outline-2 focus-visible:outline-primary-cyan ${
                             isSorted ? 'text-main' : 'text-inherit'
                           }`}
                         >
@@ -188,7 +194,10 @@ export function AlgorithmComparisonTable({
                     </th>
                   );
                 })}
-                <th scope="col" className="py-2.5 pl-3 text-right">
+                <th
+                  scope="col"
+                  className="py-2.5 pl-3 text-right whitespace-nowrap"
+                >
                   최근 12회 추이
                 </th>
               </tr>
@@ -250,6 +259,15 @@ export function AlgorithmComparisonTable({
                         <span className="font-bold text-main">
                           {getDisplayName(row.algorithm)}
                         </span>
+                        {isPremiumAlgo(row.algorithm) && (
+                          <span
+                            title="PREMIUM"
+                            aria-label="PREMIUM"
+                            className="inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500"
+                          >
+                            <CrownIcon size={10} />
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-2 py-3 text-right font-mono font-bold text-main tabular-nums">

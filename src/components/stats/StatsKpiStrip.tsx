@@ -1,4 +1,5 @@
 import { type AlgorithmOverviewItem } from '../../utils/statsUtils';
+import { CrownIcon } from '../Archive/ArchiveIcons';
 import { MetricTooltip } from './MetricTooltip';
 
 export interface StatsKpiSummary {
@@ -12,13 +13,33 @@ interface StatsKpiStripProps {
   kpis: StatsKpiSummary;
   algorithmCount: number;
   getDisplayName: (algoCode: string) => string;
+  isPremiumAlgo: (algoCode: string) => boolean;
 }
 
 export function StatsKpiStrip({
   kpis,
   algorithmCount,
   getDisplayName,
+  isPremiumAlgo,
 }: StatsKpiStripProps) {
+  const renderAlgoName = (algoCode?: string) => {
+    if (!algoCode) return '데이터 없음';
+    const premium = isPremiumAlgo(algoCode);
+    return (
+      <span className="inline-flex items-start gap-1.5 text-xs leading-snug font-bold break-keep text-main">
+        {premium && (
+          <span
+            title="PREMIUM"
+            aria-label="PREMIUM"
+            className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500"
+          >
+            <CrownIcon size={9} />
+          </span>
+        )}
+        <span>{getDisplayName(algoCode)}</span>
+      </span>
+    );
+  };
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {/* 1. 평균 신뢰도 1위 */}
@@ -40,11 +61,7 @@ export function StatsKpiStrip({
           <span className="font-mono text-xl font-extrabold text-primary-cyan tabular-nums sm:text-2xl">
             {kpis.topAvg ? `${kpis.topAvg.average.toFixed(2)}%` : '-'}
           </span>
-          <span className="text-xs leading-snug font-bold break-keep text-main">
-            {kpis.topAvg
-              ? getDisplayName(kpis.topAvg.algorithm)
-              : '데이터 없음'}
-          </span>
+          {renderAlgoName(kpis.topAvg?.algorithm)}
         </div>
       </div>
 
@@ -77,11 +94,7 @@ export function StatsKpiStrip({
               ? `${kpis.topMomentum.momentum >= 0 ? '+' : ''}${kpis.topMomentum.momentum.toFixed(2)}%p`
               : '-'}
           </span>
-          <span className="text-xs leading-snug font-bold break-keep text-main">
-            {kpis.topMomentum
-              ? getDisplayName(kpis.topMomentum.algorithm)
-              : '데이터 없음'}
-          </span>
+          {renderAlgoName(kpis.topMomentum?.algorithm)}
         </div>
       </div>
 
@@ -106,11 +119,7 @@ export function StatsKpiStrip({
           <span className="font-mono text-xl font-extrabold text-primary-purple tabular-nums sm:text-2xl">
             {kpis.mostStable ? `±${kpis.mostStable.stdDev.toFixed(2)}` : '-'}
           </span>
-          <span className="text-xs leading-snug font-bold break-keep text-main">
-            {kpis.mostStable
-              ? getDisplayName(kpis.mostStable.algorithm)
-              : '데이터 없음'}
-          </span>
+          {renderAlgoName(kpis.mostStable?.algorithm)}
         </div>
       </div>
 
