@@ -9,6 +9,7 @@ interface AvatarUploadProps {
   nickname: string;
   onUploadSuccess: (newAvatarUrl: string) => void;
   showAlert: (type: 'success' | 'error', message: string) => void;
+  size?: 'sm' | 'md';
 }
 
 interface Area {
@@ -23,6 +24,7 @@ export function AvatarUpload({
   nickname,
   onUploadSuccess,
   showAlert,
+  size = 'md',
 }: AvatarUploadProps) {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -167,7 +169,9 @@ export function AvatarUpload({
   return (
     <>
       <div
-        className="w-16 h-16 rounded-full bg-linear-to-br from-primary-cyan/15 to-primary-purple/15 border-2 border-primary-cyan/30 flex items-center justify-center text-main text-[2rem] font-bold shadow-[0_0_15px_var(--primary-cyan-glow)] cursor-pointer relative overflow-hidden"
+        className={`${
+          size === 'sm' ? 'w-14 h-14 text-[1.5rem]' : 'w-16 h-16 text-[2rem]'
+        } shrink-0 rounded-full bg-linear-to-br from-primary-cyan/15 to-primary-purple/15 border-2 border-primary-cyan/35 flex items-center justify-center text-main font-bold shadow-[0_0_15px_var(--primary-cyan-glow)] cursor-pointer relative overflow-hidden`}
         onClick={() => fileInputRef.current?.click()}
         title="아바타 변경하기"
       >
