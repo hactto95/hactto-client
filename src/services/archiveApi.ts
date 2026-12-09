@@ -128,3 +128,24 @@ export async function deletePersonalArchiveItem(itemId: number): Promise<void> {
   );
   await unwrap(res);
 }
+
+export async function importScannedGamesToArchive(payload: {
+  episode: number | null;
+  games: number[][];
+  folderId?: number | null;
+}): Promise<{
+  savedCount: number;
+  skippedDuplicates: number;
+  episode: number;
+}> {
+  const res = await authFetch(`${API_BASE_URL}/archive/import-scanned`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return unwrap<{
+    savedCount: number;
+    skippedDuplicates: number;
+    episode: number;
+  }>(res);
+}

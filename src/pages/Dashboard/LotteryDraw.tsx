@@ -10,6 +10,7 @@ import { ControlPanel } from '../../components/Draw/ControlPanel';
 import { BallTray } from '../../components/Draw/BallTray';
 import { MachineInfoModal } from '../../components/Draw/MachineInfoModal';
 import { SaveDrawModal } from '../../components/Draw/SaveDrawModal';
+import { SEO } from '../../components/SEO';
 import { NumberFilterModal } from '../../components/Draw/NumberFilterModal';
 import { LOTTO_MACHINES } from '../../utils/lottery3d/machinePresets';
 import { useApp } from '../../context/AppContext';
@@ -367,6 +368,11 @@ export const LotteryDraw: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6">
+      <SEO
+        title="3D 물리 로또 추첨 시뮬레이터"
+        description="실제 추첨기 물리 엔진을 구현한 3D 로또 추첨기로 고정수·제외수를 설정해 나만의 번호를 추첨해 보세요."
+        canonical="https://hactto.com/draw"
+      />
       {/* 1. 페이지 헤더 (기존 대시보드 페이지들과 동일한 타이포그래피 및 간격) */}
       <div className="flex justify-between items-end flex-wrap gap-3">
         <div>

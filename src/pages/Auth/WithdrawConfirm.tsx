@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../utils';
 import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { SEO } from '../../components/SEO';
 
 export const WithdrawConfirm = () => {
   const [searchParams] = useSearchParams();
@@ -55,6 +56,7 @@ export const WithdrawConfirm = () => {
 
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center bg-canvas p-4">
+      <SEO title="회원 탈퇴 확인" noIndex />
       <div className="absolute top-6 right-6 z-20">
         <ThemeToggle className="h-10 w-10" />
       </div>

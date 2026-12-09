@@ -40,6 +40,19 @@ interface ArchiveListItemProps {
   ) => Promise<void>;
   onDeletePersonal?: (item: ArchiveItemSummary) => void;
   onDragStartItem: (e: React.DragEvent, item: ArchiveItemSummary) => void;
+  onDragOverItem?: (
+    e: React.DragEvent,
+    item: ArchiveItemSummary,
+    position: 'above' | 'below',
+  ) => void;
+  onDragLeaveItem?: (item: ArchiveItemSummary) => void;
+  onDropOnItem?: (
+    e: React.DragEvent,
+    targetItem: ArchiveItemSummary,
+    position: 'above' | 'below',
+  ) => void;
+  onDragEndItem?: () => void;
+  dropIndicator?: 'above' | 'below' | null;
 }
 
 export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
@@ -56,6 +69,11 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
   onSaveAlias,
   onDeletePersonal,
   onDragStartItem,
+  onDragOverItem,
+  onDragLeaveItem,
+  onDropOnItem,
+  onDragEndItem,
+  dropIndicator = null,
 }) => {
   const [copied, setCopied] = useState(false);
   const [isEditingAlias, setIsEditingAlias] = useState(false);
@@ -211,7 +229,27 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
         }
         onDragStartItem(e, item);
       }}
+      onDragOver={(e) => {
+        if (!onDragOverItem) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const pos = e.clientY < rect.top + rect.height / 2 ? 'above' : 'below';
+        onDragOverItem(e, item, pos);
+      }}
+      onDragLeave={() => onDragLeaveItem?.(item)}
+      onDrop={(e) => {
+        if (!onDropOnItem) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const pos = e.clientY < rect.top + rect.height / 2 ? 'above' : 'below';
+        onDropOnItem(e, item, pos);
+      }}
+      onDragEnd={() => onDragEndItem?.()}
       className={`group rounded-2xl border transition-all duration-200 ${
+        dropIndicator === 'above'
+          ? 'border-t-2 border-t-primary-cyan shadow-[0_-3px_12px_var(--primary-cyan-glow)]'
+          : dropIndicator === 'below'
+            ? 'border-b-2 border-b-primary-cyan shadow-[0_3px_12px_var(--primary-cyan-glow)]'
+            : ''
+      } ${
         isHighlighted
           ? 'bg-primary-cyan/15 border-primary-cyan ring-2 ring-primary-cyan/50 shadow-[0_0_20px_var(--primary-cyan-glow)]'
           : isSelected
@@ -231,7 +269,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
         {/* Drag Handle (Desktop) */}
         <div
           className="hidden lg:flex items-center text-dim/60 group-hover:text-dim cursor-grab active:cursor-grabbing shrink-0"
-          title="좌측 폴더로 드래그해 담기"
+          title="드래그해 순서 변경 또는 좌측 폴더로 담기"
         >
           <GripVerticalIcon size={14} />
         </div>
@@ -305,6 +343,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
                 <ArchiveBadge
                   itemType={item.itemType}
                   isPremium={item.isPremium}
+                  isScanned={item.isScanned}
                   compact
                 />
                 <span className="text-xs sm:text-sm font-bold text-main truncate">
@@ -580,21 +619,23 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
               document.body,
             )}
 
-          <button
-            type="button"
-            onClick={() => onOpenDetail(item)}
-            title="패턴 상세 분석"
-            className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface hover:bg-primary-cyan/15 border border-glass-border hover:border-primary-cyan/35 text-[0.72rem] font-bold text-main hover:text-primary-cyan transition-colors cursor-pointer"
-          >
-            <ChartBarIcon size={13} />
-            <span>분석</span>
-          </button>
+          {!item.isScanned && (
+            <button
+              type="button"
+              onClick={() => onOpenDetail(item)}
+              title="패턴 상세 분석"
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface hover:bg-primary-cyan/15 border border-glass-border hover:border-primary-cyan/35 text-[0.72rem] font-bold text-main hover:text-primary-cyan transition-colors cursor-pointer"
+            >
+              <ChartBarIcon size={13} />
+              <span>분석</span>
+            </button>
+          )}
 
           {item.itemType === 'PERSONAL' && onDeletePersonal && (
             <button
               type="button"
               onClick={() => onDeletePersonal(item)}
-              title="분석 기록 삭제"
+              title={item.isScanned ? '스캔 기록 삭제' : '분석 기록 삭제'}
               className="hidden lg:inline-flex p-1.5 rounded-lg text-dim hover:text-error hover:bg-error/10 bg-transparent border-none cursor-pointer transition-colors"
             >
               <TrashIcon size={14} />
@@ -711,14 +752,16 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
               <PencilIcon size={13} />
               <span>별칭</span>
             </button>
-            <button
-              type="button"
-              onClick={() => onOpenDetail(item)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-cyan/15 border border-primary-cyan/35 text-xs font-bold text-primary-cyan cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <ChartBarIcon size={13} />
-              <span>패턴 분석</span>
-            </button>
+            {!item.isScanned && (
+              <button
+                type="button"
+                onClick={() => onOpenDetail(item)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-cyan/15 border border-primary-cyan/35 text-xs font-bold text-primary-cyan cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <ChartBarIcon size={13} />
+                <span>패턴 분석</span>
+              </button>
+            )}
             {item.itemType === 'PERSONAL' && onDeletePersonal && (
               <button
                 type="button"

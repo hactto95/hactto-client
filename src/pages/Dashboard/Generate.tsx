@@ -19,6 +19,7 @@ import {
 import { PaymentModal } from '../../components/PaymentModal';
 import { ScanChartIcon } from '../../components/Archive/ArchiveIcons';
 import type { LottoAnalysis } from '../../types';
+import { SEO } from '../../components/SEO';
 
 const DEFAULT_WEIGHTS = [25, 20, 18, 15, 12, 10];
 
@@ -444,6 +445,11 @@ export function Generate() {
 
   return (
     <div className="flex flex-col">
+      <SEO
+        title="AI 로또 예측번호 생성"
+        description="21개 AI·통계 알고리즘과 커스텀 가중치 필터로 나만의 맞춤형 로또 예측번호를 생성해 보세요."
+        canonical="https://hactto.com/generate"
+      />
       <div className="mb-4">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-cyan/12 border border-primary-cyan/25 text-primary-cyan text-xs font-bold mb-2">
           예측 시스템 · 생성

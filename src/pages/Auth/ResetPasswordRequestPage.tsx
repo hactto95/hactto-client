@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../utils';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { SEO } from '../../components/SEO';
 
 export const ResetPasswordRequestPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -41,6 +42,7 @@ export const ResetPasswordRequestPage: React.FC = () => {
 
   return (
     <div className="relative flex min-h-dvh w-full flex-col justify-between bg-canvas px-4 py-6">
+      <SEO title="비밀번호 재설정 요청" noIndex />
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between">
         <button
           type="button"

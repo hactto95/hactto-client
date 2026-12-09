@@ -358,7 +358,6 @@ export function AnalysisCharts() {
           </div>
         </div>
       </div>
-
       {/* 2. 4-Card Summary KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="bento-card p-4">
@@ -749,7 +748,10 @@ export function AnalysisCharts() {
                 <YAxis
                   domain={[0, 1.8]}
                   ticks={[0, 0.45, 0.9, 1.35, 1.8]}
-                  tick={{ fontSize: 11, fill: 'var(--text-muted, #94a3b8)' }}
+                  tick={{
+                    fontSize: 11,
+                    fill: 'var(--text-muted, #94a3b8)',
+                  }}
                   tickLine={false}
                   axisLine={false}
                 />

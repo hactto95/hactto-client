@@ -5,11 +5,18 @@ interface SEOProps {
   description?: string;
   canonical?: string;
   image?: string;
+  noIndex?: boolean;
 }
 
 const DEFAULT_OG_IMAGE = 'https://hactto.com/og-image.png';
 
-export function SEO({ title, description, canonical, image }: SEOProps) {
+export function SEO({
+  title,
+  description,
+  canonical,
+  image,
+  noIndex = false,
+}: SEOProps) {
   const siteTitle = 'Hactto - AI 기반 로또 분석';
   const fullTitle = title ? `${title} | ${siteTitle}` : siteTitle;
   const ogImage = image || DEFAULT_OG_IMAGE;
@@ -17,6 +24,7 @@ export function SEO({ title, description, canonical, image }: SEOProps) {
   return (
     <Helmet>
       <title>{fullTitle}</title>
+      {noIndex && <meta name="robots" content="noindex, nofollow" />}
       {description && <meta name="description" content={description} />}
       {canonical && <link rel="canonical" href={canonical} />}
 

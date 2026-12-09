@@ -218,6 +218,7 @@ export interface ArchiveItemSummary {
     tier: string;
   } | null;
   isPremium: boolean;
+  isScanned?: boolean;
   matchResult: ArchiveMatchResult | null;
   folderIds: number[];
   createdAt: string;
@@ -251,6 +252,9 @@ export function getArchiveDefaultTitle(item: ArchiveItemSummary): string {
   if (item.itemType === 'ALGORITHM') {
     const rawName = item.algorithm?.name ?? '알고리즘 추첨';
     return rawName.replace(/\s*\(?\s*PREMIUM\s*\)?/gi, '').trim() || rawName;
+  }
+  if (item.isScanned) {
+    return 'QR 스캔 용지';
   }
   return item.isPremium ? '프리미엄 분석' : '내 번호 분석';
 }

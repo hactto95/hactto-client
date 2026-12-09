@@ -9,6 +9,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SEO } from '../../components/SEO';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
 import { UserProfileModal } from '../../components/UserProfileModal';
@@ -1276,6 +1277,11 @@ export function Board() {
 
   return (
     <div className="flex flex-col gap-5 m-0 p-0">
+      <SEO
+        title="로또 분석 커뮤니티 게시판"
+        description="AI 주간 브리핑, 퀀트 분석 리포트, 로또 노하우 및 당첨 인증을 사용자들과 공유하는 Hactto 커뮤니티."
+        canonical="https://hactto.com/board"
+      />
       <div>
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-main tracking-tight m-0 mb-4">
           커뮤니티 게시판

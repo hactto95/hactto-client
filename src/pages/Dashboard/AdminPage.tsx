@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { API_BASE_URL, parseAlgorithmName } from '../../utils';
 import { Alert } from '../../components/Alert';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SEO } from '../../components/SEO';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AdminPolicyManagement } from '../../components/AdminPolicyManagement';
 import { AdminYoutubeShortsTab } from '../../components/AdminYoutubeShortsTab';
@@ -68,6 +69,7 @@ function AdminMobileOtpGate() {
 
   return (
     <div className="min-h-[70vh] w-full flex items-center justify-center px-4 py-8">
+      <SEO title="관리자 인증" noIndex />
       <div className="glass-card w-full max-w-[380px] p-6 bg-card border border-primary-cyan/30 rounded-2xl flex flex-col gap-4 shadow-[0_8px_32px_0_rgba(0,240,255,0.1)]">
         <div className="flex flex-col gap-1 text-left">
           <span className="text-[0.72rem] font-bold text-primary-cyan uppercase tracking-wider">
@@ -1028,6 +1030,7 @@ function AdminDashboardContent() {
 
   return (
     <>
+      <SEO title="관리자 대시보드" noIndex />
       <AdminLayout
         activeTab={activeTab}
         onSelectTab={setActiveTab}
