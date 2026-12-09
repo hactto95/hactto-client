@@ -41,6 +41,7 @@ export async function waitForYoutubeProcessingAndSetThumbnail({
   fetchImpl = fetch,
   pollIntervalMs = 5000,
   maxWaitMs = 90000,
+  skipProcessingWait = false,
 }) {
   if (!videoId) {
     return { status: 'SKIPPED', reason: 'Missing videoId' };
@@ -56,46 +57,48 @@ export async function waitForYoutubeProcessingAndSetThumbnail({
   }
 
   try {
-    const deadline = Date.now() + maxWaitMs;
-    let processingStatus = 'unknown';
+    if (!skipProcessingWait) {
+      const deadline = Date.now() + maxWaitMs;
+      let processingStatus = 'unknown';
 
-    while (true) {
-      const pollRes = await fetchImpl(
-        `https://www.googleapis.com/youtube/v3/videos?part=processingDetails&id=${encodeURIComponent(videoId)}`,
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          signal: AbortSignal.timeout(15000),
-        },
-      );
+      while (true) {
+        const pollRes = await fetchImpl(
+          `https://www.googleapis.com/youtube/v3/videos?part=processingDetails&id=${encodeURIComponent(videoId)}`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(15000),
+          },
+        );
 
-      if (pollRes.ok) {
-        const pollData = await pollRes.json();
-        processingStatus =
-          pollData?.items?.[0]?.processingDetails?.processingStatus ||
-          'unknown';
+        if (pollRes.ok) {
+          const pollData = await pollRes.json();
+          processingStatus =
+            pollData?.items?.[0]?.processingDetails?.processingStatus ||
+            'unknown';
 
-        if (processingStatus === 'succeeded') {
-          break;
+          if (processingStatus === 'succeeded') {
+            break;
+          }
+          if (
+            processingStatus === 'failed' ||
+            processingStatus === 'terminated'
+          ) {
+            return {
+              status: 'FAILED',
+              reason: `YouTube video processing ended with status: ${processingStatus}`,
+            };
+          }
         }
-        if (
-          processingStatus === 'failed' ||
-          processingStatus === 'terminated'
-        ) {
+
+        if (Date.now() >= deadline) {
           return {
             status: 'FAILED',
-            reason: `YouTube video processing ended with status: ${processingStatus}`,
+            reason: `Timed out after ${maxWaitMs}ms waiting for processingStatus=succeeded (last: ${processingStatus})`,
           };
         }
-      }
 
-      if (Date.now() >= deadline) {
-        return {
-          status: 'FAILED',
-          reason: `Timed out after ${maxWaitMs}ms waiting for processingStatus=succeeded (last: ${processingStatus})`,
-        };
+        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
       }
-
-      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
     }
 
     const uploadRes = await fetchImpl(
@@ -129,7 +132,11 @@ export async function waitForYoutubeProcessingAndSetThumbnail({
   }
 }
 
-export function appendThumbnailStepSummary(videoId, result, targetFrame) {
+export function appendThumbnailStepSummary(
+  videoId,
+  result,
+  sourceLabel = 'ShortsThumbnailCanvas',
+) {
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (!summaryPath) return;
   try {
@@ -137,7 +144,7 @@ export function appendThumbnailStepSummary(videoId, result, targetFrame) {
       '',
       '### YouTube Shorts Custom Thumbnail',
       `- **Video ID**: \`${videoId}\``,
-      `- **Captured Frame**: \`#${targetFrame}\``,
+      `- **Source**: \`${sourceLabel}\``,
       `- **Status**: \`${result?.status || 'UNKNOWN'}\`${result?.reason ? ` (${result.reason})` : ''}`,
       '',
     ];
