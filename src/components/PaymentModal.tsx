@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { useAuth, authFetch } from '../context/AuthContext';
 import { API_BASE_URL } from '../utils';
+import { trackFunnelEvent } from '../utils/funnel';
 import type { PaymentStatus } from '../types';
-import PortOne from '@portone/browser-sdk/v2';
 import { Alert } from './Alert';
 import { RefundPolicyModal } from './RefundPolicyModal';
 import { UpgradeConfirmModal } from './UpgradeConfirmModal';
@@ -37,6 +37,7 @@ export function PaymentModal({
   const [cancelModalOpen, setCancelModalOpen] = useState<boolean>(false);
 
   const [hasActiveRefund, setHasActiveRefund] = useState<boolean>(false);
+  const [paymentMode, setPaymentMode] = useState<'EVENT' | 'LIVE'>('EVENT');
   const [highlight, setHighlight] = useState<
     'HON' | 'SUBSCRIPTION' | undefined
   >(initialHighlight);
@@ -61,6 +62,31 @@ export function PaymentModal({
     }
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/payments/mode`);
+        if (res.ok) {
+          const json = await res.json();
+          const mode = (json?.data?.mode || json?.mode) as
+            | 'EVENT'
+            | 'LIVE'
+            | undefined;
+          if (!cancelled && (mode === 'EVENT' || mode === 'LIVE')) {
+            setPaymentMode(mode);
+          }
+        }
+      } catch {
+        // Keep default EVENT mode on transient error
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen && user) {
@@ -157,101 +183,11 @@ export function PaymentModal({
         throw new Error(errJson.message || '결제 준비 작업에 실패했습니다.');
       }
 
-      // 2. 포트원 SDK 결제창 또는 빌링키 발급창 열기
-      const storeId =
-        import.meta.env.VITE_PORTONE_STORE_ID ||
-        'store-61d5f308-410a-42c2-8419-58a435889e47';
-
-      const isSubscription = amount === 12000 || amount === 100000;
+      // 2. 이벤트 무료 체험 결제 진행 (실제 결제와 동일한 승인·지급 흐름)
       setPaymentStatus({ status: 'PENDING' });
+      await new Promise((resolve) => setTimeout(resolve, 650));
 
-      let paymentKey = '';
-
-      if (isSubscription) {
-        const channelKey =
-          import.meta.env.VITE_PORTONE_BILLING_CHANNEL_KEY ||
-          import.meta.env.VITE_PORTONE_TEST_BILLING_CHANNEL_KEY ||
-          'channel-key-toss-billing-test';
-
-        const billingKeyRes = await PortOne.requestIssueBillingKey({
-          storeId,
-          channelKey,
-          billingKeyMethod: 'CARD',
-          issueName: orderName,
-          customer: {
-            fullName: 'hactto 방문자',
-          },
-        });
-
-        if (!billingKeyRes) {
-          throw new Error(`[PortOne] 빌링키 발급창 호출 오류`);
-        }
-
-        if (billingKeyRes.code !== undefined) {
-          await fetch(`${API_BASE_URL}/payments/fail`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              orderId,
-              failReason: billingKeyRes.message || '빌링키 발급 실패',
-            }),
-          }).catch((e) => console.error('Failed to log payment failure:', e));
-
-          setPaymentStatus({
-            status: 'FAILED',
-            message: billingKeyRes.message,
-          });
-          showAlert(
-            'error',
-            billingKeyRes.message || '빌링키 발급에 실패했습니다.',
-          );
-          return;
-        }
-
-        paymentKey = billingKeyRes.billingKey;
-      } else {
-        const channelKey =
-          import.meta.env.VITE_PORTONE_CHANNEL_KEY ||
-          import.meta.env.VITE_PORTONE_TEST_CHANNEL_KEY ||
-          'channel-key-toss-test';
-
-        const payment = await PortOne.requestPayment({
-          storeId,
-          channelKey,
-          paymentId: orderId,
-          orderName,
-          totalAmount: amount,
-          currency: 'CURRENCY_KRW',
-          payMethod: 'CARD',
-          customer: {
-            fullName: 'hactto 방문자',
-          },
-        });
-
-        if (!payment) {
-          throw new Error(`[PortOne] 결제창 호출 오류`);
-        }
-
-        if (payment.code !== undefined) {
-          await fetch(`${API_BASE_URL}/payments/fail`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              orderId,
-              failReason: payment.message || '결제 실패',
-            }),
-          }).catch((e) => console.error('Failed to log payment failure:', e));
-
-          setPaymentStatus({
-            status: 'FAILED',
-            message: payment.message,
-          });
-          showAlert('error', payment.message || '결제에 실패했습니다.');
-          return;
-        }
-
-        paymentKey = payment.paymentToken || payment.paymentId || orderId;
-      }
+      const paymentKey = `event-free-${crypto.randomUUID()}`;
 
       // 3. API 결제 승인 요청
       const confirmRes = await fetch(`${API_BASE_URL}/payments/confirm`, {
@@ -272,24 +208,25 @@ export function PaymentModal({
           status: paymentComplete.status as PaymentStatus,
         });
 
-        if (paymentComplete.isTest) {
-          showAlert(
-            'success',
-            '[테스트 환경] 결제가 처리되었습니다. 실제 요금은 청구되지 않으며, HON 및 구독도 지급되지 않습니다.',
-          );
-        } else {
-          showAlert(
-            'success',
-            `${orderName} 상품의 결제가 정상 완료되었습니다!`,
-          );
-        }
+        trackFunnelEvent('event_payment_complete', { amount, orderName });
+        await checkIpStatus();
+        showAlert(
+          'success',
+          `${orderName} 무료 체험 결제가 완료되었습니다! (이벤트 종료 시 추가된 HON과 구독권은 취소됩니다.)`,
+        );
         onSuccess();
         onClose();
       } else {
+        const errJson = await confirmRes.json().catch(() => null);
+        const errMessage =
+          errJson?.message ||
+          (await confirmRes.text().catch(() => '')) ||
+          '결제 승인에 실패했습니다.';
         setPaymentStatus({
           status: 'FAILED',
-          message: await confirmRes.text(),
+          message: errMessage,
         });
+        showAlert('error', errMessage);
       }
     } catch (err: unknown) {
       const error = err as Error;
@@ -305,13 +242,14 @@ export function PaymentModal({
       <div className="glass-card w-[94%] sm:w-[90%] max-w-[960px] p-5 sm:p-[35px] max-h-[88dvh] overflow-y-auto text-left relative">
         {/* 결제 진행 중 오버레이 */}
         {paymentStatus.status === 'PENDING' && (
-          <div className="absolute inset-0 bg-overlay backdrop-blur-sm flex flex-col justify-center items-center z-100 rounded-[inherit]">
+          <div className="absolute inset-0 bg-overlay backdrop-blur-sm flex flex-col justify-center items-center z-100 rounded-[inherit] px-6 text-center">
             <div className="w-10 h-10 border-3 border-primary-cyan/20 border-t-primary-cyan rounded-full animate-spin mb-[18px]" />
             <p className="text-main font-bold m-0 mb-2 text-[1.1rem]">
-              결제 요청 확인 중...
+              무료 체험 결제 승인 처리 중...
             </p>
             <p className="text-dim text-[0.85rem] m-0">
-              결제창에서 결제 완료 시 자동으로 화면이 전환됩니다.
+              실제 요금은 청구되지 않으며, 이벤트 종료 시 추가된 HON과 구독권은
+              취소됩니다.
             </p>
           </div>
         )}
@@ -336,12 +274,55 @@ export function PaymentModal({
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="secondary-btn w-9 h-9 rounded-full p-0 shrink-0"
+            aria-label="닫기"
+            className="secondary-btn w-9 h-9 rounded-full p-0 shrink-0 inline-flex items-center justify-center"
           >
-            ✕
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
+
+        {paymentMode === 'EVENT' && (
+          <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[0.82rem] leading-relaxed text-amber-700 dark:text-amber-300">
+            <div className="flex items-center gap-1.5 font-bold">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0"
+              >
+                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+              </svg>
+              <span>무료 체험 결제 이벤트 진행 중 (실제 요금 미청구)</span>
+            </div>
+            <p className="m-0 mt-1 opacity-95">
+              현재 정식 결제 오픈 전 체험 이벤트 기간으로, 실제 결제와 동일한
+              흐름으로 HON 충전 및 PREMIUM 구독 기능을 바로 이용해 보실 수
+              있습니다.{' '}
+              <strong className="underline">
+                이벤트 종료 시 추가된 HON과 구독권은 취소됩니다.
+              </strong>
+            </p>
+          </div>
+        )}
 
         {alert && (
           <div className="mb-5">
@@ -351,21 +332,55 @@ export function PaymentModal({
 
         {hasActiveRefund && (
           <div className="mb-5 px-4 py-3 bg-error/10 border border-error/25 rounded-lg text-error text-[0.85rem] font-semibold flex items-center gap-2">
-            ⚠️ 진행 중인 환불 문의 또는 최종 수락 대기 중인 환불 건이 있어 추가
-            결제 및 구독 신청이 제한됩니다.
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="shrink-0"
+            >
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>
+              진행 중인 환불 문의 또는 최종 수락 대기 중인 환불 건이 있어 추가
+              결제 및 구독 신청이 제한됩니다.
+            </span>
           </div>
         )}
 
         {subscription?.status === 'ACTIVE' && (
           <div className="mb-5 px-4 py-3 bg-blue-500/10 border border-blue-500/25 rounded-lg text-blue-600 dark:text-blue-400 text-[0.85rem] font-semibold flex flex-col items-start gap-1">
-            <div>
-              ℹ️ 현재 {subscription.plan === 'YEARLY' ? '연간' : '월간'} 무제한
-              구독이 활성화되어 있어 HON 추가 결제가 불가능합니다.
-              {subscription.plan === 'YEARLY' &&
-                ' (연간 구독 중에는 월간 구독 결제도 불가합니다)'}
+            <div className="flex items-center gap-2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="16" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12.01" y2="8" />
+              </svg>
+              <span>
+                현재 {subscription.plan === 'YEARLY' ? '연간' : '월간'} 무제한
+                구독이 활성화되어 있어 HON 추가 결제가 불가능합니다.
+                {subscription.plan === 'YEARLY' &&
+                  ' (연간 구독 중에는 월간 구독 결제도 불가합니다)'}
+              </span>
             </div>
             {subscription.endsAt && (
-              <div className="text-[0.78rem] text-muted">
+              <div className="text-[0.78rem] text-muted pl-6">
                 구독 유효기간 (다음 결제일):{' '}
                 {new Date(subscription.endsAt).toLocaleDateString('ko-KR')}
               </div>
@@ -373,12 +388,31 @@ export function PaymentModal({
           </div>
         )}
 
-        {subscription?.status !== 'ACTIVE' && paidHon > 0 && (
-          <div className="mb-5 px-4 py-3 bg-amber-500/10 border border-amber-500/25 rounded-lg text-amber-600 dark:text-yellow-400 text-[0.85rem] font-semibold flex items-center gap-2">
-            💡 보유하고 계신 충전/유료 HON({paidHon} HON)은 정기 구독을
-            취소/만료하신 후에 언제든 다시 이어서 이용하실 수 있습니다.
-          </div>
-        )}
+        {paymentMode === 'LIVE' &&
+          subscription?.status !== 'ACTIVE' &&
+          paidHon > 0 && (
+            <div className="mb-5 px-4 py-3 bg-amber-500/10 border border-amber-500/25 rounded-lg text-amber-600 dark:text-yellow-400 text-[0.85rem] font-semibold flex items-center gap-2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="shrink-0"
+              >
+                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                <path d="M9 18h6" />
+                <path d="M10 22h4" />
+              </svg>
+              <span>
+                보유하고 계신 충전/유료 HON({paidHon} HON)은 정기 구독을
+                취소/만료하신 후에 언제든 다시 이어서 이용하실 수 있습니다.
+              </span>
+            </div>
+          )}
 
         {/* 3열 카드 그리드 레이아웃 */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-5 mt-2.5">
@@ -473,18 +507,31 @@ export function PaymentModal({
                   subscription?.status !== 'ACTIVE' &&
                   handlePayment(5000, '200 HON 충전')
                 }
-                className={`flex justify-between items-center px-4 py-3 bg-surface border border-glass-border rounded-lg transition-all duration-200 flex-1 ${
+                className={`flex justify-between items-center gap-2 px-3.5 py-3 bg-surface border border-glass-border rounded-lg transition-all duration-200 flex-1 ${
                   hasActiveRefund || subscription?.status === 'ACTIVE'
                     ? 'cursor-not-allowed opacity-40'
                     : 'cursor-pointer opacity-100 hover:border-primary-cyan hover:bg-primary-cyan/5'
                 }`}
               >
-                <div className="text-left whitespace-nowrap">
+                <div className="text-left min-w-0">
                   <div className="text-[0.95rem] font-bold text-main">
                     200 HON
                   </div>
-                  <div className="text-[0.65rem] text-dim mt-0.5 font-semibold tracking-tight">
-                    1HON당 25원 (최대 할인! 🔥)
+                  <div className="mt-0.5 inline-flex items-center gap-1 text-[0.65rem] font-semibold tracking-tight text-dim whitespace-nowrap">
+                    <span>1HON당 25원 (최대 할인)</span>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="shrink-0 text-amber-500"
+                    >
+                      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+                    </svg>
                   </div>
                 </div>
                 <div className="text-right whitespace-nowrap shrink-0 ml-2">
@@ -538,9 +585,24 @@ export function PaymentModal({
                 <button
                   onClick={() => setCancelModalOpen(true)}
                   disabled={cancelling}
-                  className="w-full bg-error/10 hover:bg-error/20 text-error font-semibold text-[0.95rem] py-3.5 px-6 rounded-full border border-error/30 cursor-pointer transition-all duration-200"
+                  className="w-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-error/10 hover:bg-error/20 text-error font-semibold text-[0.9rem] py-3.5 px-4 rounded-full border border-error/30 cursor-pointer transition-all duration-200"
                 >
-                  구독 해지하기 ⚠️
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="shrink-0"
+                  >
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                  </svg>
+                  <span>구독 해지하기</span>
                 </button>
               </div>
             ) : subscription?.plan === 'MONTHLY' &&
@@ -563,7 +625,7 @@ export function PaymentModal({
                   (subscription?.status === 'ACTIVE' &&
                     subscription?.plan === 'YEARLY')
                 }
-                className={`w-full mt-auto font-semibold text-[0.95rem] py-3.5 px-6 rounded-full border-none transition-all duration-200 ${
+                className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold text-[0.9rem] py-3.5 px-4 rounded-full border-none transition-all duration-200 ${
                   hasActiveRefund ||
                   (subscription?.status === 'ACTIVE' &&
                     subscription?.plan === 'YEARLY')
@@ -571,7 +633,20 @@ export function PaymentModal({
                     : 'bg-linear-to-br from-primary-purple to-purple-500 text-white cursor-pointer shadow-[0_4px_20px_rgba(168,85,247,0.35)] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(168,85,247,0.55)] opacity-100'
                 }`}
               >
-                월간 무제한 시작하기 ⚡
+                <span>월간 무제한 시작하기</span>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0"
+                >
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
               </button>
             )}
             <p className="text-[0.72rem] text-dim mt-2.5 text-center mb-0">
@@ -604,7 +679,22 @@ export function PaymentModal({
               </div>
               <div className="flex gap-1.5 items-center">
                 <span className="text-yellow-600 dark:text-yellow-500">✓</span>
-                <span className="font-semibold">광고 제거 ✨</span>
+                <span className="inline-flex items-center gap-1 font-semibold">
+                  <span>광고 제거</span>
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="shrink-0 text-yellow-500"
+                  >
+                    <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                  </svg>
+                </span>
               </div>
             </div>
             <div className="my-[15px] flex flex-col gap-1 text-left">
@@ -634,9 +724,24 @@ export function PaymentModal({
                 <button
                   onClick={() => setCancelModalOpen(true)}
                   disabled={cancelling}
-                  className="w-full bg-error/10 hover:bg-error/20 text-error font-semibold text-[0.95rem] py-3.5 px-6 rounded-full border border-error/30 cursor-pointer transition-all duration-200"
+                  className="w-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap bg-error/10 hover:bg-error/20 text-error font-semibold text-[0.9rem] py-3.5 px-4 rounded-full border border-error/30 cursor-pointer transition-all duration-200"
                 >
-                  구독 해지하기 ⚠️
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="shrink-0"
+                  >
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                  </svg>
+                  <span>구독 해지하기</span>
                 </button>
               </div>
             ) : subscription?.plan === 'YEARLY' &&
@@ -654,13 +759,29 @@ export function PaymentModal({
               <button
                 onClick={() => handlePayment(100000, '연간 무제한 구독')}
                 disabled={purchasing || hasActiveRefund}
-                className={`w-full mt-auto font-bold text-[0.95rem] py-3.5 px-6 rounded-full border-none transition-all duration-200 ${
+                className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-bold text-[0.9rem] py-3.5 px-4 rounded-full border-none transition-all duration-200 ${
                   hasActiveRefund
                     ? 'bg-surface text-dim cursor-not-allowed shadow-none opacity-50'
                     : 'bg-linear-to-br from-yellow-500 to-yellow-600 text-slate-950 cursor-pointer shadow-[0_4px_20px_rgba(234,179,8,0.35)] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(234,179,8,0.55)] opacity-100'
                 }`}
               >
-                연간 패스로 30% 절약하기 🚀
+                <span>연간 패스로 30% 절약하기</span>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="shrink-0"
+                >
+                  <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+                  <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
+                  <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+                  <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+                </svg>
               </button>
             )}
             <p className="text-[0.72rem] text-dim mt-2.5 text-center mb-0">

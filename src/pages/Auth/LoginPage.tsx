@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { HacttoLogo } from '../../components/HacttoLogo';
 import { PasswordInput } from '../../components/PasswordInput';
+import { SEO } from '../../components/SEO';
 
 const SAVED_EMAIL_STORAGE_KEY = 'hactto-saved-email';
 
@@ -79,6 +80,7 @@ export const LoginPage: React.FC = () => {
       const isSafeFrom =
         stateFrom &&
         stateFrom.startsWith('/') &&
+        !stateFrom.startsWith('//') &&
         !stateFrom.startsWith('/login') &&
         !stateFrom.startsWith('/signup') &&
         !stateFrom.startsWith('/reset-password') &&
@@ -99,6 +101,11 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="relative flex min-h-dvh w-full flex-col justify-between bg-canvas px-4 py-6">
+      <SEO
+        title="로그인"
+        description="Hactto에 로그인하고 AI 로또 번호 추천, 맞춤형 패턴 분석, 내 보관함을 이용해 보세요."
+        canonical="https://hactto.com/login"
+      />
       {/* Top Bar */}
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between">
         <button

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
 import { CustomSelect } from '../../components/CustomSelect';
+import { SEO } from '../../components/SEO';
+import { GuestPreviewGate } from '../../components/GuestPreviewGate';
 
 interface Inquiry {
   id: string;
@@ -26,16 +27,8 @@ interface Inquiry {
 export function Support() {
   const { showAlert, checkIpStatus } = useApp();
 
-  const navigate = useNavigate();
-  const location = useLocation();
   const { isAuthenticated } = useAuth();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      navigate('/login', { replace: true, state: { from: location.pathname } });
-    }
-  }, [isAuthenticated, navigate, location.pathname]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -74,10 +67,11 @@ export function Support() {
   };
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchInquiries();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isAuthenticated]);
 
   const hasPendingRefund = inquiries.some(
     (i) =>
@@ -181,8 +175,52 @@ export function Support() {
     setExpandedId((prev) => (prev === id ? null : id));
   };
 
+  if (!isAuthenticated) {
+    return (
+      <>
+        <SEO
+          title="1:1 문의"
+          description="Hactto 서비스 이용 문의, 기능 건의 및 계정 지원을 빠르게 받아보세요."
+          canonical="https://hactto.com/support"
+        />
+        <GuestPreviewGate
+          pageKey="support"
+          badge="고객 지원 · 1:1 문의"
+          title="서비스 이용 중 궁금한 점을 빠르게 해결해 드립니다"
+          description="로그인하시면 1:1 문의 작성부터 답변 알림, 과거 문의 이력 확인까지 실시간으로 관리할 수 있습니다."
+          primaryLabel="로그인하고 문의하기"
+          highlights={[
+            {
+              badge: '일반 문의',
+              title: '기능 제안 및 오류 제보',
+              description:
+                '분석 알고리즘이나 UI 개선 의견을 남겨주시면 운영팀이 검토 후 답변합니다.',
+            },
+            {
+              badge: '실시간 알림',
+              title: '답변 등록 즉시 알림',
+              description:
+                '관리자 답변이 등록되면 상단 알림 배지로 즉시 확인할 수 있습니다.',
+            },
+            {
+              badge: '이력 관리',
+              title: '내 문의 내역 통합 조회',
+              description:
+                '접수한 문의와 처리 상태를 한 화면에서 투명하게 추적할 수 있습니다.',
+            },
+          ]}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
+      <SEO
+        title="1:1 문의"
+        description="Hactto 서비스 이용 문의, 기능 건의 및 계정 지원을 빠르게 받아보세요."
+        canonical="https://hactto.com/support"
+      />
       <div>
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-main tracking-tight m-0">
           1:1 관리자 문의하기

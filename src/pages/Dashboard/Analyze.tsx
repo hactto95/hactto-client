@@ -18,6 +18,8 @@ import {
   HistoryClockIcon,
 } from '../../components/Archive/ArchiveIcons';
 import { fetchArchive } from '../../services/archiveApi';
+import { SEO } from '../../components/SEO';
+import { LottoScanModal } from '../../components/LottoScanModal';
 import {
   normalizeComboKey,
   type ArchiveFolder,
@@ -60,10 +62,23 @@ export function Analyze() {
   const navState = location.state as {
     prefillGameA?: number[];
     prefillSourceLabel?: string;
+    scannedGames?: number[][];
+    scannedEpisode?: number | null;
   } | null;
 
   const [activeMobileGameIdx, setActiveMobileGameIdx] = useState<number>(0);
   const [selectedGames, setSelectedGames] = useState<number[][]>(() => {
+    if (
+      Array.isArray(navState?.scannedGames) &&
+      navState.scannedGames.length > 0
+    ) {
+      return Array.from({ length: 5 }, (_, idx) => {
+        const g = navState.scannedGames?.[idx];
+        return Array.isArray(g) && g.length === 6
+          ? [...g].sort((a, b) => a - b)
+          : [];
+      });
+    }
     if (
       Array.isArray(navState?.prefillGameA) &&
       navState.prefillGameA.length === 6
@@ -73,7 +88,20 @@ export function Analyze() {
     return [[], [], [], [], []];
   });
   const [gameSourceLabels, setGameSourceLabels] = useState<(string | null)[]>(
-    () => [navState?.prefillSourceLabel ?? null, null, null, null, null],
+    () => {
+      if (
+        Array.isArray(navState?.scannedGames) &&
+        navState.scannedGames.length > 0
+      ) {
+        const prefix = navState.scannedEpisode
+          ? `제 ${navState.scannedEpisode}회 QR 스캔`
+          : 'QR 용지 스캔';
+        return Array.from({ length: 5 }, (_, idx) =>
+          navState.scannedGames?.[idx]?.length === 6 ? prefix : null,
+        );
+      }
+      return [navState?.prefillSourceLabel ?? null, null, null, null, null];
+    },
   );
   const [premiumGameFlags, setPremiumGameFlags] = useState<boolean[]>([
     false,
@@ -103,6 +131,7 @@ export function Analyze() {
   const [pickerTargetIdx, setPickerTargetIdx] = useState<number | null>(null);
   const [showWinningPicker, setShowWinningPicker] = useState(false);
   const [showMyPredictionPicker, setShowMyPredictionPicker] = useState(false);
+  const [showScanModal, setShowScanModal] = useState(false);
 
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -579,18 +608,49 @@ export function Analyze() {
 
   return (
     <div className="flex flex-col">
+      <SEO
+        title="로또 예측번호 패턴 분석"
+        description="직접 선택한 6개 로또 번호(최대 5게임)의 합계·AC·홀짝·구간 밸런스 및 프리미엄 심층 패턴을 분석합니다."
+        canonical="https://hactto.com/analyze"
+      />
       {/* Page Header */}
-      <div className="mb-4">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-purple/12 border border-primary-purple/25 text-primary-purple text-xs font-bold mb-2">
-          예측 시스템 · 분석
-        </span>
-        <h1 className="m-0 text-2xl sm:text-3xl font-extrabold text-main tracking-tight">
-          예측번호 분석
-        </h1>
-        <p className="mt-1.5 mb-0 text-sm text-muted">
-          직접 번호를 선택하거나 각 게임 카드에서 이전 당첨 회차·내 예측번호를
-          불러와 분석하세요. 분석 완료 즉시 보관함에 자동 저장됩니다.
-        </p>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-purple/12 border border-primary-purple/25 text-primary-purple text-xs font-bold mb-2">
+            예측 시스템 · 분석
+          </span>
+          <h1 className="m-0 text-2xl sm:text-3xl font-extrabold text-main tracking-tight">
+            예측번호 분석
+          </h1>
+          <p className="mt-1.5 mb-0 text-sm text-muted">
+            직접 번호를 선택하거나 로또 용지 QR을 스캔해 최대 5게임을 한 번에
+            분석하세요. 분석 완료 즉시 보관함에 자동 저장됩니다.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowScanModal(true)}
+          className="btn-submit inline-flex shrink-0 cursor-pointer items-center gap-2 self-start rounded-xl px-4 py-2.5 text-xs font-bold whitespace-nowrap sm:self-auto"
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+            <path d="M14 14h3v3h-3z" />
+            <path d="M17 17h4v4h-4z" />
+          </svg>
+          <span>용지 QR 스캔으로 채우기</span>
+        </button>
       </div>
 
       {/* Main Slip Card */}
@@ -1147,6 +1207,28 @@ export function Analyze() {
         loading={archiveLoading}
         onClose={() => setShowMyPredictionPicker(false)}
         onSelect={(nums, label) => handleApplyPickedNumbers(nums, label)}
+      />
+
+      <LottoScanModal
+        isOpen={showScanModal}
+        onClose={() => setShowScanModal(false)}
+        confirmLabel="GAME A~E에 자동 입력"
+        onScanned={({ episode, games }) => {
+          const padded = Array.from({ length: 5 }, (_, idx) =>
+            games[idx] ? [...games[idx]].sort((a, b) => a - b) : [],
+          );
+          const prefix = episode ? `제 ${episode}회 QR 스캔` : 'QR 용지 스캔';
+          const labels = Array.from({ length: 5 }, (_, idx) =>
+            games[idx] ? prefix : null,
+          );
+          setSelectedGames(padded);
+          setGameSourceLabels(labels);
+          setActiveMobileGameIdx(0);
+          showAlert(
+            'success',
+            `${games.length}개 게임이 GAME A~${String.fromCharCode(64 + games.length)}에 자동 입력되었습니다.`,
+          );
+        }}
       />
 
       <PaymentModal

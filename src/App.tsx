@@ -52,6 +52,10 @@ const AnalysisCharts = lazyNamed(
   () => import('./pages/Dashboard/AnalysisCharts'),
   'AnalysisCharts',
 );
+const WeatherPatterns = lazyNamed(
+  () => import('./pages/Dashboard/WeatherPatterns'),
+  'WeatherPatterns',
+);
 const LotteryDraw = lazyNamed(
   () => import('./pages/Dashboard/LotteryDraw'),
   'LotteryDraw',
@@ -189,6 +193,7 @@ function AppContent() {
           <Route path="/ball-analysis" element={<BallAnalysis />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/analysis-charts" element={<AnalysisCharts />} />
+          <Route path="/weather-patterns" element={<WeatherPatterns />} />
           <Route path="/generate" element={<Generate />} />
           <Route path="/analyze" element={<Analyze />} />
           <Route path="/draw" element={<LotteryDraw />} />

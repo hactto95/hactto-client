@@ -561,7 +561,8 @@ body {
     0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-.dropdown-container:hover .dropdown-menu {
+.dropdown-container:hover .dropdown-menu,
+.dropdown-container:focus-within .dropdown-menu {
   opacity: 1;
   visibility: visible;
   transform: translateY(0) scale(1);

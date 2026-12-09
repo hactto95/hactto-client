@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../utils';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { PasswordInput } from '../../components/PasswordInput';
+import { SEO } from '../../components/SEO';
 
 export const VerifySignup = () => {
   const [searchParams] = useSearchParams();
@@ -117,6 +118,7 @@ export const VerifySignup = () => {
 
   return (
     <div className="relative flex min-h-dvh w-full flex-col justify-between bg-canvas px-4 py-6">
+      <SEO title="회원가입 인증" noIndex />
       <div className="mx-auto flex w-full max-w-6xl items-center justify-end">
         <ThemeToggle />
       </div>

@@ -9,6 +9,10 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { SEO } from '../../components/SEO';
+import { GuestPreviewGate } from '../../components/GuestPreviewGate';
+import { LottoScanModal } from '../../components/LottoScanModal';
+import { CustomSelect } from '../../components/CustomSelect';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
 import { PremiumInsightCard } from '../../components/PremiumInsightCard';
@@ -24,6 +28,7 @@ import {
 import { ArchiveListItem } from '../../components/Archive/ArchiveListItem';
 import { FolderAssignPopover } from '../../components/Archive/FolderAssignPopover';
 import { ArchiveBadge } from '../../components/Archive/ArchiveBadge';
+import { ArchiveSummaryStrip } from '../../components/Archive/ArchiveSummaryStrip';
 import {
   ArchiveBoxIcon,
   CloseIcon,
@@ -41,6 +46,7 @@ import {
   deletePersonalArchiveItem,
   fetchArchive,
   fetchArchiveItemDetail,
+  importScannedGamesToArchive,
   syncItemFolders,
   updateArchiveFolder,
   updateItemAlias,
@@ -80,6 +86,47 @@ export function History() {
     algorithm: null,
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<
+    | 'CUSTOM'
+    | 'CREATED_DESC'
+    | 'CREATED_ASC'
+    | 'EPISODE_DESC'
+    | 'EPISODE_ASC'
+    | 'RANK_ASC'
+    | 'TITLE_ASC'
+  >(() => {
+    try {
+      const saved = localStorage.getItem('hactto-archive-sort');
+      if (
+        saved === 'CUSTOM' ||
+        saved === 'CREATED_DESC' ||
+        saved === 'CREATED_ASC' ||
+        saved === 'EPISODE_DESC' ||
+        saved === 'EPISODE_ASC' ||
+        saved === 'RANK_ASC' ||
+        saved === 'TITLE_ASC'
+      ) {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'CREATED_DESC';
+  });
+  const [customOrder, setCustomOrder] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('hactto-archive-custom-order');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [draggingItemKey, setDraggingItemKey] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    itemKey: string;
+    position: 'above' | 'below';
+  } | null>(null);
 
   // Desktop 1280px collapsible sidebars + Mobile drawers
   const [showLeftPanel, setShowLeftPanel] = useState(true);
@@ -106,6 +153,7 @@ export function History() {
   );
   const [detailData, setDetailData] = useState<ArchiveItemDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [showScanModal, setShowScanModal] = useState(false);
 
   const loadArchive = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -128,14 +176,13 @@ export function History() {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      navigate('/login');
       return;
     }
     const timer = window.setTimeout(() => {
       void loadArchive();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [isAuthenticated, navigate, loadArchive]);
+  }, [isAuthenticated, loadArchive]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -185,7 +232,7 @@ export function History() {
   // Final filtered items (Left Custom Folder ∩ Right System Filters ∩ Search)
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return folderScopedItems.filter((item) => {
+    const matched = folderScopedItems.filter((item) => {
       if (
         systemFilters.episode !== null &&
         item.episode !== systemFilters.episode
@@ -225,7 +272,61 @@ export function History() {
       }
       return true;
     });
-  }, [folderScopedItems, systemFilters, searchQuery]);
+
+    const rankWeight = (item: ArchiveItemSummary) => {
+      if (!item.matchResult) return 99;
+      if (item.matchResult.rank === 0) return 50;
+      return item.matchResult.rank;
+    };
+
+    const customIndexMap = new Map<string, number>();
+    customOrder.forEach((key, idx) => customIndexMap.set(key, idx));
+
+    return [...matched].sort((a, b) => {
+      switch (sortOrder) {
+        case 'CUSTOM': {
+          const ai = customIndexMap.get(a.itemKey);
+          const bi = customIndexMap.get(b.itemKey);
+          if (ai !== undefined && bi !== undefined) return ai - bi;
+          if (ai !== undefined) return -1;
+          if (bi !== undefined) return 1;
+          return (
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        }
+        case 'CREATED_ASC':
+          return (
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+        case 'EPISODE_DESC':
+          return (
+            b.episode - a.episode ||
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        case 'EPISODE_ASC':
+          return (
+            a.episode - b.episode ||
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+        case 'RANK_ASC':
+          return (
+            rankWeight(a) - rankWeight(b) ||
+            b.episode - a.episode ||
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        case 'TITLE_ASC': {
+          const aTitle = (a.alias || getArchiveDefaultTitle(a)).toLowerCase();
+          const bTitle = (b.alias || getArchiveDefaultTitle(b)).toLowerCase();
+          return aTitle.localeCompare(bTitle, 'ko');
+        }
+        case 'CREATED_DESC':
+        default:
+          return (
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+      }
+    });
+  }, [folderScopedItems, systemFilters, searchQuery, sortOrder, customOrder]);
 
   // 1:N bidirectional link map between ALGORITHM (생성) and PERSONAL (분석) by normalized 6 numbers
   const { linkedAlgosByKey, linkedPersonalsByKey } = useMemo(() => {
@@ -461,7 +562,8 @@ export function History() {
       'application/x-hactto-archive',
       JSON.stringify(dragItems),
     );
-    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.effectAllowed = 'copyMove';
+    setDraggingItemKey(item.itemKey);
 
     // Minimal drag ghost pill (only badge/count + short title)
     const ghost = document.createElement('div');
@@ -495,6 +597,73 @@ export function History() {
     document.body.appendChild(ghost);
     e.dataTransfer.setDragImage(ghost, 14, 14);
     requestAnimationFrame(() => ghost.remove());
+  };
+
+  const handleDragOverItem = (
+    e: React.DragEvent,
+    targetItem: ArchiveItemSummary,
+    position: 'above' | 'below',
+  ) => {
+    if (!draggingItemKey || draggingItemKey === targetItem.itemKey) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDropTarget((prev) =>
+      prev?.itemKey === targetItem.itemKey && prev.position === position
+        ? prev
+        : { itemKey: targetItem.itemKey, position },
+    );
+  };
+
+  const handleDragLeaveItem = (targetItem: ArchiveItemSummary) => {
+    setDropTarget((prev) =>
+      prev?.itemKey === targetItem.itemKey ? null : prev,
+    );
+  };
+
+  const handleDropOnItem = (
+    e: React.DragEvent,
+    targetItem: ArchiveItemSummary,
+    position: 'above' | 'below',
+  ) => {
+    e.preventDefault();
+    const sourceKey = draggingItemKey;
+    setDraggingItemKey(null);
+    setDropTarget(null);
+
+    if (!sourceKey || sourceKey === targetItem.itemKey) return;
+
+    const visibleKeys = filteredItems.map((i) => i.itemKey);
+    const visibleSet = new Set(visibleKeys);
+    const hiddenKeys = items
+      .map((i) => i.itemKey)
+      .filter((k) => !visibleSet.has(k));
+    const merged = [...visibleKeys, ...hiddenKeys];
+
+    const fromIdx = merged.indexOf(sourceKey);
+    if (fromIdx === -1) return;
+    merged.splice(fromIdx, 1);
+
+    const targetIdx = merged.indexOf(targetItem.itemKey);
+    if (targetIdx === -1) return;
+    const insertIdx = position === 'below' ? targetIdx + 1 : targetIdx;
+    merged.splice(insertIdx, 0, sourceKey);
+
+    setCustomOrder(merged);
+    setSortOrder('CUSTOM');
+    try {
+      localStorage.setItem(
+        'hactto-archive-custom-order',
+        JSON.stringify(merged),
+      );
+      localStorage.setItem('hactto-archive-sort', 'CUSTOM');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleDragEndItem = () => {
+    setDraggingItemKey(null);
+    setDropTarget(null);
   };
 
   const handleDropItemsToFolder = async (
@@ -646,8 +815,52 @@ export function History() {
           ? 'xl:grid-cols-[minmax(0,1fr)_196px]'
           : 'xl:grid-cols-1';
 
+  if (!isAuthenticated) {
+    return (
+      <>
+        <SEO
+          title="내 예측번호 보관함"
+          description="AI 예측번호와 직접 분석한 로또 조합을 커스텀 폴더로 정리하고 회차별 당첨 이력을 관리하세요."
+          canonical="https://hactto.com/history"
+        />
+        <GuestPreviewGate
+          pageKey="history"
+          badge="보관함 · 아카이빙"
+          title="내 예측번호와 당첨 이력을 한곳에 정리하세요"
+          description="AI 추천 조합과 직접 분석한 번호를 회차별·알고리즘별·커스텀 폴더로 체계적으로 보관하고, 추첨 후 자동 채점 결과를 바로 확인할 수 있습니다."
+          primaryLabel="로그인하고 내 보관함 열기"
+          highlights={[
+            {
+              badge: '폴더 관리',
+              title: '커스텀 다중 폴더 정리',
+              description:
+                '전략별·회차별로 나만의 폴더를 만들고 드래그 앤 드롭으로 조합을 분류할 수 있습니다.',
+            },
+            {
+              badge: '자동 채점',
+              title: '회차별 당첨 등수 추적',
+              description:
+                '매주 추첨 결과와 보관된 조합을 자동 대조해 일치 번호와 등수를 한눈에 확인합니다.',
+            },
+            {
+              badge: '빠른 활용',
+              title: '원클릭 복사 & CSV 내보내기',
+              description:
+                '저장한 번호 조합을 즉시 복사하거나 CSV로 다운로드해 개인 기록으로 보관하세요.',
+            },
+          ]}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col">
+      <SEO
+        title="내 예측번호 보관함"
+        description="AI 예측번호와 직접 분석한 로또 조합을 커스텀 폴더로 정리하고 회차별 당첨 이력을 관리하세요."
+        canonical="https://hactto.com/history"
+      />
       {/* Header */}
       <div className="mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -666,6 +879,13 @@ export function History() {
 
         {/* Desktop Sidebar Toggles */}
         <div className="hidden xl:flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowScanModal(true)}
+            className="btn-submit inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap"
+          >
+            <span>QR 용지 스캔 등록</span>
+          </button>
           <button
             type="button"
             onClick={() => setShowLeftPanel((v) => !v)}
@@ -696,6 +916,13 @@ export function History() {
         <div className="flex xl:hidden items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowScanModal(true)}
+            className="btn-submit inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap"
+          >
+            <span>QR 스캔</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setMobileDrawer('FOLDERS')}
             className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-surface border border-glass-border text-xs font-bold text-main cursor-pointer"
           >
@@ -717,6 +944,14 @@ export function History() {
           </button>
         </div>
       </div>
+
+      {/* Positive-Framed Archive Summary Strip */}
+      <ArchiveSummaryStrip
+        items={items}
+        onFilterEpisode={(ep) =>
+          setSystemFilters((prev) => ({ ...prev, episode: ep }))
+        }
+      />
 
       {/* 3-Column Archiving Workspace */}
       <div className={`grid grid-cols-1 ${gridColsClass} gap-4 items-start`}>
@@ -756,6 +991,30 @@ export function History() {
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface border border-glass-border text-xs sm:text-sm text-main placeholder:text-dim focus:outline-none focus:border-primary-cyan"
                 />
               </div>
+              <CustomSelect
+                value={sortOrder}
+                onChange={(val) => {
+                  const next = val as typeof sortOrder;
+                  setSortOrder(next);
+                  try {
+                    localStorage.setItem('hactto-archive-sort', next);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                align="right"
+                minWidth={155}
+                buttonClassName="h-9 py-1.5 px-3 text-xs font-bold rounded-xl"
+                options={[
+                  { value: 'CUSTOM', label: '직접 정렬 (드래그)' },
+                  { value: 'CREATED_DESC', label: '최신 등록순' },
+                  { value: 'CREATED_ASC', label: '오래된 등록순' },
+                  { value: 'EPISODE_DESC', label: '최신 회차순' },
+                  { value: 'EPISODE_ASC', label: '오래된 회차순' },
+                  { value: 'RANK_ASC', label: '높은 당첨 등수순' },
+                  { value: 'TITLE_ASC', label: '별칭 가나다순' },
+                ]}
+              />
               <span className="px-2.5 py-1.5 rounded-xl bg-surface border border-glass-border text-xs font-bold text-muted tabular-nums shrink-0">
                 {filteredItems.length}건
               </span>
@@ -991,6 +1250,15 @@ export function History() {
                     onSaveAlias={handleSaveAlias}
                     onDeletePersonal={handleDeletePersonal}
                     onDragStartItem={handleDragStartItem}
+                    onDragOverItem={handleDragOverItem}
+                    onDragLeaveItem={handleDragLeaveItem}
+                    onDropOnItem={handleDropOnItem}
+                    onDragEndItem={handleDragEndItem}
+                    dropIndicator={
+                      dropTarget?.itemKey === item.itemKey
+                        ? dropTarget.position
+                        : null
+                    }
                   />
                 );
               })}
@@ -1115,6 +1383,7 @@ export function History() {
                     <ArchiveBadge
                       itemType={detailTarget.itemType}
                       isPremium={detailTarget.isPremium}
+                      isScanned={detailTarget.isScanned}
                     />
                     <h3 className="m-0 text-base sm:text-lg font-bold text-main truncate">
                       {detailTarget.alias ||
@@ -1269,6 +1538,45 @@ export function History() {
           </div>,
           document.body,
         )}
+      <LottoScanModal
+        isOpen={showScanModal}
+        onClose={() => setShowScanModal(false)}
+        confirmLabel="보관함에 바로 저장 (무료)"
+        onScanned={async ({ episode, games }) => {
+          try {
+            const activeFolderId =
+              typeof selectedFolder === 'number' ? selectedFolder : null;
+            const res = await importScannedGamesToArchive({
+              episode,
+              games,
+              folderId: activeFolderId,
+            });
+            await loadArchive();
+            if (res.savedCount > 0) {
+              const dupNote =
+                res.skippedDuplicates > 0
+                  ? ` (중복 ${res.skippedDuplicates}게임 제외)`
+                  : '';
+              showAlert(
+                'success',
+                `제 ${res.episode}회 ${res.savedCount}개 게임이 HON 소모 없이 보관함에 저장되었습니다.${dupNote}`,
+              );
+            } else {
+              showAlert(
+                'error',
+                '선택한 게임들이 이미 해당 회차 보관함에 등록되어 있습니다.',
+              );
+            }
+          } catch (err) {
+            showAlert(
+              'error',
+              err instanceof Error
+                ? err.message
+                : '스캔 번호를 보관함에 저장하지 못했습니다.',
+            );
+          }
+        }}
+      />
     </div>
   );
 }
