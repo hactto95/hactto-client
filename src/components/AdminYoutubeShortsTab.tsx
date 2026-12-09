@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '../utils';
 import { useApp } from '../context/AppContext';
 import { HacttoShortsPlayer } from '../remotion/HacttoShortsPlayer';
+import { ShortsThumbnailCanvas } from '../remotion/components/ShortsThumbnailCanvas';
 import {
   isTriviaDayType,
   type ShortsDayType,
   type ShortsManifest,
   type ShortsSceneManifest,
+  type ShortsThumbnailConfig,
   type YoutubeShortsJobRecord,
 } from '../remotion/types/shorts-manifest.types';
 
@@ -282,11 +284,18 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
   const [savingEdits, setSavingEdits] = useState(false);
   const [regenerateTtsOnSave, setRegenerateTtsOnSave] = useState(false);
   const [dispatchingId, setDispatchingId] = useState<string | null>(null);
+  const [replacingThumbnailId, setReplacingThumbnailId] = useState<
+    string | null
+  >(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editThumbnail, setEditThumbnail] = useState<ShortsThumbnailConfig>({});
   const [editManifest, setEditManifest] = useState<ShortsManifest | null>(null);
+  const [editorModalTab, setEditorModalTab] = useState<
+    'META_THUMBNAIL' | 'SCRIPT_SCENES' | null
+  >(null);
   const [voicePresets, setVoicePresets] = useState<
     Array<{
       id: string;
@@ -404,6 +413,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
         setSelectedJob(detail);
         setEditTitle(detail.title || '');
         setEditDescription(detail.description || '');
+        setEditThumbnail(detail.manifest?.thumbnail || {});
         setEditManifest(detail.manifest || null);
         setSelectedTtsVoice(detail.manifest?.ttsVoice || 'ko-KR-Neural2-C');
         setActiveSceneId(detail.manifest?.scenes?.[0]?.id || null);
@@ -435,6 +445,17 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
     void fetchVoicePresets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!editorModalTab) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditorModalTab(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editorModalTab]);
 
   const handleGenerateShorts = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -568,6 +589,23 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
     }));
   };
 
+  const buildThumbnailPayload = (): ShortsThumbnailConfig | null => {
+    const cleaned: ShortsThumbnailConfig = {};
+    if (editThumbnail.headline?.trim()) {
+      cleaned.headline = editThumbnail.headline.trim();
+    }
+    if (editThumbnail.highlightKeyword?.trim()) {
+      cleaned.highlightKeyword = editThumbnail.highlightKeyword.trim();
+    }
+    if (editThumbnail.topBadge?.trim()) {
+      cleaned.topBadge = editThumbnail.topBadge.trim();
+    }
+    if (editThumbnail.subCaption?.trim()) {
+      cleaned.subCaption = editThumbnail.subCaption.trim();
+    }
+    return Object.keys(cleaned).length > 0 ? cleaned : null;
+  };
+
   const handleSaveEdits = async () => {
     if (!selectedJob || !editManifest) return;
     setSavingEdits(true);
@@ -586,6 +624,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
             recommendation: editManifest.recommendation,
             review: editManifest.review,
             weather: editManifest.weather,
+            thumbnail: buildThumbnailPayload(),
             scenes: editManifest.scenes.map((s) => ({
               id: s.id,
               subtitle: s.subtitle,
@@ -605,11 +644,12 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       setSelectedJob(updated);
       if (updated.manifest) {
         setEditManifest(updated.manifest);
+        setEditThumbnail(updated.manifest.thumbnail || {});
         setSelectedTtsVoice(updated.manifest.ttsVoice || 'ko-KR-Neural2-C');
       }
       showAlert(
         'success',
-        '씬 프레임, 화면 카드 텍스트 및 자막 수정이 저장되었습니다.',
+        '제목·썸네일 설정, 씬 프레임 및 자막 수정이 저장되었습니다.',
       );
       await fetchShortsJobs();
     } catch (err: unknown) {
@@ -619,6 +659,70 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       );
     } finally {
       setSavingEdits(false);
+    }
+  };
+
+  const handleReplaceThumbnail = async () => {
+    if (!selectedJob || !editManifest) return;
+    if (!selectedJob.youtubeVideoId) {
+      showAlert(
+        'error',
+        'YouTube에 업로드 완료된 영상만 썸네일을 교체할 수 있습니다.',
+      );
+      return;
+    }
+
+    setReplacingThumbnailId(selectedJob.id);
+    try {
+      // 1. 먼저 현재 제목 및 썸네일 문구 수정사항을 DB에 저장해 워커가 최신 상태를 렌더링하도록 보장
+      const saveRes = await fetch(
+        appendAuth(`${API_BASE_URL}/manager/youtube-shorts/${selectedJob.id}`),
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: editTitle,
+            description: editDescription,
+            thumbnail: buildThumbnailPayload(),
+          }),
+        },
+      );
+      const saveData = await saveRes.json();
+      if (!saveRes.ok) {
+        throw new Error(
+          saveData.message || '썸네일 교체 전 수정사항 저장에 실패했습니다.',
+        );
+      }
+
+      // 2. GitHub Actions thumbnail_only 워커 디스패치
+      const res = await fetch(
+        appendAuth(
+          `${API_BASE_URL}/manager/youtube-shorts/${selectedJob.id}/thumbnail-replace`,
+        ),
+        { method: 'POST' },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          data.message || '썸네일 교체 워커 호출에 실패했습니다.',
+        );
+      }
+      const result = data.data || data;
+      showAlert(
+        'success',
+        result.message ||
+          '썸네일 단독 교체 워커가 시작되었습니다. (약 40~60초 후 YouTube에 반영됩니다)',
+      );
+      await handleSelectJob(selectedJob.id);
+    } catch (err: unknown) {
+      showAlert(
+        'error',
+        err instanceof Error
+          ? err.message
+          : '썸네일 교체 요청 중 오류가 발생했습니다.',
+      );
+    } finally {
+      setReplacingThumbnailId(null);
     }
   };
 
@@ -820,845 +924,1301 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
         </form>
       </div>
 
-      {/* 하단 2단 레이아웃: 좌측 목록 & 씬/프레임/카드 편집 / 우측 실시간 9:16 프리뷰 플레이어 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* 좌측 (7칸): 에피소드 목록 + 선택된 에피소드 편집 */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
-          {/* 에피소드 목록 */}
-          <div className="bg-surface p-3.5 rounded-[10px] border border-glass-border">
-            <div className="flex flex-wrap justify-between items-center gap-2 mb-2.5">
-              <h5 className="text-[0.88rem] font-bold text-main m-0">
-                생성된 YouTube 숏츠 에피소드 ({filteredJobs.length} /{' '}
-                {jobs.length}건)
-              </h5>
+      {/* 에피소드 목록 (풀폭) */}
+      <div className="bg-surface p-3.5 rounded-[10px] border border-glass-border">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-2.5">
+          <h5 className="text-[0.88rem] font-bold text-main m-0">
+            생성된 YouTube 숏츠 에피소드 ({filteredJobs.length} / {jobs.length}
+            건)
+          </h5>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* 회차별 커스텀 드롭다운 */}
-                <ShortsFilterDropdown
-                  value={filterEpisode}
-                  minWidth={116}
-                  onChange={(val) => setFilterEpisode(val)}
-                  options={[
-                    { value: 'ALL', label: '전체 회차' },
-                    ...availableEpisodes.map((ep) => ({
-                      value: String(ep),
-                      label: `제 ${ep}회`,
-                    })),
-                  ]}
-                />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* 회차별 커스텀 드롭다운 */}
+            <ShortsFilterDropdown
+              value={filterEpisode}
+              minWidth={116}
+              onChange={(val) => setFilterEpisode(val)}
+              options={[
+                { value: 'ALL', label: '전체 회차' },
+                ...availableEpisodes.map((ep) => ({
+                  value: String(ep),
+                  label: `제 ${ep}회`,
+                })),
+              ]}
+            />
 
-                {/* 업로드 여부별 커스텀 드롭다운 */}
-                <ShortsFilterDropdown
-                  value={filterUploadStatus}
-                  minWidth={146}
-                  onChange={(val) =>
-                    setFilterUploadStatus(
-                      val as 'ALL' | 'UNUPLOADED' | 'UPLOADED' | 'FAILED',
-                    )
-                  }
-                  options={[
-                    { value: 'ALL', label: '전체 상태' },
-                    { value: 'UNUPLOADED', label: '미업로드 (검수 대기)' },
-                    { value: 'UPLOADED', label: '업로드 완료' },
-                    { value: 'FAILED', label: '오류 발생' },
-                  ]}
-                />
+            {/* 업로드 여부별 커스텀 드롭다운 */}
+            <ShortsFilterDropdown
+              value={filterUploadStatus}
+              minWidth={146}
+              onChange={(val) =>
+                setFilterUploadStatus(
+                  val as 'ALL' | 'UNUPLOADED' | 'UPLOADED' | 'FAILED',
+                )
+              }
+              options={[
+                { value: 'ALL', label: '전체 상태' },
+                { value: 'UNUPLOADED', label: '미업로드 (검수 대기)' },
+                { value: 'UPLOADED', label: '업로드 완료' },
+                { value: 'FAILED', label: '오류 발생' },
+              ]}
+            />
 
+            <button
+              type="button"
+              onClick={fetchShortsJobs}
+              disabled={loadingList}
+              className="h-7 text-xs text-primary-cyan bg-transparent border border-primary-cyan/30 rounded-lg px-2.5 cursor-pointer hover:bg-primary-cyan/10 whitespace-nowrap"
+            >
+              {loadingList ? '새로고침 중...' : '새로고침'}
+            </button>
+          </div>
+        </div>
+
+        {filteredJobs.length === 0 ? (
+          <p className="text-xs text-dim text-center py-6 m-0">
+            {jobs.length === 0
+              ? '아직 생성된 YouTube 숏츠 에피소드가 없습니다. 위에서 [AI 숏츠 에피소드 즉시 생성]을 눌러보세요!'
+              : '선택한 필터(회차/업로드 상태)에 해당하는 에피소드가 없습니다.'}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto pr-1">
+            {filteredJobs.map((job) => {
+              const dayMeta = DAY_TYPE_LABELS[job.dayType];
+              const stMeta =
+                STATUS_LABELS[job.status] || STATUS_LABELS.READY_FOR_REVIEW;
+              const isSelected = selectedJob?.id === job.id;
+
+              return (
+                <div
+                  key={job.id}
+                  onClick={() => handleSelectJob(job.id)}
+                  className={`p-2.5 rounded-lg border transition cursor-pointer flex items-center justify-between gap-2 ${
+                    isSelected
+                      ? 'bg-indigo-950/60 border-primary-cyan'
+                      : 'bg-slate-900/50 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200">
+                        제 {job.episode}회
+                      </span>
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded ${dayMeta?.badgeClass || ''}`}
+                      >
+                        {dayMeta?.label || job.dayType}
+                      </span>
+                      {isTriviaDayType(job.dayType) && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800/90 text-amber-300 border border-amber-400/30">
+                          {job.triviaCycle || 1}번째 순회
+                          {job.triviaId ? ` · ${job.triviaId}` : ''}
+                        </span>
+                      )}
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded ${stMeta.className}`}
+                      >
+                        {stMeta.text}
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-white truncate">
+                      {job.title}
+                    </div>
+                    {job.errorMessage && (
+                      <div className="text-[11px] text-rose-400 truncate mt-0.5">
+                        오류: {job.errorMessage}
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    className="flex items-center gap-1.5 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {job.dayType === 'FRI_PREMIUM_ANALYSIS' &&
+                      (() => {
+                        const linkedMorning = jobs.find(
+                          (j) =>
+                            (job.sourceJobId && j.id === job.sourceJobId) ||
+                            (j.episode === job.episode &&
+                              j.dayType === 'FRI_RECOMMEND' &&
+                              Boolean(j.youtubeVideoId)),
+                        );
+                        if (!linkedMorning?.youtubeVideoId) {
+                          return (
+                            <span className="px-2 py-1 rounded bg-slate-800 text-slate-400 text-[10px] font-semibold whitespace-nowrap">
+                              07시 미업로드
+                            </span>
+                          );
+                        }
+                        const morningUrl = `https://youtube.com/shorts/${linkedMorning.youtubeVideoId}`;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard
+                                ?.writeText(morningUrl)
+                                .then(() =>
+                                  showAlert(
+                                    'success',
+                                    '금요일 07시 영상 링크를 복사했습니다. YouTube Studio 관련 동영상에 붙여넣으세요.',
+                                  ),
+                                )
+                                .catch(() =>
+                                  showAlert(
+                                    'error',
+                                    '클립보드 복사에 실패했습니다.',
+                                  ),
+                                );
+                            }}
+                            className="px-2 py-1 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[11px] font-bold cursor-pointer hover:bg-amber-500/30 whitespace-nowrap"
+                          >
+                            07시 링크 복사
+                          </button>
+                        );
+                      })()}
+                    {job.youtubeVideoId && (
+                      <a
+                        href={`https://www.youtube.com/shorts/${job.youtubeVideoId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px] font-bold no-underline hover:bg-rose-500 whitespace-nowrap"
+                      >
+                        YouTube 보기
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      disabled={
+                        dispatchingId === job.id || job.status === 'RENDERING'
+                      }
+                      onClick={() => handleDispatchUpload(job.id)}
+                      className="px-2.5 py-1 rounded bg-primary-purple text-white text-[11px] font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {dispatchingId === job.id
+                        ? '호출 중...'
+                        : job.status === 'UPLOADED'
+                          ? '재업로드'
+                          : 'YouTube 업로드'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingId === job.id}
+                      onClick={() => handleDeleteJob(job.id, job.title)}
+                      className="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold cursor-pointer hover:bg-rose-500/30 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {deletingId === job.id ? '삭제 중...' : '삭제'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* 메인 프리뷰 스테이지: 썸네일 미리보기 + 9:16 실시간 영상 프리뷰 중심 */}
+      <div className="bg-surface p-4 rounded-[10px] border border-glass-border flex flex-col gap-4">
+        {loadingDetail ? (
+          <div className="py-16 text-center text-xs text-dim">
+            프리뷰 매니페스트 로딩 중...
+          </div>
+        ) : selectedJob && editManifest ? (
+          <>
+            {/* 상단 에피소드 요약 & 모달 편집 / 업로드 액션 바 */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200">
+                    제 {selectedJob.episode}회
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded ${
+                      DAY_TYPE_LABELS[selectedJob.dayType]?.badgeClass || ''
+                    }`}
+                  >
+                    {DAY_TYPE_LABELS[selectedJob.dayType]?.label ||
+                      selectedJob.dayType}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded ${
+                      (
+                        STATUS_LABELS[selectedJob.status] ||
+                        STATUS_LABELS.READY_FOR_REVIEW
+                      ).className
+                    }`}
+                  >
+                    {
+                      (
+                        STATUS_LABELS[selectedJob.status] ||
+                        STATUS_LABELS.READY_FOR_REVIEW
+                      ).text
+                    }
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-mono">
+                    총 {(editManifest.totalFrames / 30).toFixed(1)}초 (
+                    {editManifest.totalFrames}f)
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-white truncate">
+                  {editTitle || selectedJob.title}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={fetchShortsJobs}
-                  disabled={loadingList}
-                  className="h-7 text-xs text-primary-cyan bg-transparent border border-primary-cyan/30 rounded-lg px-2.5 cursor-pointer hover:bg-primary-cyan/10 whitespace-nowrap"
+                  onClick={() => setEditorModalTab('META_THUMBNAIL')}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-cyan-300 border border-cyan-500/40 hover:bg-slate-700 cursor-pointer whitespace-nowrap"
                 >
-                  {loadingList ? '새로고침 중...' : '새로고침'}
+                  제목 · 썸네일 편집
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorModalTab('SCRIPT_SCENES')}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-indigo-300 border border-indigo-500/40 hover:bg-slate-700 cursor-pointer whitespace-nowrap"
+                >
+                  대본 · 씬 · 카드 편집
+                </button>
+                {selectedJob.youtubeVideoId ? (
+                  <button
+                    type="button"
+                    disabled={
+                      replacingThumbnailId === selectedJob.id ||
+                      editManifest.thumbnailSync?.status === 'SYNCING'
+                    }
+                    onClick={handleReplaceThumbnail}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-none hover:brightness-110 disabled:opacity-50 cursor-pointer shadow whitespace-nowrap"
+                  >
+                    {replacingThumbnailId === selectedJob.id ||
+                    editManifest.thumbnailSync?.status === 'SYNCING'
+                      ? '썸네일 교체 중...'
+                      : '이 썸네일로 YouTube 즉시 교체'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={dispatchingId === selectedJob.id}
+                    onClick={() => handleDispatchUpload(selectedJob.id)}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-primary-purple text-white border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {dispatchingId === selectedJob.id
+                      ? '워커 호출 중...'
+                      : '검수 승인 & YouTube 업로드 실행'}
+                  </button>
+                )}
               </div>
             </div>
 
-            {filteredJobs.length === 0 ? (
-              <p className="text-xs text-dim text-center py-6 m-0">
-                {jobs.length === 0
-                  ? '아직 생성된 YouTube 숏츠 에피소드가 없습니다. 위에서 [AI 숏츠 에피소드 즉시 생성]을 눌러보세요!'
-                  : '선택한 필터(회차/업로드 상태)에 해당하는 에피소드가 없습니다.'}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto pr-1">
-                {filteredJobs.map((job) => {
-                  const dayMeta = DAY_TYPE_LABELS[job.dayType];
-                  const stMeta =
-                    STATUS_LABELS[job.status] || STATUS_LABELS.READY_FOR_REVIEW;
-                  const isSelected = selectedJob?.id === job.id;
-
-                  return (
-                    <div
-                      key={job.id}
-                      onClick={() => handleSelectJob(job.id)}
-                      className={`p-2.5 rounded-lg border transition cursor-pointer flex items-center justify-between gap-2 ${
-                        isSelected
-                          ? 'bg-indigo-950/60 border-primary-cyan'
-                          : 'bg-slate-900/50 border-slate-800 hover:border-slate-700'
-                      }`}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200">
-                            제 {job.episode}회
-                          </span>
-                          <span
-                            className={`text-[11px] font-bold px-2 py-0.5 rounded ${dayMeta?.badgeClass || ''}`}
-                          >
-                            {dayMeta?.label || job.dayType}
-                          </span>
-                          {isTriviaDayType(job.dayType) && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800/90 text-amber-300 border border-amber-400/30">
-                              {job.triviaCycle || 1}번째 순회
-                              {job.triviaId ? ` · ${job.triviaId}` : ''}
-                            </span>
-                          )}
-                          <span
-                            className={`text-[11px] font-bold px-2 py-0.5 rounded ${stMeta.className}`}
-                          >
-                            {stMeta.text}
-                          </span>
-                        </div>
-                        <div className="text-xs font-bold text-white truncate">
-                          {job.title}
-                        </div>
-                        {job.errorMessage && (
-                          <div className="text-[11px] text-rose-400 truncate mt-0.5">
-                            오류: {job.errorMessage}
-                          </div>
-                        )}
-                      </div>
-
-                      <div
-                        className="flex items-center gap-1.5 shrink-0"
-                        onClick={(e) => e.stopPropagation()}
+            {/* 2단 메인 프리뷰: 좌측 커스텀 썸네일 / 우측 9:16 실시간 영상 플레이어 */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+              {/* 좌측 (6칸): 커스텀 썸네일 미리보기 */}
+              <div className="xl:col-span-6 p-4 rounded-xl bg-slate-900/65 border border-cyan-500/25 flex flex-col items-center gap-3">
+                <div className="w-full flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-cyan-300">
+                      커스텀 썸네일 미리보기 (1080×1920)
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      실제 YouTube에 업로드될 전용 썸네일과 모바일 피드 가독성
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {editManifest.thumbnailSync && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                          editManifest.thumbnailSync.status === 'APPLIED'
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                            : editManifest.thumbnailSync.status === 'SYNCING'
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                              : editManifest.thumbnailSync.status === 'FAILED'
+                                ? 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+                                : 'bg-slate-800 text-slate-300 border-slate-700'
+                        }`}
                       >
-                        {job.dayType === 'FRI_PREMIUM_ANALYSIS' &&
-                          (() => {
-                            const linkedMorning = jobs.find(
-                              (j) =>
-                                (job.sourceJobId && j.id === job.sourceJobId) ||
-                                (j.episode === job.episode &&
-                                  j.dayType === 'FRI_RECOMMEND' &&
-                                  Boolean(j.youtubeVideoId)),
-                            );
-                            if (!linkedMorning?.youtubeVideoId) {
-                              return (
-                                <span className="px-2 py-1 rounded bg-slate-800 text-slate-400 text-[10px] font-semibold whitespace-nowrap">
-                                  07시 미업로드
-                                </span>
-                              );
-                            }
-                            const morningUrl = `https://youtube.com/shorts/${linkedMorning.youtubeVideoId}`;
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard
-                                    ?.writeText(morningUrl)
-                                    .then(() =>
-                                      showAlert(
-                                        'success',
-                                        '금요일 07시 영상 링크를 복사했습니다. YouTube Studio 관련 동영상에 붙여넣으세요.',
-                                      ),
-                                    )
-                                    .catch(() =>
-                                      showAlert(
-                                        'error',
-                                        '클립보드 복사에 실패했습니다.',
-                                      ),
-                                    );
-                                }}
-                                className="px-2 py-1 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[11px] font-bold cursor-pointer hover:bg-amber-500/30 whitespace-nowrap"
-                              >
-                                07시 링크 복사
-                              </button>
-                            );
-                          })()}
-                        {job.youtubeVideoId && (
-                          <a
-                            href={`https://www.youtube.com/shorts/${job.youtubeVideoId}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px] font-bold no-underline hover:bg-rose-500 whitespace-nowrap"
-                          >
-                            YouTube 보기
-                          </a>
-                        )}
-                        <button
-                          type="button"
-                          disabled={
-                            dispatchingId === job.id ||
-                            job.status === 'RENDERING'
-                          }
-                          onClick={() => handleDispatchUpload(job.id)}
-                          className="px-2.5 py-1 rounded bg-primary-purple text-white text-[11px] font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-                        >
-                          {dispatchingId === job.id
-                            ? '호출 중...'
-                            : job.status === 'UPLOADED'
-                              ? '재업로드'
-                              : 'YouTube 업로드'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deletingId === job.id}
-                          onClick={() => handleDeleteJob(job.id, job.title)}
-                          className="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold cursor-pointer hover:bg-rose-500/30 disabled:opacity-50 whitespace-nowrap"
-                        >
-                          {deletingId === job.id ? '삭제 중...' : '삭제'}
-                        </button>
+                        썸네일: {editManifest.thumbnailSync.status}
+                      </span>
+                    )}
+                    {editManifest.thumbnailSync?.status === 'SYNCING' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectJob(selectedJob.id)}
+                        className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-amber-300 border border-amber-400/40 hover:bg-slate-700 cursor-pointer"
+                      >
+                        새로고침
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {editManifest.thumbnailSync?.status === 'FAILED' &&
+                  editManifest.thumbnailSync.error && (
+                    <div className="w-full text-[11px] text-rose-300 bg-rose-950/50 border border-rose-500/40 rounded px-2.5 py-1.5">
+                      최근 썸네일 교체 오류: {editManifest.thumbnailSync.error}
+                    </div>
+                  )}
+
+                <div className="flex flex-wrap items-end justify-center gap-4 py-1">
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="text-[10px] text-slate-400 font-semibold">
+                      표준 미리보기 (270×480)
+                    </span>
+                    <div
+                      className="rounded-xl overflow-hidden border border-cyan-400/40 shadow-xl bg-slate-950"
+                      style={{ width: 270, height: 480, position: 'relative' }}
+                    >
+                      <div
+                        style={{
+                          width: 1080,
+                          height: 1920,
+                          transform: 'scale(0.25)',
+                          transformOrigin: 'top left',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <ShortsThumbnailCanvas
+                          manifest={editManifest}
+                          titleOverride={editTitle}
+                          thumbnailOverride={editThumbnail}
+                        />
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                  </div>
 
-          {/* 선택된 에피소드 비선형(Non-linear) 씬/프레임 & 화면 카드 편집기 */}
-          {selectedJob && editManifest && (
-            <div className="bg-surface p-3.5 rounded-[10px] border border-glass-border flex flex-col gap-3">
-              <div className="flex flex-wrap justify-between items-center gap-2">
-                <h5 className="text-[0.88rem] font-bold text-primary-cyan m-0">
-                  영상 씬(Frame)·화면 카드·자막 편집기 (제 {selectedJob.episode}
-                  회 · 총 {(editManifest.totalFrames / 30).toFixed(1)}초 /{' '}
-                  {editManifest.totalFrames}f)
-                </h5>
-                <span className="text-[11px] text-slate-400">
-                  씬 카드를 클릭하면 우측 플레이어가 해당 구간으로 즉시
-                  이동합니다
-                </span>
-              </div>
-
-              {/* 1. YouTube 제목 & 설명 */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] text-slate-400 font-semibold">
-                  YouTube 숏츠 제목
-                </label>
-                <input
-                  type="text"
-                  className="input-glow h-8 text-xs px-2.5"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                />
-
-                <label className="text-[11px] text-slate-400 font-semibold">
-                  YouTube 설명란 (hactto.com 링크 및 법적 면책 조항 자동 포함)
-                </label>
-                <textarea
-                  className="input-glow min-h-[68px] text-xs p-2.5 resize-y"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                />
-              </div>
-
-              {/* 2. 화면 중앙 카드 텍스트(Visual Data) 직접 편집 — 월/화/수/목 퀴즈 */}
-              {isTriviaDayType(editManifest.dayType) && editManifest.trivia && (
-                <div className="p-3 rounded-lg bg-indigo-950/35 border border-indigo-500/30 flex flex-col gap-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold text-indigo-300">
-                      화면 중앙 퀴즈 & 해설 카드 텍스트 편집 (Dual-Write 실시간
-                      반영)
-                    </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900/90 text-amber-300 border border-amber-400/30">
-                      {selectedJob.triviaCycle ||
-                        editManifest.trivia.triviaCycle ||
-                        1}
-                      번째 순회 · ID: {editManifest.trivia.id}
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="text-[10px] text-amber-300 font-semibold">
+                      모바일 피드 크기 (160px)
                     </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] text-slate-400">
-                        상단 카테고리 배지
-                      </label>
-                      <input
-                        type="text"
-                        className="input-glow h-7 text-xs px-2 w-full"
-                        value={editManifest.trivia.categoryLabel}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditManifest((prev) =>
-                            prev && prev.trivia
-                              ? {
-                                  ...prev,
-                                  trivia: {
-                                    ...prev.trivia,
-                                    categoryLabel: val,
-                                  },
-                                }
-                              : prev,
-                          );
+                    <div
+                      className="rounded-lg overflow-hidden border border-amber-400/40 shadow-md bg-slate-950"
+                      style={{ width: 160, height: 284, position: 'relative' }}
+                    >
+                      <div
+                        style={{
+                          width: 1080,
+                          height: 1920,
+                          transform: 'scale(0.14815)',
+                          transformOrigin: 'top left',
+                          pointerEvents: 'none',
                         }}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-400">
-                        정답 텍스트 (보기와 일치하면 노란색 하이라이트)
-                      </label>
-                      <input
-                        type="text"
-                        className="input-glow h-7 text-xs px-2 w-full"
-                        value={editManifest.trivia.answer}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditManifest((prev) =>
-                            prev && prev.trivia
-                              ? {
-                                  ...prev,
-                                  trivia: { ...prev.trivia, answer: val },
-                                }
-                              : prev,
-                          );
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] text-slate-400">
-                      퀴즈 질문 본문
-                    </label>
-                    <input
-                      type="text"
-                      className="input-glow h-7 text-xs px-2 w-full"
-                      value={editManifest.trivia.question}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setEditManifest((prev) =>
-                          prev && prev.trivia
-                            ? {
-                                ...prev,
-                                trivia: { ...prev.trivia, question: val },
-                              }
-                            : prev,
-                        );
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] text-slate-400">
-                      4지선다 보기 (1~4번)
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(editManifest.trivia.options || []).map((opt, oIdx) => (
-                        <input
-                          key={oIdx}
-                          type="text"
-                          className="input-glow h-7 text-xs px-2"
-                          value={opt}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setEditManifest((prev) => {
-                              if (!prev || !prev.trivia) return prev;
-                              const nextOpts = [...prev.trivia.options];
-                              nextOpts[oIdx] = val;
-                              return {
-                                ...prev,
-                                trivia: {
-                                  ...prev.trivia,
-                                  options: nextOpts,
-                                },
-                              };
-                            });
-                          }}
+                      >
+                        <ShortsThumbnailCanvas
+                          manifest={editManifest}
+                          titleOverride={editTitle}
+                          thumbnailOverride={editThumbnail}
                         />
-                      ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 우측 (6칸): 9:16 실시간 영상 프리뷰 플레이어 */}
+              <div className="xl:col-span-6 p-4 rounded-xl bg-slate-900/65 border border-slate-800 flex flex-col items-center gap-3">
+                <div className="w-full flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-indigo-300">
+                      9:16 실시간 영상 프리뷰
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      TTS 음성 · 자막 · 씬 전환을 실시간으로 재생 확인
+                    </div>
+                  </div>
+                </div>
+                <HacttoShortsPlayer
+                  manifest={editManifest}
+                  scale={0.31}
+                  seekSignal={seekSignal}
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-dim text-center py-14 m-0">
+            위 목록에서 에피소드를 선택하거나 새로 생성하면
+            <br />
+            여기에 커스텀 썸네일과 9:16 실시간 영상 프리뷰가 표시됩니다.
+          </p>
+        )}
+      </div>
+
+      {/* 편집 모달: 제목/설명/썸네일 문구 & 대본/씬/화면 카드 */}
+      {editorModalTab && selectedJob && editManifest && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setEditorModalTab(null)}
+        >
+          <div
+            className="w-full max-w-5xl h-[90vh] max-h-[90vh] bg-slate-950 border border-cyan-500/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* 모달 헤더 + 탭 */}
+            <div className="px-5 py-3.5 border-b border-slate-800 bg-slate-900/80 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h5 className="text-sm font-bold text-white m-0">
+                  제 {selectedJob.episode}회 숏츠 편집
+                </h5>
+                <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setEditorModalTab('META_THUMBNAIL')}
+                    className={`px-3 py-1 rounded-md text-xs font-bold border-none cursor-pointer transition ${
+                      editorModalTab === 'META_THUMBNAIL'
+                        ? 'bg-cyan-500/20 text-cyan-300'
+                        : 'bg-transparent text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    제목 · 설명 · 썸네일 문구
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditorModalTab('SCRIPT_SCENES')}
+                    className={`px-3 py-1 rounded-md text-xs font-bold border-none cursor-pointer transition ${
+                      editorModalTab === 'SCRIPT_SCENES'
+                        ? 'bg-indigo-500/20 text-indigo-300'
+                        : 'bg-transparent text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    대본 · 씬(Frame) · 화면 카드 · 보이스
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setEditorModalTab(null)}
+                className="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700 flex items-center justify-center cursor-pointer text-sm font-bold"
+                aria-label="편집 모달 닫기"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* 모달 본문 */}
+            <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+              {editorModalTab === 'META_THUMBNAIL' && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  {/* 좌측: 실시간 썸네일 미리보기 */}
+                  <div className="lg:col-span-5 flex flex-col items-center gap-3 p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                    <div className="text-xs font-bold text-cyan-300 self-start">
+                      실시간 썸네일 미리보기
+                    </div>
+                    <div className="flex flex-wrap items-end justify-center gap-3">
+                      <div className="flex flex-col items-center gap-1">
+                        <span className="text-[10px] text-slate-400 font-semibold">
+                          표준 (216×384)
+                        </span>
+                        <div
+                          className="rounded-lg overflow-hidden border border-cyan-400/40 shadow-lg bg-slate-950"
+                          style={{
+                            width: 216,
+                            height: 384,
+                            position: 'relative',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: 1080,
+                              height: 1920,
+                              transform: 'scale(0.2)',
+                              transformOrigin: 'top left',
+                              pointerEvents: 'none',
+                            }}
+                          >
+                            <ShortsThumbnailCanvas
+                              manifest={editManifest}
+                              titleOverride={editTitle}
+                              thumbnailOverride={editThumbnail}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-center gap-1">
+                        <span className="text-[10px] text-amber-300 font-semibold">
+                          모바일 (140px)
+                        </span>
+                        <div
+                          className="rounded-lg overflow-hidden border border-amber-400/40 shadow-md bg-slate-950"
+                          style={{
+                            width: 140,
+                            height: 249,
+                            position: 'relative',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: 1080,
+                              height: 1920,
+                              transform: 'scale(0.12963)',
+                              transformOrigin: 'top left',
+                              pointerEvents: 'none',
+                            }}
+                          >
+                            <ShortsThumbnailCanvas
+                              manifest={editManifest}
+                              titleOverride={editTitle}
+                              thumbnailOverride={editThumbnail}
+                            />
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="text-[10px] text-slate-400">
-                      해설 카드 노란색 제목 (핵심 팩트)
-                    </label>
-                    <input
-                      type="text"
-                      className="input-glow h-7 text-xs px-2 w-full"
-                      value={editManifest.trivia.funFactTitle}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setEditManifest((prev) =>
-                          prev && prev.trivia
-                            ? {
-                                ...prev,
-                                trivia: {
-                                  ...prev.trivia,
-                                  funFactTitle: val,
-                                },
-                              }
-                            : prev,
-                        );
-                      }}
-                    />
-                  </div>
+                  {/* 우측: 제목 / 설명 / 썸네일 Override 폼 */}
+                  <div className="lg:col-span-7 flex flex-col gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs text-slate-300 font-bold">
+                        YouTube 숏츠 제목
+                      </label>
+                      <input
+                        type="text"
+                        className="input-glow h-9 text-xs px-3 w-full"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                      />
+                    </div>
 
-                  <div>
-                    <label className="text-[10px] text-slate-400">
-                      해설 카드 본문 설명
-                    </label>
-                    <textarea
-                      className="input-glow min-h-[52px] text-xs p-2 w-full resize-y"
-                      value={editManifest.trivia.explanation}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setEditManifest((prev) =>
-                          prev && prev.trivia
-                            ? {
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs text-slate-300 font-bold">
+                        YouTube 설명란 (hactto.com 링크 및 법적 면책 조항 자동
+                        포함)
+                      </label>
+                      <textarea
+                        className="input-glow min-h-[76px] text-xs p-2.5 resize-y w-full"
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-900/70 border border-cyan-500/25 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-cyan-300">
+                          썸네일 문구 커스터마이징 (비워두면 제목에서 자동 생성)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditThumbnail({})}
+                          className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 cursor-pointer"
+                        >
+                          제목 기준 자동 초기화
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-slate-400">
+                          썸네일 헤드라인 직접 지정 (엔터로 2~3줄 조절)
+                        </label>
+                        <textarea
+                          className="input-glow min-h-[58px] text-xs p-2.5 w-full resize-y mt-1"
+                          placeholder="예: 1215회 1등 번호 (엔터로 줄바꿈)"
+                          value={editThumbnail.headline || ''}
+                          onChange={(e) =>
+                            setEditThumbnail((prev) => ({
+                              ...prev,
+                              headline: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-[11px] text-slate-400">
+                            강조 키워드 (노란색 하이라이트)
+                          </label>
+                          <input
+                            type="text"
+                            className="input-glow h-8 text-xs px-2.5 w-full mt-1"
+                            placeholder="예: 1등, 814만, O/X"
+                            value={editThumbnail.highlightKeyword || ''}
+                            onChange={(e) =>
+                              setEditThumbnail((prev) => ({
                                 ...prev,
-                                trivia: {
-                                  ...prev.trivia,
-                                  explanation: val,
-                                },
-                              }
-                            : prev,
-                        );
-                      }}
-                    />
+                                highlightKeyword: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] text-slate-400">
+                            상단 호기심 배지
+                          </label>
+                          <input
+                            type="text"
+                            className="input-glow h-8 text-xs px-2.5 w-full mt-1"
+                            placeholder="예: 충격 팩트체크"
+                            value={editThumbnail.topBadge || ''}
+                            onChange={(e) =>
+                              setEditThumbnail((prev) => ({
+                                ...prev,
+                                topBadge: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-slate-400">
+                          하단 서브 문구
+                        </label>
+                        <input
+                          type="text"
+                          className="input-glow h-8 text-xs px-2.5 w-full mt-1"
+                          placeholder="예: 정답은 영상 끝에서 공개됩니다"
+                          value={editThumbnail.subCaption || ''}
+                          onChange={(e) =>
+                            setEditThumbnail((prev) => ({
+                              ...prev,
+                              subCaption: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
 
-              {/* 2-B. 화면 중앙 카드 텍스트 편집 — 금요일 추천 5조합 */}
-              {editManifest.dayType === 'FRI_RECOMMEND' &&
-                editManifest.recommendation && (
-                  <div className="p-3 rounded-lg bg-cyan-950/30 border border-cyan-500/30 flex flex-col gap-2">
-                    <div className="text-xs font-bold text-cyan-300">
-                      화면 중앙 추천 5조합(게임 A~E) 번호 및 알고리즘명 편집
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      {editManifest.recommendation.recommendedGames.map(
-                        (game, gIdx) => (
-                          <div
-                            key={game.label}
-                            className="flex flex-wrap items-center gap-1.5"
-                          >
-                            <span className="text-[11px] font-bold text-amber-300 w-14 shrink-0">
-                              {game.label}
-                            </span>
+              {editorModalTab === 'SCRIPT_SCENES' && (
+                <div className="flex flex-col gap-3">
+                  {/* 2. 화면 중앙 카드 텍스트(Visual Data) 직접 편집 — 월/화/수/목 퀴즈 */}
+                  {isTriviaDayType(editManifest.dayType) &&
+                    editManifest.trivia && (
+                      <div className="p-3 rounded-lg bg-indigo-950/35 border border-indigo-500/30 flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-bold text-indigo-300">
+                            화면 중앙 퀴즈 & 해설 카드 텍스트 편집 (Dual-Write
+                            실시간 반영)
+                          </div>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900/90 text-amber-300 border border-amber-400/30">
+                            {selectedJob.triviaCycle ||
+                              editManifest.trivia.triviaCycle ||
+                              1}
+                            번째 순회 · ID: {editManifest.trivia.id}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[10px] text-slate-400">
+                              상단 카테고리 배지
+                            </label>
                             <input
                               type="text"
-                              className="input-glow h-7 text-xs px-2 w-[160px]"
-                              placeholder="알고리즘명"
-                              value={game.sourceName}
+                              className="input-glow h-7 text-xs px-2 w-full"
+                              value={editManifest.trivia.categoryLabel}
                               onChange={(e) => {
                                 const val = e.target.value;
-                                setEditManifest((prev) => {
-                                  if (!prev || !prev.recommendation)
-                                    return prev;
-                                  const nextGames =
-                                    prev.recommendation.recommendedGames.map(
-                                      (g, idx) =>
-                                        idx === gIdx
-                                          ? { ...g, sourceName: val }
-                                          : g,
-                                    );
-                                  return {
-                                    ...prev,
-                                    recommendation: {
-                                      ...prev.recommendation,
-                                      recommendedGames: nextGames,
-                                    },
-                                  };
-                                });
-                              }}
-                            />
-                            <input
-                              type="text"
-                              className="input-glow h-7 text-xs px-2 flex-1 font-mono"
-                              placeholder="6개 번호 (쉼표 구분, 예: 3, 11, 19, 25, 34, 42)"
-                              value={game.numbers.join(', ')}
-                              onChange={(e) => {
-                                const parsed = e.target.value
-                                  .split(',')
-                                  .map((n) => parseInt(n.trim(), 10))
-                                  .filter((n) => !isNaN(n) && n >= 1 && n <= 45)
-                                  .slice(0, 6);
-                                if (parsed.length === 6) {
-                                  setEditManifest((prev) => {
-                                    if (!prev || !prev.recommendation)
-                                      return prev;
-                                    const nextGames =
-                                      prev.recommendation.recommendedGames.map(
-                                        (g, idx) =>
-                                          idx === gIdx
-                                            ? { ...g, numbers: parsed }
-                                            : g,
-                                      );
-                                    return {
-                                      ...prev,
-                                      recommendation: {
-                                        ...prev.recommendation,
-                                        recommendedGames: nextGames,
-                                      },
-                                    };
-                                  });
-                                }
+                                setEditManifest((prev) =>
+                                  prev && prev.trivia
+                                    ? {
+                                        ...prev,
+                                        trivia: {
+                                          ...prev.trivia,
+                                          categoryLabel: val,
+                                        },
+                                      }
+                                    : prev,
+                                );
                               }}
                             />
                           </div>
-                        ),
-                      )}
-                    </div>
-                  </div>
-                )}
+                          <div>
+                            <label className="text-[10px] text-slate-400">
+                              정답 텍스트 (보기와 일치하면 노란색 하이라이트)
+                            </label>
+                            <input
+                              type="text"
+                              className="input-glow h-7 text-xs px-2 w-full"
+                              value={editManifest.trivia.answer}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setEditManifest((prev) =>
+                                  prev && prev.trivia
+                                    ? {
+                                        ...prev,
+                                        trivia: { ...prev.trivia, answer: val },
+                                      }
+                                    : prev,
+                                );
+                              }}
+                            />
+                          </div>
+                        </div>
 
-              {/* 2-C. 토요일 날씨 비교 요약 카드 */}
-              {editManifest.dayType === 'SAT_WEATHER' &&
-                editManifest.weather && (
-                  <div className="p-3 rounded-lg bg-sky-950/35 border border-sky-500/35 flex flex-col gap-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-bold text-sky-300">
-                        토요일 서울 날씨 매칭 & 금요일 AI ONE-PICK 비교 요약
+                        <div>
+                          <label className="text-[10px] text-slate-400">
+                            퀴즈 질문 본문
+                          </label>
+                          <input
+                            type="text"
+                            className="input-glow h-7 text-xs px-2 w-full"
+                            value={editManifest.trivia.question}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditManifest((prev) =>
+                                prev && prev.trivia
+                                  ? {
+                                      ...prev,
+                                      trivia: { ...prev.trivia, question: val },
+                                    }
+                                  : prev,
+                              );
+                            }}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-slate-400">
+                            4지선다 보기 (1~4번)
+                          </label>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {(editManifest.trivia.options || []).map(
+                              (opt, oIdx) => (
+                                <input
+                                  key={oIdx}
+                                  type="text"
+                                  className="input-glow h-7 text-xs px-2"
+                                  value={opt}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setEditManifest((prev) => {
+                                      if (!prev || !prev.trivia) return prev;
+                                      const nextOpts = [...prev.trivia.options];
+                                      nextOpts[oIdx] = val;
+                                      return {
+                                        ...prev,
+                                        trivia: {
+                                          ...prev.trivia,
+                                          options: nextOpts,
+                                        },
+                                      };
+                                    });
+                                  }}
+                                />
+                              ),
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-slate-400">
+                            해설 카드 노란색 제목 (핵심 팩트)
+                          </label>
+                          <input
+                            type="text"
+                            className="input-glow h-7 text-xs px-2 w-full"
+                            value={editManifest.trivia.funFactTitle}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditManifest((prev) =>
+                                prev && prev.trivia
+                                  ? {
+                                      ...prev,
+                                      trivia: {
+                                        ...prev.trivia,
+                                        funFactTitle: val,
+                                      },
+                                    }
+                                  : prev,
+                              );
+                            }}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] text-slate-400">
+                            해설 카드 본문 설명
+                          </label>
+                          <textarea
+                            className="input-glow min-h-[52px] text-xs p-2 w-full resize-y"
+                            value={editManifest.trivia.explanation}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditManifest((prev) =>
+                                prev && prev.trivia
+                                  ? {
+                                      ...prev,
+                                      trivia: {
+                                        ...prev.trivia,
+                                        explanation: val,
+                                      },
+                                    }
+                                  : prev,
+                              );
+                            }}
+                          />
+                        </div>
                       </div>
-                      <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
-                        날씨 유사도{' '}
-                        {editManifest.weather.similarityPercent.toFixed(1)}%
-                      </span>
-                    </div>
+                    )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <div className="p-2.5 rounded-lg bg-slate-900/75 border border-sky-500/25 flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-bold text-sky-300">
-                            오늘 서울 ({editManifest.weather.todayDate})
-                          </span>
-                          <span className="text-slate-200 font-semibold">
-                            {editManifest.weather.todayWeather.conditionLabel}
+                  {/* 2-B. 화면 중앙 카드 텍스트 편집 — 금요일 추천 5조합 */}
+                  {editManifest.dayType === 'FRI_RECOMMEND' &&
+                    editManifest.recommendation && (
+                      <div className="p-3 rounded-lg bg-cyan-950/30 border border-cyan-500/30 flex flex-col gap-2">
+                        <div className="text-xs font-bold text-cyan-300">
+                          화면 중앙 추천 5조합(게임 A~E) 번호 및 알고리즘명 편집
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          {editManifest.recommendation.recommendedGames.map(
+                            (game, gIdx) => (
+                              <div
+                                key={game.label}
+                                className="flex flex-wrap items-center gap-1.5"
+                              >
+                                <span className="text-[11px] font-bold text-amber-300 w-14 shrink-0">
+                                  {game.label}
+                                </span>
+                                <input
+                                  type="text"
+                                  className="input-glow h-7 text-xs px-2 w-[160px]"
+                                  placeholder="알고리즘명"
+                                  value={game.sourceName}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setEditManifest((prev) => {
+                                      if (!prev || !prev.recommendation)
+                                        return prev;
+                                      const nextGames =
+                                        prev.recommendation.recommendedGames.map(
+                                          (g, idx) =>
+                                            idx === gIdx
+                                              ? { ...g, sourceName: val }
+                                              : g,
+                                        );
+                                      return {
+                                        ...prev,
+                                        recommendation: {
+                                          ...prev.recommendation,
+                                          recommendedGames: nextGames,
+                                        },
+                                      };
+                                    });
+                                  }}
+                                />
+                                <input
+                                  type="text"
+                                  className="input-glow h-7 text-xs px-2 flex-1 font-mono"
+                                  placeholder="6개 번호 (쉼표 구분, 예: 3, 11, 19, 25, 34, 42)"
+                                  value={game.numbers.join(', ')}
+                                  onChange={(e) => {
+                                    const parsed = e.target.value
+                                      .split(',')
+                                      .map((n) => parseInt(n.trim(), 10))
+                                      .filter(
+                                        (n) => !isNaN(n) && n >= 1 && n <= 45,
+                                      )
+                                      .slice(0, 6);
+                                    if (parsed.length === 6) {
+                                      setEditManifest((prev) => {
+                                        if (!prev || !prev.recommendation)
+                                          return prev;
+                                        const nextGames =
+                                          prev.recommendation.recommendedGames.map(
+                                            (g, idx) =>
+                                              idx === gIdx
+                                                ? { ...g, numbers: parsed }
+                                                : g,
+                                          );
+                                        return {
+                                          ...prev,
+                                          recommendation: {
+                                            ...prev.recommendation,
+                                            recommendedGames: nextGames,
+                                          },
+                                        };
+                                      });
+                                    }
+                                  }}
+                                />
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* 2-C. 토요일 날씨 비교 요약 카드 */}
+                  {editManifest.dayType === 'SAT_WEATHER' &&
+                    editManifest.weather && (
+                      <div className="p-3 rounded-lg bg-sky-950/35 border border-sky-500/35 flex flex-col gap-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-bold text-sky-300">
+                            토요일 서울 날씨 매칭 & 금요일 AI ONE-PICK 비교 요약
+                          </div>
+                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                            날씨 유사도{' '}
+                            {editManifest.weather.similarityPercent.toFixed(1)}%
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-300 font-mono">
-                          최저{' '}
-                          {editManifest.weather.todayWeather.minTemp.toFixed(1)}
-                          °C · 최고{' '}
-                          {editManifest.weather.todayWeather.maxTemp.toFixed(1)}
-                          °C · 습도{' '}
-                          {Math.round(
-                            editManifest.weather.todayWeather.avgHumidity,
-                          )}
-                          %
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          <div className="p-2.5 rounded-lg bg-slate-900/75 border border-sky-500/25 flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-sky-300">
+                                오늘 서울 ({editManifest.weather.todayDate})
+                              </span>
+                              <span className="text-slate-200 font-semibold">
+                                {
+                                  editManifest.weather.todayWeather
+                                    .conditionLabel
+                                }
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-300 font-mono">
+                              최저{' '}
+                              {editManifest.weather.todayWeather.minTemp.toFixed(
+                                1,
+                              )}
+                              °C · 최고{' '}
+                              {editManifest.weather.todayWeather.maxTemp.toFixed(
+                                1,
+                              )}
+                              °C · 습도{' '}
+                              {Math.round(
+                                editManifest.weather.todayWeather.avgHumidity,
+                              )}
+                              %
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 rounded-lg bg-slate-900/75 border border-amber-400/25 flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-amber-300">
+                                제 {editManifest.weather.matchedEpisode}회 (
+                                {editManifest.weather.matchedDate})
+                              </span>
+                              <span className="text-slate-200 font-semibold">
+                                {
+                                  editManifest.weather.matchedWeather
+                                    .conditionLabel
+                                }
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-300 font-mono">
+                              최저{' '}
+                              {editManifest.weather.matchedWeather.minTemp.toFixed(
+                                1,
+                              )}
+                              °C · 최고{' '}
+                              {editManifest.weather.matchedWeather.maxTemp.toFixed(
+                                1,
+                              )}
+                              °C · 습도{' '}
+                              {Math.round(
+                                editManifest.weather.matchedWeather.avgHumidity,
+                              )}
+                              %
+                            </div>
+                          </div>
                         </div>
-                      </div>
 
-                      <div className="p-2.5 rounded-lg bg-slate-900/75 border border-amber-400/25 flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-bold text-amber-300">
-                            제 {editManifest.weather.matchedEpisode}회 (
-                            {editManifest.weather.matchedDate})
-                          </span>
-                          <span className="text-slate-200 font-semibold">
-                            {editManifest.weather.matchedWeather.conditionLabel}
-                          </span>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+                          <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 flex flex-col gap-1">
+                            <span className="text-slate-400 font-semibold">
+                              역대 유사 날씨 당첨번호 (제{' '}
+                              {editManifest.weather.matchedEpisode}회)
+                            </span>
+                            <span className="font-mono font-bold text-sky-200">
+                              {editManifest.weather.matchedWinningNumbers.join(
+                                ', ',
+                              )}{' '}
+                              + 보너스 {editManifest.weather.matchedBonusNumber}
+                            </span>
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 flex flex-col gap-1">
+                            <span className="text-slate-400 font-semibold">
+                              금요일 AI ONE-PICK (
+                              {editManifest.weather.fridayOnePick.label} ·{' '}
+                              {editManifest.weather.fridayOnePick.sourceName})
+                            </span>
+                            <span className="font-mono font-bold text-amber-200">
+                              {editManifest.weather.fridayOnePick.numbers.join(
+                                ', ',
+                              )}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-300 font-mono">
-                          최저{' '}
-                          {editManifest.weather.matchedWeather.minTemp.toFixed(
-                            1,
-                          )}
-                          °C · 최고{' '}
-                          {editManifest.weather.matchedWeather.maxTemp.toFixed(
-                            1,
-                          )}
-                          °C · 습도{' '}
-                          {Math.round(
-                            editManifest.weather.matchedWeather.avgHumidity,
-                          )}
-                          %
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                      <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 flex flex-col gap-1">
-                        <span className="text-slate-400 font-semibold">
-                          역대 유사 날씨 당첨번호 (제{' '}
-                          {editManifest.weather.matchedEpisode}회)
-                        </span>
-                        <span className="font-mono font-bold text-sky-200">
-                          {editManifest.weather.matchedWinningNumbers.join(
-                            ', ',
-                          )}{' '}
-                          + 보너스 {editManifest.weather.matchedBonusNumber}
-                        </span>
-                      </div>
-
-                      <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 flex flex-col gap-1">
-                        <span className="text-slate-400 font-semibold">
-                          금요일 AI ONE-PICK (
-                          {editManifest.weather.fridayOnePick.label} ·{' '}
-                          {editManifest.weather.fridayOnePick.sourceName})
-                        </span>
-                        <span className="font-mono font-bold text-amber-200">
-                          {editManifest.weather.fridayOnePick.numbers.join(
-                            ', ',
-                          )}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="text-[11px] font-bold px-2.5 py-1.5 rounded bg-slate-900/80 border border-slate-700/70 flex items-center justify-between">
-                      <span className="text-slate-300">
-                        교집합(겹치는 번호)
-                      </span>
-                      {editManifest.weather.overlappingNumbers.length > 0 ? (
-                        <span className="text-amber-300 font-mono">
-                          ✨{' '}
-                          {editManifest.weather.overlappingNumbers.join(', ')}번
-                          ({editManifest.weather.overlappingNumbers.length}개
-                          일치)
-                        </span>
-                      ) : (
-                        <span className="text-purple-300">
-                          ⚡ 완전 새로운 조합 대결 (0개 일치)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-              {/* 3. 씬(Scene)별 Frame(재생 시간) 조절 & 자막/나레이션 타임라인 편집 */}
-              <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1">
-                {editManifest.scenes.map((scene, idx) => {
-                  const isSceneActive = activeSceneId === scene.id;
-                  const isQuizQuestion =
-                    scene.id === 'mon-intro' ||
-                    scene.id === 'tue-intro' ||
-                    scene.id === 'wed-intro' ||
-                    scene.id === 'thu-intro' ||
-                    scene.visualData?.phase === 'QUESTION';
-                  const speechFrames =
-                    scene.speechDurationFrames ||
-                    Math.max(
-                      30,
-                      scene.durationInFrames - (isQuizQuestion ? 90 : 0),
-                    );
-
-                  return (
-                    <div
-                      key={scene.id}
-                      onClick={() => handleSeekToScene(scene)}
-                      className={`p-2.5 rounded-lg border transition cursor-pointer flex flex-col gap-2 ${
-                        isSceneActive
-                          ? 'bg-indigo-950/60 border-primary-cyan'
-                          : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 flex-nowrap">
-                        <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-                          <span className="text-[11px] font-bold text-indigo-300 whitespace-nowrap shrink-0">
-                            씬 #{idx + 1} ({scene.type})
+                        <div className="text-[11px] font-bold px-2.5 py-1.5 rounded bg-slate-900/80 border border-slate-700/70 flex items-center justify-between">
+                          <span className="text-slate-300">
+                            교집합(겹치는 번호)
                           </span>
-                          <span className="text-[10px] text-slate-400 font-mono whitespace-nowrap shrink-0">
-                            {scene.startFrame}f ~{' '}
-                            {scene.startFrame + scene.durationInFrames}f (
-                            {(scene.durationInFrames / 30).toFixed(1)}초)
-                          </span>
-                          {isQuizQuestion && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold whitespace-nowrap truncate">
-                              발화 {speechFrames}f + 90f(3초) 카운트
+                          {editManifest.weather.overlappingNumbers.length >
+                          0 ? (
+                            <span className="text-amber-300 font-mono">
+                              ✨{' '}
+                              {editManifest.weather.overlappingNumbers.join(
+                                ', ',
+                              )}
+                              번 (
+                              {editManifest.weather.overlappingNumbers.length}개
+                              일치)
+                            </span>
+                          ) : (
+                            <span className="text-purple-300">
+                              ⚡ 완전 새로운 조합 대결 (0개 일치)
                             </span>
                           )}
                         </div>
-
-                        {/* 씬별 Frame / 초 조절 버튼 — 모든 씬 카드에서 우측 끝 고정 정렬 */}
-                        <div
-                          className="flex items-center gap-1 shrink-0 flex-nowrap"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSceneFrames(
-                                scene.id,
-                                scene.durationInFrames - 15,
-                              )
-                            }
-                            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold border border-slate-700 cursor-pointer whitespace-nowrap shrink-0"
-                            title="0.5초 (15프레임) 줄이기"
-                          >
-                            -0.5s (-15f)
-                          </button>
-                          <input
-                            type="number"
-                            min={isQuizQuestion ? 120 : 30}
-                            step={5}
-                            value={scene.durationInFrames}
-                            onChange={(e) =>
-                              handleUpdateSceneFrames(
-                                scene.id,
-                                Number(e.target.value),
-                              )
-                            }
-                            style={{ width: 64 }}
-                            className="input-glow !w-[64px] h-6 text-[11px] text-center font-mono px-1 shrink-0"
-                            title="30프레임 = 1.0초"
-                          />
-                          <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                            f
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSceneFrames(
-                                scene.id,
-                                scene.durationInFrames + 15,
-                              )
-                            }
-                            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold border border-slate-700 cursor-pointer whitespace-nowrap shrink-0"
-                            title="0.5초 (15프레임) 늘리기"
-                          >
-                            +0.5s (+15f)
-                          </button>
-                        </div>
                       </div>
-
-                      <div
-                        className="flex flex-col gap-1.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] text-amber-300 font-bold w-12 shrink-0">
-                            화면 자막
-                          </span>
-                          <input
-                            type="text"
-                            className="input-glow h-7 text-xs px-2 flex-1"
-                            placeholder="화면 하단 자막"
-                            value={scene.subtitle}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setEditManifest((prev) => {
-                                if (!prev) return prev;
-                                const nextScenes = prev.scenes.map((s) =>
-                                  s.id === scene.id
-                                    ? { ...s, subtitle: val }
-                                    : s,
-                                );
-                                return { ...prev, scenes: nextScenes };
-                              });
-                            }}
-                          />
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] text-sky-300 font-bold w-12 shrink-0">
-                            성우 대사
-                          </span>
-                          <input
-                            type="text"
-                            className="input-glow h-7 text-xs px-2 text-slate-300 flex-1"
-                            placeholder="TTS 음성 나레이션 대본"
-                            value={scene.narration}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setEditManifest((prev) => {
-                                if (!prev) return prev;
-                                const nextScenes = prev.scenes.map((s) =>
-                                  s.id === scene.id
-                                    ? { ...s, narration: val }
-                                    : s,
-                                );
-                                return { ...prev, scenes: nextScenes };
-                              });
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-800">
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-slate-300 whitespace-nowrap">
-                      🎙️ 성우 보이스
-                    </span>
-                    <select
-                      value={selectedTtsVoice}
-                      disabled={
-                        savingEdits || selectedJob.status !== 'READY_FOR_REVIEW'
-                      }
-                      onChange={(e) => setSelectedTtsVoice(e.target.value)}
-                      className="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1 text-xs text-slate-100 disabled:opacity-50"
-                    >
-                      {voicePresets.map((preset) => (
-                        <option key={preset.id} value={preset.id}>
-                          {preset.label} — {preset.tone}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {selectedTtsVoice &&
-                    selectedTtsVoice !==
-                      (editManifest.ttsVoice || 'ko-KR-Neural2-C') && (
-                      <span className="text-[11px] text-amber-300 font-semibold">
-                        보이스 변경됨 · 저장 시 전체 씬이 일괄 재합성됩니다
-                      </span>
                     )}
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={regenerateTtsOnSave}
-                      onChange={(e) => setRegenerateTtsOnSave(e.target.checked)}
-                      className="accent-primary-cyan"
-                    />
-                    성우 대사 변경 시 Google TTS 음성 다시 합성 (변경된 씬만
-                    재합성)
-                  </label>
+                  {/* 3. 씬(Scene)별 Frame(재생 시간) 조절 & 자막/나레이션 타임라인 편집 */}
+                  <div className="flex flex-col gap-2">
+                    {editManifest.scenes.map((scene, idx) => {
+                      const isSceneActive = activeSceneId === scene.id;
+                      const isQuizQuestion =
+                        scene.id === 'mon-intro' ||
+                        scene.id === 'tue-intro' ||
+                        scene.id === 'wed-intro' ||
+                        scene.id === 'thu-intro' ||
+                        scene.visualData?.phase === 'QUESTION';
+                      const speechFrames =
+                        scene.speechDurationFrames ||
+                        Math.max(
+                          30,
+                          scene.durationInFrames - (isQuizQuestion ? 90 : 0),
+                        );
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={savingEdits}
-                      onClick={handleSaveEdits}
-                      className="px-3.5 py-1.5 rounded-lg bg-primary-cyan text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {savingEdits ? '저장 중...' : '수정사항 저장'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={dispatchingId === selectedJob.id}
-                      onClick={() => handleDispatchUpload(selectedJob.id)}
-                      className="px-3.5 py-1.5 rounded-lg bg-primary-purple text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-                    >
-                      {dispatchingId === selectedJob.id
-                        ? '워커 호출 중...'
-                        : '검수 승인 & YouTube 업로드 실행'}
-                    </button>
+                      return (
+                        <div
+                          key={scene.id}
+                          onClick={() => handleSeekToScene(scene)}
+                          className={`p-2.5 rounded-lg border transition cursor-pointer flex flex-col gap-2 ${
+                            isSceneActive
+                              ? 'bg-indigo-950/60 border-primary-cyan'
+                              : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-nowrap">
+                            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                              <span className="text-[11px] font-bold text-indigo-300 whitespace-nowrap shrink-0">
+                                씬 #{idx + 1} ({scene.type})
+                              </span>
+                              <span className="text-[10px] text-slate-400 font-mono whitespace-nowrap shrink-0">
+                                {scene.startFrame}f ~{' '}
+                                {scene.startFrame + scene.durationInFrames}f (
+                                {(scene.durationInFrames / 30).toFixed(1)}초)
+                              </span>
+                              {isQuizQuestion && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold whitespace-nowrap truncate">
+                                  발화 {speechFrames}f + 90f(3초) 카운트
+                                </span>
+                              )}
+                            </div>
+
+                            {/* 씬별 Frame / 초 조절 버튼 — 모든 씬 카드에서 우측 끝 고정 정렬 */}
+                            <div
+                              className="flex items-center gap-1 shrink-0 flex-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateSceneFrames(
+                                    scene.id,
+                                    scene.durationInFrames - 15,
+                                  )
+                                }
+                                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold border border-slate-700 cursor-pointer whitespace-nowrap shrink-0"
+                                title="0.5초 (15프레임) 줄이기"
+                              >
+                                -0.5s (-15f)
+                              </button>
+                              <input
+                                type="number"
+                                min={isQuizQuestion ? 120 : 30}
+                                step={5}
+                                value={scene.durationInFrames}
+                                onChange={(e) =>
+                                  handleUpdateSceneFrames(
+                                    scene.id,
+                                    Number(e.target.value),
+                                  )
+                                }
+                                style={{ width: 64 }}
+                                className="input-glow !w-[64px] h-6 text-[11px] text-center font-mono px-1 shrink-0"
+                                title="30프레임 = 1.0초"
+                              />
+                              <span className="text-[10px] text-slate-400 font-mono shrink-0">
+                                f
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateSceneFrames(
+                                    scene.id,
+                                    scene.durationInFrames + 15,
+                                  )
+                                }
+                                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold border border-slate-700 cursor-pointer whitespace-nowrap shrink-0"
+                                title="0.5초 (15프레임) 늘리기"
+                              >
+                                +0.5s (+15f)
+                              </button>
+                            </div>
+                          </div>
+
+                          <div
+                            className="flex flex-col gap-1.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] text-amber-300 font-bold w-12 shrink-0">
+                                화면 자막
+                              </span>
+                              <input
+                                type="text"
+                                className="input-glow h-7 text-xs px-2 flex-1"
+                                placeholder="화면 하단 자막"
+                                value={scene.subtitle}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditManifest((prev) => {
+                                    if (!prev) return prev;
+                                    const nextScenes = prev.scenes.map((s) =>
+                                      s.id === scene.id
+                                        ? { ...s, subtitle: val }
+                                        : s,
+                                    );
+                                    return { ...prev, scenes: nextScenes };
+                                  });
+                                }}
+                              />
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] text-sky-300 font-bold w-12 shrink-0">
+                                성우 대사
+                              </span>
+                              <input
+                                type="text"
+                                className="input-glow h-7 text-xs px-2 text-slate-300 flex-1"
+                                placeholder="TTS 음성 나레이션 대본"
+                                value={scene.narration}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditManifest((prev) => {
+                                    if (!prev) return prev;
+                                    const nextScenes = prev.scenes.map((s) =>
+                                      s.id === scene.id
+                                        ? { ...s, narration: val }
+                                        : s,
+                                    );
+                                    return { ...prev, scenes: nextScenes };
+                                  });
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-slate-300 whitespace-nowrap">
+                          🎙️ 성우 보이스
+                        </span>
+                        <select
+                          value={selectedTtsVoice}
+                          disabled={
+                            savingEdits ||
+                            selectedJob.status !== 'READY_FOR_REVIEW'
+                          }
+                          onChange={(e) => setSelectedTtsVoice(e.target.value)}
+                          className="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1 text-xs text-slate-100 disabled:opacity-50"
+                        >
+                          {voicePresets.map((preset) => (
+                            <option key={preset.id} value={preset.id}>
+                              {preset.label} — {preset.tone}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {selectedTtsVoice &&
+                        selectedTtsVoice !==
+                          (editManifest.ttsVoice || 'ko-KR-Neural2-C') && (
+                          <span className="text-[11px] text-amber-300 font-semibold">
+                            보이스 변경됨 · 저장 시 전체 씬이 일괄 재합성됩니다
+                          </span>
+                        )}
+                    </div>
+
+                    <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={regenerateTtsOnSave}
+                        onChange={(e) =>
+                          setRegenerateTtsOnSave(e.target.checked)
+                        }
+                        className="accent-primary-cyan"
+                      />
+                      성우 대사 변경 시 Google TTS 음성 다시 합성 (변경된 씬만
+                      재합성)
+                    </label>
                   </div>
                 </div>
+              )}
+            </div>
+
+            {/* 모달 하단 고정 푸터 */}
+            <div className="px-5 py-3 border-t border-slate-800 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setEditorModalTab(null)}
+                className="px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 cursor-pointer hover:bg-slate-700"
+              >
+                닫기
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={savingEdits}
+                  onClick={handleSaveEdits}
+                  className="px-4 py-1.5 rounded-lg bg-primary-cyan text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                >
+                  {savingEdits ? '저장 중...' : '수정사항 저장'}
+                </button>
+                {selectedJob.youtubeVideoId ? (
+                  <button
+                    type="button"
+                    disabled={
+                      replacingThumbnailId === selectedJob.id ||
+                      editManifest.thumbnailSync?.status === 'SYNCING'
+                    }
+                    onClick={handleReplaceThumbnail}
+                    className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-bold border-none cursor-pointer hover:brightness-110 disabled:opacity-50 whitespace-nowrap shadow"
+                  >
+                    {replacingThumbnailId === selectedJob.id ||
+                    editManifest.thumbnailSync?.status === 'SYNCING'
+                      ? '썸네일 교체 중...'
+                      : '이 썸네일로 YouTube 즉시 교체'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={dispatchingId === selectedJob.id}
+                    onClick={() => handleDispatchUpload(selectedJob.id)}
+                    className="px-4 py-1.5 rounded-lg bg-primary-purple text-white text-xs font-bold border-none cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {dispatchingId === selectedJob.id
+                      ? '워커 호출 중...'
+                      : '검수 승인 & YouTube 업로드 실행'}
+                  </button>
+                )}
               </div>
             </div>
-          )}
+          </div>
         </div>
-
-        {/* 우측 (5칸): 9:16 실시간 프리뷰 플레이어 */}
-        <div className="lg:col-span-5 bg-surface p-4 rounded-[10px] border border-glass-border flex flex-col items-center justify-center min-h-[540px]">
-          {loadingDetail ? (
-            <p className="text-xs text-dim">프리뷰 매니페스트 로딩 중...</p>
-          ) : editManifest ? (
-            <HacttoShortsPlayer
-              manifest={editManifest}
-              scale={0.31}
-              seekSignal={seekSignal}
-            />
-          ) : (
-            <p className="text-xs text-dim text-center">
-              좌측에서 에피소드를 선택하거나 새로 생성하면
-              <br />
-              여기에 9:16 실시간 프리뷰 영상이 표시됩니다.
-            </p>
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
 };
