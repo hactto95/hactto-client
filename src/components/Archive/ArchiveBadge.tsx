@@ -5,15 +5,18 @@ import type { ArchiveItemType } from '../../types/archive';
 interface ArchiveBadgeProps {
   itemType: ArchiveItemType;
   isPremium?: boolean;
+  isScanned?: boolean;
   compact?: boolean;
 }
 
 export const ArchiveBadge: React.FC<ArchiveBadgeProps> = ({
   itemType,
   isPremium = false,
+  isScanned = false,
   compact = false,
 }) => {
   const isAlgorithm = itemType === 'ALGORITHM';
+  const showScanned = !isAlgorithm && isScanned;
 
   return (
     <span className="inline-flex items-center gap-1 shrink-0">
@@ -23,15 +26,35 @@ export const ArchiveBadge: React.FC<ArchiveBadgeProps> = ({
         } ${
           isAlgorithm
             ? 'bg-primary-cyan/12 text-primary-cyan border-primary-cyan/30'
-            : 'bg-primary-purple/12 text-primary-purple border-primary-purple/30'
+            : showScanned
+              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+              : 'bg-primary-purple/12 text-primary-purple border-primary-purple/30'
         }`}
       >
         {isAlgorithm ? (
           <SparklesIcon size={compact ? 11 : 12} />
+        ) : showScanned ? (
+          <svg
+            width={compact ? 11 : 12}
+            height={compact ? 11 : 12}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="shrink-0"
+          >
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+            <path d="M14 14h3v3h-3z" />
+            <path d="M17 17h4v4h-4z" />
+          </svg>
         ) : (
           <ScanChartIcon size={compact ? 11 : 12} />
         )}
-        <span>{isAlgorithm ? '생성' : '분석'}</span>
+        <span>{isAlgorithm ? '생성' : showScanned ? '스캔' : '분석'}</span>
       </span>
       {isPremium && (
         <span

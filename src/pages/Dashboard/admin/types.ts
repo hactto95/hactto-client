@@ -309,3 +309,16 @@ export interface BlockedIpEntry {
   expiresAt: string | null;
   createdAt: string;
 }
+
+export interface RevokeEventPaymentsResult {
+  revokedSubscriptions: number;
+  revokedUsers: number;
+  revokedHonTotal: number;
+  revokedPayments: number;
+}
+
+export interface PaymentModeConfig {
+  mode: 'EVENT' | 'LIVE';
+  updatedAt: string | null;
+  lastRevokeResult: RevokeEventPaymentsResult | null;
+}

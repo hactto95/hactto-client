@@ -13,7 +13,9 @@ import {
 import type {
   BlockedIpEntry,
   MaintenanceConfig,
+  PaymentModeConfig,
   RateLimitConfig,
+  RevokeEventPaymentsResult,
   TrafficMetricsData,
 } from '../types';
 import { useAdminApi } from '../hooks/useAdminApi';
@@ -88,6 +90,14 @@ export function TrafficControlTab({
   const [ipDurationHours, setIpDurationHours] = useState('24');
   const [blockingIp, setBlockingIp] = useState(false);
 
+  const [paymentMode, setPaymentMode] = useState<PaymentModeConfig>({
+    mode: 'EVENT',
+    updatedAt: null,
+    lastRevokeResult: null,
+  });
+  const [savingPaymentMode, setSavingPaymentMode] = useState(false);
+  const [revokingEventGrants, setRevokingEventGrants] = useState(false);
+
   const fetchMetrics = useCallback(async () => {
     try {
       const res = await request<TrafficMetricsData>(
@@ -103,10 +113,11 @@ export function TrafficControlTab({
 
   const fetchControls = useCallback(async () => {
     try {
-      const [mRes, rRes, ipRes] = await Promise.all([
+      const [mRes, rRes, ipRes, pmRes] = await Promise.all([
         request<MaintenanceConfig>('/manager/site-control/maintenance'),
         request<RateLimitConfig>('/manager/site-control/rate-limit'),
         request<BlockedIpEntry[]>('/manager/site-control/blocked-ips'),
+        request<PaymentModeConfig>('/manager/site-control/payment-mode'),
       ]);
       if (mRes.data) {
         setMaintenance(mRes.data);
@@ -114,6 +125,7 @@ export function TrafficControlTab({
       }
       if (rRes.data) setRateLimit(rRes.data);
       if (Array.isArray(ipRes.data)) setBlockedIps(ipRes.data);
+      if (pmRes.data) setPaymentMode(pmRes.data);
     } catch (err) {
       showAlert(
         'error',
@@ -746,6 +758,176 @@ export function TrafficControlTab({
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Payment Mode Control (EVENT <-> LIVE) */}
+      <div className="bg-surface border border-glass-border rounded-xl p-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h4 className="m-0 text-sm font-bold text-main">
+                결제 모드 제어 (PAYMENT_MODE)
+              </h4>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[0.68rem] font-extrabold ${
+                  paymentMode.mode === 'LIVE'
+                    ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+                    : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                }`}
+              >
+                {paymentMode.mode === 'LIVE'
+                  ? 'LIVE (정식 결제)'
+                  : 'EVENT (무료 체험 이벤트)'}
+              </span>
+            </div>
+            <p className="m-0 text-[0.72rem] text-dim mt-1">
+              EVENT 모드에서는 무료 체험 결제로 PREMIUM 기능을 제공하며, LIVE
+              모드로 전환 시 이벤트 지급 HON 및 구독권이 자동으로 멱등
+              회수됩니다.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={savingPaymentMode}
+              onClick={async () => {
+                const nextMode =
+                  paymentMode.mode === 'EVENT' ? 'LIVE' : 'EVENT';
+                const ok = await showConfirm({
+                  title:
+                    nextMode === 'LIVE'
+                      ? '정식 결제(LIVE) 모드로 전환할까요?'
+                      : '무료 체험 이벤트(EVENT) 모드로 전환할까요?',
+                  message:
+                    nextMode === 'LIVE'
+                      ? 'LIVE 모드로 전환하면 이벤트 기간 중 지급된 모든 무료 체험 HON과 구독권이 자동으로 회수되며 대상 사용자에게 알림이 발송됩니다.'
+                      : 'EVENT 모드로 전환하면 실제 청구 없이 무료 체험 결제 흐름으로 동작합니다.',
+                });
+                if (!ok) return;
+
+                setSavingPaymentMode(true);
+                try {
+                  const res = await request<PaymentModeConfig>(
+                    '/manager/site-control/payment-mode',
+                    {
+                      method: 'PUT',
+                      body: JSON.stringify({ mode: nextMode }),
+                    },
+                  );
+                  if (res.data) {
+                    setPaymentMode(res.data);
+                    const r = res.data.lastRevokeResult;
+                    if (nextMode === 'LIVE' && r) {
+                      showAlert(
+                        'success',
+                        `LIVE 모드 전환 완료 (회수: 구독 ${r.revokedSubscriptions}건, 유저 ${r.revokedUsers}명, HON ${r.revokedHonTotal}개)`,
+                      );
+                    } else {
+                      showAlert(
+                        'success',
+                        `결제 모드가 ${nextMode} 모드로 변경되었습니다.`,
+                      );
+                    }
+                  }
+                } catch (err) {
+                  showAlert(
+                    'error',
+                    err instanceof Error
+                      ? err.message
+                      : '결제 모드 변경에 실패했습니다.',
+                  );
+                } finally {
+                  setSavingPaymentMode(false);
+                }
+              }}
+              className={`px-4 h-9 rounded-lg border-none text-xs font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                paymentMode.mode === 'EVENT'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'bg-amber-500 text-slate-950'
+              }`}
+            >
+              {savingPaymentMode
+                ? '전환 중...'
+                : paymentMode.mode === 'EVENT'
+                  ? 'LIVE 모드로 전환 (자동 회수)'
+                  : 'EVENT 모드로 되돌리기'}
+            </button>
+
+            <button
+              type="button"
+              disabled={revokingEventGrants}
+              onClick={async () => {
+                const ok = await showConfirm({
+                  title: '이벤트 지급분 수동 회수',
+                  message:
+                    '현재 남아 있는 event-free- 체험 HON 및 구독권을 즉시 회수합니다. (이미 회수된 내역은 중복 차감되지 않습니다.)',
+                });
+                if (!ok) return;
+
+                setRevokingEventGrants(true);
+                try {
+                  const res = await request<RevokeEventPaymentsResult>(
+                    '/manager/payments/revoke-event-grants',
+                    { method: 'POST' },
+                  );
+                  const r = res.data;
+                  if (r) {
+                    setPaymentMode((prev) => ({
+                      ...prev,
+                      lastRevokeResult: r,
+                    }));
+                    showAlert(
+                      'success',
+                      `회수 완료: 구독 ${r.revokedSubscriptions}건, 유저 ${r.revokedUsers}명, HON ${r.revokedHonTotal}개`,
+                    );
+                  }
+                } catch (err) {
+                  showAlert(
+                    'error',
+                    err instanceof Error
+                      ? err.message
+                      : '이벤트 지급분 회수에 실패했습니다.',
+                  );
+                } finally {
+                  setRevokingEventGrants(false);
+                }
+              }}
+              className="px-3 h-9 rounded-lg bg-card border border-glass-border text-xs font-semibold text-main cursor-pointer hover:bg-surface-hover disabled:opacity-50 whitespace-nowrap"
+            >
+              {revokingEventGrants ? '회수 중...' : '수동 회수'}
+            </button>
+          </div>
+        </div>
+
+        {(paymentMode.updatedAt || paymentMode.lastRevokeResult) && (
+          <div className="px-3 py-2 rounded-lg bg-card/70 border border-glass-border text-[0.72rem] text-dim flex flex-wrap items-center justify-between gap-2">
+            {paymentMode.lastRevokeResult ? (
+              <span>
+                최근 회수 결과: 구독{' '}
+                <strong className="text-main">
+                  {paymentMode.lastRevokeResult.revokedSubscriptions}건
+                </strong>{' '}
+                · 대상 유저{' '}
+                <strong className="text-main">
+                  {paymentMode.lastRevokeResult.revokedUsers}명
+                </strong>{' '}
+                · 회수 HON{' '}
+                <strong className="text-primary-cyan">
+                  {paymentMode.lastRevokeResult.revokedHonTotal.toLocaleString()}
+                </strong>
+              </span>
+            ) : (
+              <span>아직 실행된 자동 회수 이력이 없습니다.</span>
+            )}
+            {paymentMode.updatedAt && (
+              <span>
+                마지막 변경:{' '}
+                {new Date(paymentMode.updatedAt).toLocaleString('ko-KR')}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Dynamic IP Block Management */}

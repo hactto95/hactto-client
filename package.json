@@ -1,7 +1,7 @@
 {
   "name": "hactto-client",
   "private": true,
-  "version": "2.33.0",
+  "version": "2.34.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@portone/browser-sdk": "^0.1.8",
     "@svg-maps/south-korea": "^2.0.0",
     "@tiptap/extension-image": "^3.35.1",
     "@tiptap/extension-link": "^3.35.1",

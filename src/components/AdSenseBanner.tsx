@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 interface AdSenseBannerProps {
   client?: string;
@@ -19,17 +20,14 @@ const AdFallback: React.FC<{
   format: string;
   variant?: 'default' | 'minigame';
 }> = ({ format, variant = 'default' }) => {
+  const navigate = useNavigate();
   const isVertical = format === 'vertical' || format === 'rectangle';
   const isMinigame = variant === 'minigame';
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    window.open(
-      isMinigame ? '/minigame' : '/generate',
-      '_blank',
-      'noopener,noreferrer',
-    );
+    navigate(isMinigame ? '/minigame' : '/generate');
   };
 
   if (isVertical) {

@@ -7,6 +7,7 @@ import { exportWinningNumbersCsv } from '../../utils/statsUtils';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import type { WinningNumber } from '../../types';
+import { SEO } from '../../components/SEO';
 
 export function Search() {
   const { appendAuth, showAlert } = useApp();
@@ -115,6 +116,11 @@ export function Search() {
 
   return (
     <div className="flex flex-col gap-6">
+      <SEO
+        title="역대 당첨번호 조회"
+        description="동행복권 로또 6/45 역대 회차별 당첨번호 검색, 상세 패턴 분석 및 CSV 다운로드."
+        canonical="https://hactto.com/search"
+      />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight text-main sm:text-3xl">

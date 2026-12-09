@@ -17,6 +17,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { HacttoLogo } from './HacttoLogo';
 
 import { API_BASE_URL } from '../utils';
+import { trackFunnelEvent } from '../utils/funnel';
 
 const MENU_GROUPS = [
   {
@@ -33,6 +34,7 @@ const MENU_GROUPS = [
     items: [
       { path: '/stats', label: '알고리즘 통계' },
       { path: '/analysis-charts', label: '당첨통계 차트' },
+      { path: '/weather-patterns', label: '날씨·계절 패턴' },
     ],
   },
   {
@@ -71,6 +73,8 @@ export function Layout() {
     setUnsavedActionTarget,
     setShowAdminModal,
     subscription,
+    freeHon,
+    paidHon,
     checkIpStatus,
     isAdminMode,
   } = useApp();
@@ -389,24 +393,52 @@ export function Layout() {
           <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
             {!isAdminMode &&
               (isAuthenticated ? (
-                <button
-                  type="button"
-                  onClick={() => setShowUserDetailModal(true)}
-                  title="프로필 및 알림 보기"
-                  className="flex shrink-0 cursor-pointer items-center gap-1.5 sm:gap-2 rounded-full border border-glass-border bg-surface px-2.5 sm:px-3.5 py-1.5 text-[0.82rem] sm:text-[0.85rem] font-medium text-main whitespace-nowrap transition-all hover:border-primary-cyan/40 hover:bg-surface-hover"
-                >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-cyan/15 text-[0.7rem] font-bold text-primary-cyan">
-                    {(user?.nickname || user?.email || 'U')[0].toUpperCase()}
-                  </span>
-                  <span className="max-w-[56px] sm:max-w-[72px] md:max-w-[110px] truncate font-semibold">
-                    {user?.nickname || user?.email?.split('@')[0]}
-                  </span>
-                  {unreadNotiCount > 0 && (
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-error px-1.5 py-0.5 text-[0.68rem] leading-none font-bold text-white">
-                      {unreadNotiCount}
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackFunnelEvent('header_hon_badge_click', {
+                        hasSubscription: subscription?.status === 'ACTIVE',
+                        totalHon: freeHon + paidHon,
+                      });
+                      setPaymentTarget(undefined);
+                      setShowPaymentModal(true);
+                    }}
+                    title="HON 잔액 및 무료 체험 구독 상점 열기"
+                    className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-1.5 text-[0.76rem] sm:text-[0.8rem] font-bold text-primary-cyan whitespace-nowrap transition-all hover:bg-primary-cyan/20"
+                  >
+                    {subscription?.status === 'ACTIVE' ? (
+                      <span className="rounded-md bg-primary-purple px-1.5 py-0.5 text-[0.65rem] font-extrabold text-white">
+                        {subscription.plan === 'YEARLY' ? 'YEAR PRO' : 'PRO'}
+                      </span>
+                    ) : (
+                      <span className="text-[0.72rem] font-extrabold">H</span>
+                    )}
+                    <span>{(freeHon + paidHon).toLocaleString()}</span>
+                    <span className="hidden sm:inline text-[0.7rem] opacity-80">
+                      {subscription?.status === 'ACTIVE' ? '구독중' : '충전'}
                     </span>
-                  )}
-                </button>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowUserDetailModal(true)}
+                    title="프로필 및 알림 보기"
+                    className="flex shrink-0 cursor-pointer items-center gap-1.5 sm:gap-2 rounded-full border border-glass-border bg-surface px-2.5 sm:px-3.5 py-1.5 text-[0.82rem] sm:text-[0.85rem] font-medium text-main whitespace-nowrap transition-all hover:border-primary-cyan/40 hover:bg-surface-hover"
+                  >
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-cyan/15 text-[0.7rem] font-bold text-primary-cyan">
+                      {(user?.nickname || user?.email || 'U')[0].toUpperCase()}
+                    </span>
+                    <span className="max-w-[56px] sm:max-w-[72px] md:max-w-[110px] truncate font-semibold">
+                      {user?.nickname || user?.email?.split('@')[0]}
+                    </span>
+                    {unreadNotiCount > 0 && (
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-error px-1.5 py-0.5 text-[0.68rem] leading-none font-bold text-white">
+                        {unreadNotiCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
               ) : (
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                   <button

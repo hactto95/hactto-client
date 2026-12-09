@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../../utils';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { SEO } from '../../components/SEO';
 
 export const SignupRequestPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -39,6 +40,11 @@ export const SignupRequestPage: React.FC = () => {
 
   return (
     <div className="relative flex min-h-dvh w-full flex-col justify-between bg-canvas px-4 py-6">
+      <SEO
+        title="무료 회원가입"
+        description="Hactto에 무료로 가입하고 AI 로또 번호 추천, 패턴 분석, 보관함 관리 및 일일 HON 미니게임을 시작하세요."
+        canonical="https://hactto.com/signup"
+      />
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between">
         <button
           type="button"

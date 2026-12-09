@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { getBallStyle, getTemperatureMeta } from '../../utils';
 import { exportBallStatsCsv } from '../../utils/statsUtils';
 import type { LotteryBallStat } from '../../types';
+import { SEO } from '../../components/SEO';
 
 const POSITION_LABELS = [
   '첫번째 자리',
@@ -86,6 +87,11 @@ export function BallAnalysis() {
 
   return (
     <div className="flex flex-col gap-6">
+      <SEO
+        title="추첨 번호 분석 (1~45번)"
+        description="로또 1~45번 개별 번호의 출현 횟수, 미출현 주수, HOT/WARM/COLD 온도 및 동반 출현 궁합수를 분석합니다."
+        canonical="https://hactto.com/ball-analysis"
+      />
       <div className="flex justify-between items-end flex-wrap gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-main tracking-tight m-0">
