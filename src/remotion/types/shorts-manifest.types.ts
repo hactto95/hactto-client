@@ -321,6 +321,21 @@ export interface ShortsFridayPremiumPayload {
   summaryLine: string;
 }
 
+export interface ShortsThumbnailConfig {
+  headline?: string;
+  highlightKeyword?: string;
+  topBadge?: string;
+  subCaption?: string;
+}
+
+export interface ShortsThumbnailSyncState {
+  status: 'IDLE' | 'SYNCING' | 'APPLIED' | 'FAILED';
+  requestedAt?: string | null;
+  updatedAt?: string | null;
+  githubRunId?: string | null;
+  error?: string | null;
+}
+
 export interface ShortsManifest {
   version: number;
   dayType: ShortsDayType;
@@ -332,6 +347,8 @@ export interface ShortsManifest {
   title: string;
   bgmTrack?: string;
   ttsVoice?: string;
+  thumbnail?: ShortsThumbnailConfig;
+  thumbnailSync?: ShortsThumbnailSyncState;
   trivia?: ShortsTriviaPayload;
   recommendation?: ShortsRecommendationPayload;
   review?: ShortsReviewPayload;

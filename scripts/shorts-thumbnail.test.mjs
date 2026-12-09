@@ -154,4 +154,31 @@ describe('waitForYoutubeProcessingAndSetThumbnail', () => {
     assert.equal(result.status, 'SKIPPED');
     assert.match(result.reason, /2MB/);
   });
+
+  it('skips processingStatus polling when skipProcessingWait is true (thumbnail_only mode)', async () => {
+    let pollCalled = false;
+    let setCalled = false;
+    const mockFetch = async (url) => {
+      if (url.includes('videos?part=processingDetails')) {
+        pollCalled = true;
+      }
+      if (url.includes('thumbnails/set')) {
+        setCalled = true;
+        return { ok: true, json: async () => ({ items: [] }) };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const result = await waitForYoutubeProcessingAndSetThumbnail({
+      accessToken: 'token',
+      videoId: 'vid-existing',
+      jpegBuffer: Buffer.from('fake-jpeg'),
+      fetchImpl: mockFetch,
+      skipProcessingWait: true,
+    });
+
+    assert.equal(result.status, 'APPLIED');
+    assert.equal(pollCalled, false);
+    assert.equal(setCalled, true);
+  });
 });

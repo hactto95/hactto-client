@@ -14,11 +14,11 @@ import path from 'node:path';
 import { spawn, execSync } from 'node:child_process';
 import {
   appendThumbnailStepSummary,
-  resolveIntroThumbnailFrame,
   waitForYoutubeProcessingAndSetThumbnail,
 } from './shorts-thumbnail.mjs';
 
 const JOB_ID = process.env.JOB_ID;
+const RENDER_MODE = process.env.RENDER_MODE || 'full';
 const RAW_API_URL = (process.env.HACTTO_API_URL || 'https://hactto.com').replace(
   /\/+$/,
   '',
@@ -330,18 +330,14 @@ function buildMasterAudioTrack(manifest, outDir) {
   return ttsMasterPath;
 }
 
-async function renderShortsMp4(manifest, outDir, jobId) {
-  const masterWavPath = buildMasterAudioTrack(manifest, outDir);
-  const mp4Path = path.join(outDir, `shorts-${jobId}.mp4`);
-  const fps = manifest.fps || 30;
-  const totalFrames = manifest.totalFrames || 900;
-  const thumbnailFrame = resolveIntroThumbnailFrame(manifest);
-  let thumbnailBuffer = null;
-
-  // Start Vite preview server and poll until ready
-  const serverProc = spawn('npx', ['vite', 'preview', '--port', '4173', '--host', '127.0.0.1'], {
-    stdio: 'ignore',
-  });
+async function startPreviewServer() {
+  const serverProc = spawn(
+    'npx',
+    ['vite', 'preview', '--port', '4173', '--host', '127.0.0.1'],
+    {
+      stdio: 'ignore',
+    },
+  );
 
   for (let i = 0; i < 30; i++) {
     try {
@@ -352,6 +348,75 @@ async function renderShortsMp4(manifest, outDir, jobId) {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
+
+  return serverProc;
+}
+
+async function captureCustomThumbnailOnPage(page, cleanManifest) {
+  await page.evaluate(
+    async ({ m }) => {
+      window.__setShortsThumbnailMode?.(true);
+      window.__setShortsRenderState?.(m, 0);
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r)),
+      );
+    },
+    { m: cleanManifest },
+  );
+
+  return await page.screenshot({
+    type: 'jpeg',
+    quality: 92,
+  });
+}
+
+async function renderCustomThumbnailOnly(manifest) {
+  const serverProc = await startPreviewServer();
+  try {
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({
+      viewport: { width: 1080, height: 1920 },
+      deviceScaleFactor: 1,
+    });
+
+    await page.goto(
+      'http://127.0.0.1:4173/?shortsRenderMode=1&thumbnailOnly=1',
+      {
+        waitUntil: 'networkidle',
+      },
+    );
+    await page.waitForFunction(() => window.__shortsRenderReady === true);
+
+    const cleanManifest = {
+      ...manifest,
+      scenes: Array.isArray(manifest.scenes)
+        ? manifest.scenes.map((s) => ({ ...s, audioBase64: undefined }))
+        : [],
+    };
+
+    const thumbnailBuffer = await captureCustomThumbnailOnPage(
+      page,
+      cleanManifest,
+    );
+    await browser.close();
+    return { thumbnailBuffer };
+  } finally {
+    serverProc.kill('SIGTERM');
+  }
+}
+
+async function renderShortsMp4(manifest, outDir, jobId) {
+  const masterWavPath = buildMasterAudioTrack(manifest, outDir);
+  const mp4Path = path.join(outDir, `shorts-${jobId}.mp4`);
+  const fps = manifest.fps || 30;
+  const totalFrames = manifest.totalFrames || 900;
+  let thumbnailBuffer = null;
+
+  const serverProc = await startPreviewServer();
 
   try {
     const { chromium } = await import('playwright');
@@ -373,7 +438,13 @@ async function renderShortsMp4(manifest, outDir, jobId) {
     };
 
     await page.evaluate(
-      ({ m }) => window.__setShortsRenderState(m, 0),
+      async ({ m }) => {
+        window.__setShortsThumbnailMode?.(false);
+        window.__setShortsRenderState?.(m, 0);
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+      },
       { m: cleanManifest },
     );
 
@@ -415,9 +486,6 @@ async function renderShortsMp4(manifest, outDir, jobId) {
         type: 'jpeg',
         quality: 90,
       });
-      if (f === thumbnailFrame) {
-        thumbnailBuffer = jpegBuffer;
-      }
       const canWrite = ffmpegProc.stdin.write(jpegBuffer);
       if (!canWrite) {
         await new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve));
@@ -433,8 +501,11 @@ async function renderShortsMp4(manifest, outDir, jobId) {
       );
     });
 
+    // Capture dedicated curiosity-driven custom thumbnail canvas (1080x1920)
+    thumbnailBuffer = await captureCustomThumbnailOnPage(page, cleanManifest);
+
     await browser.close();
-    return { mp4Path, thumbnailBuffer, thumbnailFrame };
+    return { mp4Path, thumbnailBuffer };
   } finally {
     serverProc.kill('SIGTERM');
   }
@@ -443,6 +514,91 @@ async function renderShortsMp4(manifest, outDir, jobId) {
 async function main() {
   const outDir = path.resolve(process.cwd(), 'out');
   fs.mkdirSync(outDir, { recursive: true });
+
+  if (RENDER_MODE === 'thumbnail_only') {
+    try {
+      console.log(
+        `[ThumbnailOnly 1/3] Pulling manifest payload for job ${JOB_ID}...`,
+      );
+      const payloadRes = await apiRequest(
+        `/youtube-shorts/worker/jobs/${JOB_ID}/payload`,
+        'GET',
+      );
+      const payload = payloadRes.data || payloadRes;
+
+      if (!payload.youtubeVideoId) {
+        throw new Error(
+          `Cannot replace thumbnail: job ${JOB_ID} has no youtubeVideoId.`,
+        );
+      }
+
+      const manifestWithLatestTitle = {
+        ...payload.manifest,
+        title: payload.title || payload.manifest?.title || '',
+      };
+
+      console.log(
+        `[ThumbnailOnly 2/3] Capturing dedicated 1080x1920 ShortsThumbnailCanvas...`,
+      );
+      const { thumbnailBuffer } = await renderCustomThumbnailOnly(
+        manifestWithLatestTitle,
+      );
+
+      console.log(
+        `[ThumbnailOnly 3/3] Uploading custom thumbnail to YouTube video ${payload.youtubeVideoId}...`,
+      );
+      const accessToken = await getYoutubeAccessToken();
+      const thumbResult = await waitForYoutubeProcessingAndSetThumbnail({
+        accessToken,
+        videoId: payload.youtubeVideoId,
+        jpegBuffer: thumbnailBuffer,
+        skipProcessingWait: true,
+      });
+
+      console.log(
+        `[ThumbnailOnly] status=${thumbResult.status}${thumbResult.reason ? ` reason=${thumbResult.reason}` : ''}`,
+      );
+      appendThumbnailStepSummary(
+        payload.youtubeVideoId,
+        thumbResult,
+        'ShortsThumbnailCanvas (thumbnail_only)',
+      );
+
+      await apiRequest(
+        `/youtube-shorts/worker/jobs/${JOB_ID}/thumbnail-complete`,
+        'POST',
+        {
+          success: thumbResult.status === 'APPLIED',
+          githubRunId: String(GITHUB_RUN_ID),
+          status: thumbResult.status,
+          reason: thumbResult.reason,
+        },
+      );
+
+      if (thumbResult.status !== 'APPLIED') {
+        process.exit(1);
+      }
+      console.log(
+        `Successfully replaced thumbnail for https://www.youtube.com/shorts/${payload.youtubeVideoId}`,
+      );
+      return;
+    } catch (err) {
+      console.error('Thumbnail-only worker failed:', err);
+      await apiRequest(
+        `/youtube-shorts/worker/jobs/${JOB_ID}/thumbnail-complete`,
+        'POST',
+        {
+          success: false,
+          githubRunId: String(GITHUB_RUN_ID),
+          status: 'FAILED',
+          reason: err?.message || String(err),
+        },
+      ).catch((cbErr) =>
+        console.error('Failed to report thumbnail failure callback:', cbErr),
+      );
+      process.exit(1);
+    }
+  }
 
   try {
     console.log(`[1/5] Registering run_id (${GITHUB_RUN_ID}) for job ${JOB_ID}...`);
@@ -457,11 +613,16 @@ async function main() {
     );
     const payload = payloadRes.data || payloadRes;
 
+    const manifestWithLatestTitle = {
+      ...payload.manifest,
+      title: payload.title || payload.manifest?.title || '',
+    };
+
     console.log(
-      `[3/5] Rendering 1080x1920 30fps MP4 (${payload.totalFrames} frames)...`,
+      `[3/5] Rendering 1080x1920 30fps MP4 (${payload.totalFrames} frames) + custom thumbnail...`,
     );
-    const { mp4Path, thumbnailBuffer, thumbnailFrame } = await renderShortsMp4(
-      payload.manifest,
+    const { mp4Path, thumbnailBuffer } = await renderShortsMp4(
+      manifestWithLatestTitle,
       outDir,
       JOB_ID,
     );
@@ -471,7 +632,7 @@ async function main() {
     const { videoId: youtubeVideoId, alreadyExisted } =
       await uploadMp4ToYoutube(accessToken, mp4Path, payload);
 
-    // Non-blocking custom intro HACTTO thumbnail upload (never fails the video upload)
+    // Non-blocking custom curiosity thumbnail upload (never fails the video upload)
     let thumbResult;
     if (alreadyExisted) {
       thumbResult = {
@@ -480,7 +641,7 @@ async function main() {
       };
     } else {
       console.log(
-        `[4.5/5] Waiting for YouTube processing & setting intro HACTTO thumbnail (frame #${thumbnailFrame})...`,
+        `[4.5/5] Waiting for YouTube processing & setting dedicated custom thumbnail...`,
       );
       thumbResult = await waitForYoutubeProcessingAndSetThumbnail({
         accessToken,
@@ -491,7 +652,11 @@ async function main() {
     console.log(
       `[Thumbnail] status=${thumbResult.status}${thumbResult.reason ? ` reason=${thumbResult.reason}` : ''}`,
     );
-    appendThumbnailStepSummary(youtubeVideoId, thumbResult, thumbnailFrame);
+    appendThumbnailStepSummary(
+      youtubeVideoId,
+      thumbResult,
+      'ShortsThumbnailCanvas (full)',
+    );
 
     console.log(
       `[5/5] Reporting UPLOADED status (youtubeVideoId: ${youtubeVideoId})...`,
