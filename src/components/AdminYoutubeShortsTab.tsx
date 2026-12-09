@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '../utils';
 import { useApp } from '../context/AppContext';
+import { CustomSelect } from './CustomSelect';
 import { HacttoShortsPlayer } from '../remotion/HacttoShortsPlayer';
 import { ShortsThumbnailCanvas } from '../remotion/components/ShortsThumbnailCanvas';
 import {
@@ -791,135 +792,202 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4 h-full overflow-y-auto pr-1 text-left">
-      {/* 상단 생성 폼 */}
-      <div className="bg-surface p-4 rounded-[10px] border border-primary-cyan/30 shrink-0">
-        <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
-          <h4 className="text-[0.94rem] text-primary-cyan m-0 font-bold">
-            월·화·수·목·금·토·일 AI YouTube 숏츠 자동 생성 및 씬/프레임 타임라인
-            편집기
-          </h4>
+      {/* 상단 생성 폼 (Compact) */}
+      <div className="bg-surface p-3.5 rounded-[10px] border border-primary-cyan/30 shrink-0">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-2.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h4 className="text-[0.9rem] text-primary-cyan m-0 font-bold">
+              AI YouTube 숏츠 생성기
+            </h4>
+            <span className="text-[0.72rem] text-dim">
+              원하는 회차·슬롯을 선택해 즉시 생성 후 타임라인에서 편집·업로드
+            </span>
+          </div>
           {latestDrawnEpisode && (
-            <span className="text-[0.72rem] bg-primary-cyan/10 text-primary-cyan border border-primary-cyan/30 px-2.5 py-0.5 rounded-full font-semibold">
-              최신 추첨 완료: 제 {latestDrawnEpisode}회 · 다음 추첨: 제{' '}
+            <span className="text-[0.7rem] bg-primary-cyan/10 text-primary-cyan border border-primary-cyan/30 px-2.5 py-0.5 rounded-full font-semibold whitespace-nowrap">
+              최신 추첨: 제 {latestDrawnEpisode}회 · 다음: 제{' '}
               {latestDrawnEpisode + 1}회
             </span>
           )}
         </div>
-        <p className="text-xs text-dim m-0 mb-3 leading-relaxed">
-          정기 스케줄(평일 07:00 출근길: 전날 14:00 생성 / 평일 18:00 퇴근길:
-          당일 09:00 생성 / 주말 12:00: 당일 09:30 생성 / 토 22:00: 추첨 직후
-          자동 생성 / 일 20:00: 일 15:00 생성) 외에 원하는 회차·요일·슬롯의
-          숏츠를 즉시 생성하고, 우측{' '}
-          <strong className="text-primary-cyan">실시간 9:16 플레이어</strong>
-          에서 씬별 재생 시간(Frame/초), 화면 중앙 카드 텍스트, 자막을 편집한 뒤
-          YouTube에 업로드합니다.
-        </p>
 
-        <form onSubmit={handleGenerateShorts} className="flex flex-col gap-3">
-          {(
-            [
+        <form onSubmit={handleGenerateShorts} className="flex flex-col gap-2.5">
+          {(() => {
+            const WEEKDAY_SLOTS: Array<{
+              dayKey: string;
+              dayLabel: string;
+              slots: Array<{ value: ShortsDayType; label: string }>;
+            }> = [
               {
-                groupTitle: '07:00 출근길 슬롯 (전날 14:00 자동 생성)',
-                types: [
-                  'MON_TRIVIA',
-                  'TUE_TRIVIA',
-                  'WED_TRIVIA',
-                  'THU_TRIVIA',
-                  'FRI_RECOMMEND',
-                ] as ShortsDayType[],
+                dayKey: 'MON',
+                dayLabel: '월요일',
+                slots: [
+                  { value: 'MON_TRIVIA', label: '07:00 · 국내로또 퀴즈' },
+                  {
+                    value: 'MON_EVENING_TREND',
+                    label: '18:00 · 주간 번호 시그널',
+                  },
+                ],
               },
               {
-                groupTitle: '18:00 퇴근길 슬롯 (당일 09:00 자동 생성)',
-                types: [
-                  'MON_EVENING_TREND',
-                  'TUE_EVENING_BACKTEST',
-                  'WED_EVENING_FACTCHECK',
-                  'THU_EVENING_SIGNAL',
-                  'FRI_PREMIUM_ANALYSIS',
-                ] as ShortsDayType[],
+                dayKey: 'TUE',
+                dayLabel: '화요일',
+                slots: [
+                  { value: 'TUE_TRIVIA', label: '07:00 · 수학 퀴즈' },
+                  {
+                    value: 'TUE_EVENING_BACKTEST',
+                    label: '18:00 · 극한 조합 백테스트',
+                  },
+                ],
               },
               {
-                groupTitle: '12:00 주말 낮 슬롯 (당일 09:30 자동 생성)',
-                types: ['SAT_WEATHER', 'SUN_REVIEW'] as ShortsDayType[],
+                dayKey: 'WED',
+                dayLabel: '수요일',
+                slots: [
+                  { value: 'WED_TRIVIA', label: '07:00 · 해외로또 퀴즈' },
+                  {
+                    value: 'WED_EVENING_FACTCHECK',
+                    label: '18:00 · 속설 O/X 팩트체크',
+                  },
+                ],
               },
               {
-                groupTitle:
-                  '주말 저녁 슬롯 (토 22:00 추첨 직후 자동 생성 / 일 20:00 당일 15:00 생성)',
-                types: [
-                  'SAT_USER_WINNERS',
-                  'SUN_WINNING_PREMIUM',
-                ] as ShortsDayType[],
+                dayKey: 'THU',
+                dayLabel: '목요일',
+                slots: [
+                  { value: 'THU_TRIVIA', label: '07:00 · 과학 퀴즈' },
+                  {
+                    value: 'THU_EVENING_SIGNAL',
+                    label: '18:00 · AI 알고리즘 예고',
+                  },
+                ],
               },
-            ] as const
-          ).map((group) => (
-            <div key={group.groupTitle} className="flex flex-col gap-1.5">
-              <div className="text-[11px] font-bold text-slate-400">
-                {group.groupTitle}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                {group.types.map((dt) => {
-                  const info = DAY_TYPE_LABELS[dt];
-                  const isSelected = selectedDayType === dt;
-                  return (
-                    <button
-                      key={dt}
-                      type="button"
-                      onClick={() => setSelectedDayType(dt)}
-                      className={`p-3 rounded-lg border text-left transition cursor-pointer ${
-                        isSelected
-                          ? 'bg-indigo-950/70 border-primary-cyan shadow-md'
-                          : 'bg-slate-900/50 border-slate-700/60 opacity-75 hover:opacity-100'
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold text-white mb-1">
-                        {info.label}
-                      </div>
-                      <div className="text-[11px] text-slate-400 leading-snug">
-                        {info.desc}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+              {
+                dayKey: 'FRI',
+                dayLabel: '금요일',
+                slots: [
+                  { value: 'FRI_RECOMMEND', label: '07:00 · AI 5조합 추천' },
+                  {
+                    value: 'FRI_PREMIUM_ANALYSIS',
+                    label: '18:00 · 게임 E PREMIUM 해부',
+                  },
+                ],
+              },
+              {
+                dayKey: 'SAT',
+                dayLabel: '토요일',
+                slots: [
+                  {
+                    value: 'SAT_WEATHER',
+                    label: '12:00 · 날씨 비교 & AI 원픽 대결',
+                  },
+                  {
+                    value: 'SAT_USER_WINNERS',
+                    label: '22:00 · 이용자 당첨 리포트',
+                  },
+                ],
+              },
+              {
+                dayKey: 'SUN',
+                dayLabel: '일요일',
+                slots: [
+                  {
+                    value: 'SUN_REVIEW',
+                    label: '12:00 · 추천 적중 복기 & 당첨번호 분석',
+                  },
+                  {
+                    value: 'SUN_WINNING_PREMIUM',
+                    label: '20:00 · 1등 번호 PREMIUM 역해부',
+                  },
+                ],
+              },
+            ];
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                type="number"
-                min="1"
-                className="input-glow h-9 w-[230px] text-[0.82rem] px-3"
-                placeholder={
-                  defaultTargetEpisode
-                    ? `대상 회차 (미입력 시 제 ${defaultTargetEpisode}회)`
-                    : '대상 회차 (미입력 시 자동)'
-                }
-                value={episodeInput}
-                onChange={(e) => setEpisodeInput(e.target.value)}
-                disabled={generating}
-              />
-              <label className="flex items-center gap-1.5 text-[0.78rem] text-muted cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={forceGenerate}
-                  onChange={(e) => setForceGenerate(e.target.checked)}
-                  disabled={generating}
-                  className="accent-primary-cyan cursor-pointer"
+            const currentDayEntry =
+              WEEKDAY_SLOTS.find((d) =>
+                d.slots.some((s) => s.value === selectedDayType),
+              ) || WEEKDAY_SLOTS[4];
+            const currentSlotIdx = Math.max(
+              0,
+              currentDayEntry.slots.findIndex(
+                (s) => s.value === selectedDayType,
+              ),
+            );
+
+            return (
+              <div className="flex flex-wrap items-center gap-2">
+                <CustomSelect
+                  value={currentDayEntry.dayKey}
+                  onChange={(nextDayKey) => {
+                    const targetDay = WEEKDAY_SLOTS.find(
+                      (d) => d.dayKey === nextDayKey,
+                    );
+                    if (targetDay) {
+                      const nextSlot =
+                        targetDay.slots[currentSlotIdx] || targetDay.slots[0];
+                      setSelectedDayType(nextSlot.value);
+                    }
+                  }}
+                  options={WEEKDAY_SLOTS.map((d) => ({
+                    value: d.dayKey,
+                    label: d.dayLabel,
+                  }))}
+                  minWidth={100}
+                  buttonClassName="!h-9 !py-0 !px-3 !text-xs !rounded-lg"
                 />
-                동일 회차·요일 에피소드가 있어도 새로 생성 (강제 재생성)
-              </label>
-            </div>
 
-            <button
-              type="submit"
-              disabled={generating}
-              className="btn-submit h-9 px-4 text-[0.82rem] bg-primary-cyan text-white border-none font-bold rounded-lg cursor-pointer hover:opacity-90 disabled:opacity-50"
-            >
-              {generating
-                ? 'Gemini 대본 + Google TTS 합성 중...'
-                : 'AI 숏츠 에피소드 즉시 생성'}
-            </button>
+                <CustomSelect
+                  value={selectedDayType}
+                  onChange={(val) => setSelectedDayType(val as ShortsDayType)}
+                  options={currentDayEntry.slots}
+                  minWidth={240}
+                  buttonClassName="!h-9 !py-0 !px-3 !text-xs !rounded-lg"
+                />
+
+                <input
+                  type="number"
+                  min="1"
+                  className="h-9 w-[200px] px-3 rounded-lg bg-card border border-glass-border text-xs text-main outline-none focus:border-primary-cyan transition-colors"
+                  placeholder={
+                    defaultTargetEpisode
+                      ? `대상 회차 (기본 제 ${defaultTargetEpisode}회)`
+                      : '대상 회차 (미입력 시 자동)'
+                  }
+                  value={episodeInput}
+                  onChange={(e) => setEpisodeInput(e.target.value)}
+                  disabled={generating}
+                />
+
+                <label className="flex items-center gap-1.5 text-xs text-muted cursor-pointer select-none whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={forceGenerate}
+                    onChange={(e) => setForceGenerate(e.target.checked)}
+                    disabled={generating}
+                    className="accent-primary-cyan cursor-pointer"
+                  />
+                  강제 재생성
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={generating}
+                  className="ml-auto h-9 px-4 text-xs bg-primary-cyan text-white border-none font-bold rounded-lg cursor-pointer hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
+                >
+                  {generating
+                    ? 'Gemini 대본 + Google TTS 합성 중...'
+                    : 'AI 숏츠 즉시 생성'}
+                </button>
+              </div>
+            );
+          })()}
+
+          {/* 선택된 슬롯 설명 1줄 요약 */}
+          <div className="px-3 py-1.5 rounded-lg bg-primary-cyan/5 border border-primary-cyan/20 text-[11px] text-dim flex flex-wrap items-center gap-1.5">
+            <span className="font-bold text-primary-cyan shrink-0">
+              [{DAY_TYPE_LABELS[selectedDayType].label}]
+            </span>
+            <span>{DAY_TYPE_LABELS[selectedDayType].desc}</span>
           </div>
         </form>
       </div>

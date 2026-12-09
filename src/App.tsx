@@ -4,6 +4,7 @@ import {
   Routes,
   Route,
   Navigate,
+  useLocation,
 } from 'react-router-dom';
 import './App.css';
 import { AppProvider, useApp } from './context/AppContext';
@@ -66,6 +67,7 @@ const AdminPage = lazyNamed(
 );
 
 function AppContent() {
+  const location = useLocation();
   const {
     loading,
     isAdminMode,
@@ -100,7 +102,9 @@ function AppContent() {
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [showAdminModal, setAdminError, setAlert, setShowAdminModal]);
 
-  if (isServerDown) {
+  const isAdminRoute = location.pathname.startsWith('/system');
+
+  if (isServerDown && !isAdminMode && !isAdminRoute) {
     return (
       <>
         <ServerMaintenance />

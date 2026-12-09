@@ -1,10 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { API_BASE_URL } from '../utils';
+
+interface PublicMaintenanceInfo {
+  enabled: boolean;
+  message: string;
+  endsAt: string | null;
+}
 
 export function ServerMaintenance() {
   const { isCheckingServer, retryServerConnection } = useApp();
   const [retryFeedback, setRetryFeedback] = useState<string | null>(null);
+  const [maintenance, setMaintenance] = useState<PublicMaintenanceInfo | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchSiteStatus = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/site-status`);
+        if (!res.ok) return;
+        const json = await res.json();
+        const raw = json?.data?.maintenance ?? json?.maintenance ?? null;
+        if (!cancelled && raw && typeof raw.enabled === 'boolean') {
+          setMaintenance(raw as PublicMaintenanceInfo);
+        }
+      } catch {
+        // Server unreachable; keep default connection-delay copy
+      }
+    };
+    void fetchSiteStatus();
+    const timer = setInterval(() => void fetchSiteStatus(), 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   const handleManualRetry = async () => {
     if (isCheckingServer) return;
@@ -12,7 +45,9 @@ export function ServerMaintenance() {
     const recovered = await retryServerConnection();
     if (!recovered) {
       setRetryFeedback(
-        '아직 서버와 연결할 수 없습니다. 잠시 후 자동으로 다시 확인합니다.',
+        maintenance?.enabled
+          ? '아직 서비스 점검이 진행 중입니다. 점검이 끝나면 자동으로 복구됩니다.'
+          : '아직 서버와 연결할 수 없습니다. 잠시 후 자동으로 다시 확인합니다.',
       );
     }
   };
@@ -58,16 +93,40 @@ export function ServerMaintenance() {
             <span className="logo-glow block text-[2.5rem]">Hactto</span>
 
             <h1 className="access-title mt-4 text-main">
-              서버 점검 및 연결 지연 안내
+              {maintenance?.enabled
+                ? '서비스 점검 안내'
+                : '서버 점검 및 연결 지연 안내'}
             </h1>
 
-            <p className="access-desc mx-auto mt-5 mb-6 max-w-[480px] leading-relaxed text-muted">
-              현재 트래픽 급증 또는 시스템 점검으로 인해
-              <br />
-              일시적으로 서버와 연결할 수 없습니다.
-              <br />
-              신속하게 서비스를 복구 중이오니 잠시만 기다려 주세요.
-            </p>
+            {maintenance?.enabled ? (
+              <div className="mx-auto mt-5 mb-6 max-w-[480px] flex flex-col gap-3">
+                <p className="access-desc m-0 leading-relaxed text-main whitespace-pre-line font-medium">
+                  {maintenance.message}
+                </p>
+                {maintenance.endsAt && (
+                  <div className="inline-flex items-center justify-center gap-1.5 mx-auto px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">
+                    <span>점검 종료 예정:</span>
+                    <span>
+                      {new Date(maintenance.endsAt).toLocaleString('ko-KR', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="access-desc mx-auto mt-5 mb-6 max-w-[480px] leading-relaxed text-muted">
+                현재 트래픽 급증 또는 시스템 점검으로 인해
+                <br />
+                일시적으로 서버와 연결할 수 없습니다.
+                <br />
+                신속하게 서비스를 복구 중이오니 잠시만 기다려 주세요.
+              </p>
+            )}
 
             {/* Auto-Recovery Status Box */}
             <div
