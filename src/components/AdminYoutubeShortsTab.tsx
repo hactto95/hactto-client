@@ -417,6 +417,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
         setEditThumbnail(detail.manifest?.thumbnail || {});
         setEditManifest(detail.manifest || null);
         setSelectedTtsVoice(detail.manifest?.ttsVoice || 'ko-KR-Neural2-C');
+        setRegenerateTtsOnSave(false);
         setActiveSceneId(detail.manifest?.scenes?.[0]?.id || null);
       }
     } catch {
@@ -611,30 +612,43 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
     if (!selectedJob || !editManifest) return;
     setSavingEdits(true);
     try {
+      const isReviewEditable = selectedJob.status === 'READY_FOR_REVIEW';
+      const currentManifestVoice = editManifest.ttsVoice || 'ko-KR-Neural2-C';
+      const hasVoiceChanged = Boolean(
+        selectedTtsVoice && selectedTtsVoice !== currentManifestVoice,
+      );
+
+      const payload: Record<string, unknown> = {
+        title: editTitle,
+        description: editDescription,
+        thumbnail: buildThumbnailPayload(),
+      };
+
+      if (isReviewEditable) {
+        if (hasVoiceChanged) {
+          payload.ttsVoice = selectedTtsVoice;
+        }
+        payload.regenerateTts = regenerateTtsOnSave;
+        payload.trivia = editManifest.trivia;
+        payload.recommendation = editManifest.recommendation;
+        payload.review = editManifest.review;
+        payload.weather = editManifest.weather;
+        payload.scenes = editManifest.scenes.map((s) => ({
+          id: s.id,
+          subtitle: s.subtitle,
+          narration: s.narration,
+          durationInFrames: s.durationInFrames,
+          postSpeechHoldMs: s.postSpeechHoldMs,
+          visualData: s.visualData,
+        }));
+      }
+
       const res = await fetch(
         appendAuth(`${API_BASE_URL}/manager/youtube-shorts/${selectedJob.id}`),
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: editTitle,
-            description: editDescription,
-            ttsVoice: selectedTtsVoice || undefined,
-            regenerateTts: regenerateTtsOnSave,
-            trivia: editManifest.trivia,
-            recommendation: editManifest.recommendation,
-            review: editManifest.review,
-            weather: editManifest.weather,
-            thumbnail: buildThumbnailPayload(),
-            scenes: editManifest.scenes.map((s) => ({
-              id: s.id,
-              subtitle: s.subtitle,
-              narration: s.narration,
-              durationInFrames: s.durationInFrames,
-              postSpeechHoldMs: s.postSpeechHoldMs,
-              visualData: s.visualData,
-            })),
-          }),
+          body: JSON.stringify(payload),
         },
       );
       const data = await res.json();
@@ -643,6 +657,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       }
       const updated: YoutubeShortsJobRecord = data.data || data;
       setSelectedJob(updated);
+      setRegenerateTtsOnSave(false);
       if (updated.manifest) {
         setEditManifest(updated.manifest);
         setEditThumbnail(updated.manifest.thumbnail || {});
@@ -650,7 +665,9 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       }
       showAlert(
         'success',
-        '제목·썸네일 설정, 씬 프레임 및 자막 수정이 저장되었습니다.',
+        isReviewEditable
+          ? '제목·썸네일 설정, 씬 프레임 및 자막 수정이 저장되었습니다.'
+          : '제목·설명·썸네일 문구가 저장되었습니다. (이미 업로드된 YouTube 영상의 썸네일 반영은 "이 썸네일로 YouTube 즉시 교체"를 사용해 주세요.)',
       );
       await fetchShortsJobs();
     } catch (err: unknown) {
@@ -2219,18 +2236,35 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                         )}
                     </div>
 
-                    <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <label
+                      className={`flex items-center gap-1.5 text-xs ${
+                        selectedJob.status !== 'READY_FOR_REVIEW'
+                          ? 'text-slate-500 cursor-not-allowed'
+                          : 'text-slate-300 cursor-pointer'
+                      }`}
+                    >
                       <input
                         type="checkbox"
                         checked={regenerateTtsOnSave}
+                        disabled={
+                          savingEdits ||
+                          selectedJob.status !== 'READY_FOR_REVIEW'
+                        }
                         onChange={(e) =>
                           setRegenerateTtsOnSave(e.target.checked)
                         }
-                        className="accent-primary-cyan"
+                        className="accent-primary-cyan disabled:opacity-50"
                       />
                       성우 대사 변경 시 Google TTS 음성 다시 합성 (변경된 씬만
                       재합성)
                     </label>
+                    {selectedJob.status !== 'READY_FOR_REVIEW' && (
+                      <p className="text-[11px] text-slate-400">
+                        검수 대기(READY_FOR_REVIEW) 상태에서만 보이스 변경·TTS
+                        재합성·씬 수정이 가능합니다. 제목·설명·썸네일 문구는
+                        저장할 수 있습니다.
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
