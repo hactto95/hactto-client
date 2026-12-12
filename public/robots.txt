@@ -2,5 +2,11 @@ User-agent: *
 Allow: /
 Disallow: /system
 Disallow: /auth/
+Disallow: /login
+Disallow: /signup
+Disallow: /reset-password-request
+
+User-agent: Mediapartners-Google
+Allow: /
 
 Sitemap: https://hactto.com/sitemap.xml

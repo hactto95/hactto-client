@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../utils';
 import { trackFunnelEvent } from '../../utils/funnel';
+import { issueGuestTrialToken } from '../../utils/guestTrial';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import type { WinningNumber } from '../../types';
@@ -257,14 +258,21 @@ export function Home() {
               <p className="m-0 text-sm font-semibold text-main">
                 {isAuthenticated
                   ? 'AI 예측번호를 생성하거나 보관함에서 지난 조합을 확인해 보세요.'
-                  : '21개 알고리즘 예측과 내 번호 패턴 분석을 지금 바로 실행할 수 있습니다.'}
+                  : '21개 알고리즘 예측과 내 번호 패턴 분석을 지금 바로 1회 무료로 체험할 수 있습니다.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   trackFunnelEvent('home_cta_click', { target: '/generate' });
+                  if (!isAuthenticated) {
+                    const { token } = await issueGuestTrialToken('generate');
+                    navigate('/generate', {
+                      state: token ? { trialToken: token } : undefined,
+                    });
+                    return;
+                  }
                   navigate('/generate');
                 }}
                 className="btn-submit cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap"
@@ -273,8 +281,15 @@ export function Home() {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   trackFunnelEvent('home_cta_click', { target: '/analyze' });
+                  if (!isAuthenticated) {
+                    const { token } = await issueGuestTrialToken('analyze');
+                    navigate('/analyze', {
+                      state: token ? { trialToken: token } : undefined,
+                    });
+                    return;
+                  }
                   navigate('/analyze');
                 }}
                 className="btn-outline cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap"

@@ -20,6 +20,16 @@ import { PaymentModal } from '../../components/PaymentModal';
 import { ScanChartIcon } from '../../components/Archive/ArchiveIcons';
 import type { LottoAnalysis } from '../../types';
 import { SEO } from '../../components/SEO';
+import { AdSenseBanner } from '../../components/AdSenseBanner';
+import {
+  clearGuestTrialToken,
+  getGuestTrialToken,
+  isGuestTrialUsed,
+  markGuestTrialUsed,
+  PREMIUM_TRIAL_BLOCKED_MODAL,
+  setGuestTrialToken,
+  TRIAL_EXHAUSTED_MODAL,
+} from '../../utils/guestTrial';
 
 const DEFAULT_WEIGHTS = [25, 20, 18, 15, 12, 10];
 
@@ -33,11 +43,23 @@ export function Generate() {
     setUnsavedActionTarget,
     checkIpStatus,
     freeHon,
+    subscription,
     paidHon,
   } = useApp();
-  const { user } = useAuth();
+  const { user, requireAuthAction, isAuthenticated } = useAuth();
   const userId = user?.id;
-  const { requireAuthAction } = useAuth();
+  const location = useLocation();
+  const [guestTrialToken, setGuestTrialTokenState] = useState<string | null>(
+    () => {
+      const stateToken = (location.state as { trialToken?: string } | null)
+        ?.trialToken;
+      if (stateToken) {
+        setGuestTrialToken('generate', stateToken);
+        return stateToken;
+      }
+      return getGuestTrialToken('generate');
+    },
+  );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [algorithmTypes, setAlgorithmTypes] = useState<any[]>([]);
   const [generatingAlgo, setGeneratingAlgo] = useState('MIN_COUNT');
@@ -69,7 +91,6 @@ export function Generate() {
   const [showGenerateConfirmModal, setShowGenerateConfirmModal] =
     useState(false);
 
-  const location = useLocation();
   const navigate = useNavigate();
   const navState = location.state as {
     tab?: string;
@@ -363,29 +384,38 @@ export function Generate() {
   }, []);
 
   const handleGeneratePrediction = async () => {
-    requireAuthAction(async () => {
+    const canUseGuestTrial =
+      !isAuthenticated &&
+      Boolean(guestTrialToken) &&
+      !isPremiumAlgorithm(generatingAlgo);
+
+    const runGenerate = async () => {
       setGenerating(true);
       setGeneratedNumbers(null);
       setGeneratedAnalysis(null);
       setGeneratedInsight(null);
       try {
         const isWeightsAlgo = generatingAlgo.endsWith('WEIGHTS');
-        const res = await fetch(
-          appendAuth(`${API_BASE_URL}/algorithms/${generatingAlgo}/generate`),
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(
-              isWeightsAlgo
-                ? {
-                    weights: weights,
-                  }
-                : {},
-            ),
-          },
-        );
+        const endpoint = canUseGuestTrial
+          ? `${API_BASE_URL}/algorithms/${generatingAlgo}/generate-trial`
+          : appendAuth(`${API_BASE_URL}/algorithms/${generatingAlgo}/generate`);
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (canUseGuestTrial && guestTrialToken) {
+          headers['x-guest-trial-token'] = guestTrialToken;
+        }
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(
+            isWeightsAlgo
+              ? {
+                  weights: weights,
+                }
+              : {},
+          ),
+        });
         if (!res.ok) {
           let errorMsg = '예측 번호 생성에 실패했습니다.';
           let errorCode: string | undefined;
@@ -402,6 +432,11 @@ export function Generate() {
           } catch {
             // ignore error
           }
+          if (canUseGuestTrial && res.status === 401) {
+            clearGuestTrialToken('generate');
+            markGuestTrialUsed('generate');
+            setGuestTrialTokenState(null);
+          }
           if (errorCode === 'PREMIUM_SUBSCRIPTION_REQUIRED') {
             setPaymentModalHighlight('SUBSCRIPTION');
             setShowPaymentModal(true);
@@ -416,16 +451,40 @@ export function Generate() {
         setGeneratedNumbers(result.numbers as number[]);
         setGeneratedAnalysis((result.analysis as LottoAnalysis) || null);
         setGeneratedInsight((result.insight as PremiumInsightData) || null);
-        showAlert('success', '새로운 당첨 예측 번호가 생성되었습니다.');
-        checkIpStatus(true);
-        fetchPremiumAccessStatus();
+        if (canUseGuestTrial) {
+          clearGuestTrialToken('generate');
+          markGuestTrialUsed('generate');
+          setGuestTrialTokenState(null);
+          showAlert(
+            'success',
+            '1회 무료 체험 번호가 생성되었습니다. 로그인하면 결과를 보관하고 모든 알고리즘을 이용할 수 있습니다.',
+          );
+        } else {
+          showAlert('success', '새로운 당첨 예측 번호가 생성되었습니다.');
+          checkIpStatus(true);
+          fetchPremiumAccessStatus();
+        }
       } catch (err) {
         const error = err as Error;
         showAlert('error', error.message);
       } finally {
         setGenerating(false);
       }
-    });
+    };
+
+    if (canUseGuestTrial) {
+      await runGenerate();
+      return;
+    }
+
+    const modalDetail =
+      !isAuthenticated && guestTrialToken && isPremiumAlgorithm(generatingAlgo)
+        ? PREMIUM_TRIAL_BLOCKED_MODAL
+        : !isAuthenticated && isGuestTrialUsed('generate')
+          ? TRIAL_EXHAUSTED_MODAL
+          : undefined;
+
+    requireAuthAction(runGenerate, modalDetail);
   };
 
   const monthlyRemainingCount =
@@ -883,13 +942,35 @@ export function Generate() {
               <button
                 className="btn-neon btn-cyan h-12"
                 onClick={() => {
+                  if (
+                    !isAuthenticated &&
+                    guestTrialToken &&
+                    !isPremiumAlgorithm(generatingAlgo)
+                  ) {
+                    setShowGenerateConfirmModal(true);
+                    return;
+                  }
+                  const modalDetail =
+                    !isAuthenticated &&
+                    guestTrialToken &&
+                    isPremiumAlgorithm(generatingAlgo)
+                      ? PREMIUM_TRIAL_BLOCKED_MODAL
+                      : !isAuthenticated && isGuestTrialUsed('generate')
+                        ? TRIAL_EXHAUSTED_MODAL
+                        : undefined;
                   requireAuthAction(() => {
                     setShowGenerateConfirmModal(true);
-                  });
+                  }, modalDetail);
                 }}
                 disabled={generating || algorithmTypes.length === 0}
               >
-                {generating ? '최적 조합 연산 중...' : '예측번호 생성하기'}
+                {generating
+                  ? '최적 조합 연산 중...'
+                  : !isAuthenticated &&
+                      guestTrialToken &&
+                      !isPremiumAlgorithm(generatingAlgo)
+                    ? '1회 무료 체험 번호 생성하기'
+                    : '예측번호 생성하기'}
               </button>
             )}
           </div>
@@ -1094,6 +1175,21 @@ export function Generate() {
           </div>,
           document.body,
         )}
+
+      <div className="mt-8">
+        <AdSenseBanner
+          slotKey="result_below_cta"
+          format="horizontal"
+          isYearlySubscribed={Boolean(
+            subscription &&
+            (subscription.status === 'ACTIVE' ||
+              (subscription.status === 'CANCELLED' &&
+                subscription.endsAt &&
+                new Date(subscription.endsAt) > new Date())) &&
+            subscription.plan === 'YEARLY',
+          )}
+        />
+      </div>
 
       <PaymentModal
         isOpen={showPaymentModal}

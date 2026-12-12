@@ -11,6 +11,7 @@ export const ALLOWED_ADMIN_TABS = [
   'algo',
   'system',
   'traffic',
+  'AD_SLOTS',
   'POLICIES',
 ] as const;
 
@@ -62,6 +63,7 @@ export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
     title: '트래픽 · 사이트 운영',
     items: [
       { id: 'traffic', label: '트래픽 · 운영 제어' },
+      { id: 'AD_SLOTS', label: '광고 슬롯 관리' },
       { id: 'POLICIES', label: '약관 · 정책 관리' },
     ],
   },

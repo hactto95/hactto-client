@@ -1,13 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
+import {
+  AD_SLOTS,
+  ADSENSE_CLIENT_ID,
+  isSlotActive,
+  shouldHideAdsForSubscriber,
+  type AdSlotKey,
+} from '../config/adSlots';
 
 interface AdSenseBannerProps {
-  client?: string;
-  slot: string;
+  slotKey: AdSlotKey;
   format?: 'auto' | 'fluid' | 'rectangle' | 'vertical' | 'horizontal';
   responsive?: 'true' | 'false';
   style?: React.CSSProperties;
   fallbackVariant?: 'default' | 'minigame';
+  isYearlySubscribed?: boolean;
+  showHouseFallbackInReview?: boolean;
 }
 
 declare global {
@@ -45,77 +54,15 @@ const AdFallback: React.FC<{
 
           <div className="ad-minigame-cards">
             <div className="ad-minigame-chip chip-1">
-              <span className="chip-icon">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-              </span>
               <span className="chip-label">지식 퀴즈</span>
             </div>
             <div className="ad-minigame-chip chip-2">
-              <span className="chip-icon">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </span>
               <span className="chip-label">메모리 매치</span>
             </div>
             <div className="ad-minigame-chip chip-3">
-              <span className="chip-icon">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  <line x1="11" y1="8" x2="11" y2="14" />
-                  <line x1="8" y1="11" x2="14" y2="11" />
-                </svg>
-              </span>
               <span className="chip-label">번호 추리</span>
             </div>
             <div className="ad-minigame-chip chip-4">
-              <span className="chip-icon">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                </svg>
-              </span>
               <span className="chip-label">로또 캐처</span>
             </div>
           </div>
@@ -172,9 +119,9 @@ const AdFallback: React.FC<{
         <div className="ad-divider" />
         <div className="ad-text-content">
           <span className="ad-tagline">
-            차세대 로또 분석 <span>Hactto</span> GRAND OPEN!
+            차세대 로또 분석 <span>Hactto</span>
           </span>
-          <span className="ad-subtag">AI 하이퍼 파라미터 분석 가동 중</span>
+          <span className="ad-subtag">14종 통계 알고리즘 및 퀀트 리포트</span>
         </div>
       </div>
       <div className="ad-right">
@@ -191,21 +138,104 @@ const AdFallback: React.FC<{
   );
 };
 
-export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
-  client = 'ca-pub-XXXXXXXXXXXXXXXX',
-  slot,
-  format = 'vertical',
-  responsive = 'true',
-  style = { display: 'block', width: '100%', height: '100%' },
-  fallbackVariant = 'default',
+const HacttoYoutubePromoBanner: React.FC<{ compact?: boolean }> = ({
+  compact = false,
 }) => {
-  const initialized = useRef(false);
+  return (
+    <a
+      href="https://www.youtube.com/@hactto95"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`group flex w-full items-center justify-between gap-3 rounded-2xl border border-rose-500/25 bg-linear-to-r from-surface/95 via-card/95 to-rose-500/10 no-underline transition-all duration-200 hover:border-rose-500/50 hover:shadow-md ${
+        compact ? 'px-4 py-3' : 'px-5 py-4 sm:px-6 sm:py-5'
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+          </svg>
+        </div>
+        <div className="min-w-0 text-left">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-md bg-rose-500/15 px-2 py-0.5 text-[0.65rem] font-extrabold tracking-wider text-rose-500 uppercase">
+              YOUTUBE · HACTTO95
+            </span>
+            <span className="text-[0.7rem] font-medium text-dim">
+              공식 채널
+            </span>
+          </div>
+          <div className="mt-1 truncate text-sm font-bold text-main sm:text-[0.95rem]">
+            HACTTO95 유튜브에서 매주 로또 데이터 분석 쇼츠 보기
+          </div>
+          {!compact && (
+            <div className="mt-0.5 text-xs text-muted">
+              역대 패턴 백테스트 · 회차별 퀀트 요약 · 당첨 통계 리포트가 매주
+              업로드됩니다.
+            </div>
+          )}
+        </div>
+      </div>
+
+      <span className="shrink-0 whitespace-nowrap rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition-colors group-hover:bg-rose-500">
+        채널 보기 →
+      </span>
+    </a>
+  );
+};
+
+export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
+  slotKey,
+  format,
+  responsive = 'true',
+  style,
+  fallbackVariant = 'default',
+  isYearlySubscribed = false,
+}) => {
+  const { adSlotFlags } = useApp();
+  const isSlotEnabledByAdmin = adSlotFlags[slotKey] !== false;
+  const config = AD_SLOTS[slotKey];
+  const active = isSlotActive(slotKey, isYearlySubscribed, adSlotFlags);
+  const resolvedFormat = format || config.format;
+  const isSideRail =
+    slotKey === 'desktop_rail_left' || slotKey === 'desktop_rail_right';
+
+  const containerRef = useRef<HTMLDivElement>(null);
   const insRef = useRef<HTMLModElement>(null);
-  const isPlaceholderClient = client.includes('XXXX');
+  const initialized = useRef(false);
+  const [inView, setInView] = useState(!config.lazyLoad);
   const [adFilled, setAdFilled] = useState(false);
 
   useEffect(() => {
-    if (isPlaceholderClient || initialized.current) return;
+    if (!active || inView) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px' },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active, inView]);
+
+  useEffect(() => {
+    if (!active || !inView || initialized.current) return;
 
     let retries = 0;
     const maxRetries = 5;
@@ -237,7 +267,6 @@ export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
 
     const timer = setTimeout(initAd, 150);
 
-    // Observe data-ad-status changes on <ins> so we only reveal the ad slot when actually filled
     const insEl = insRef.current;
     let observer: MutationObserver | null = null;
     if (insEl && typeof MutationObserver !== 'undefined') {
@@ -259,29 +288,87 @@ export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
       clearTimeout(timer);
       observer?.disconnect();
     };
-  }, [slot, isPlaceholderClient]);
+  }, [active, inView, config.slotId]);
 
-  // When using placeholder publisher ID, render the fallback banner directly
-  if (isPlaceholderClient) {
-    return <AdFallback format={format} variant={fallbackVariant} />;
+  if (!isSlotEnabledByAdmin || shouldHideAdsForSubscriber(isYearlySubscribed)) {
+    return null;
   }
 
+  if (!active) {
+    if (isSideRail) {
+      return <AdFallback format={resolvedFormat} variant={fallbackVariant} />;
+    }
+    return (
+      <div
+        style={{
+          marginTop:
+            config.safeMarginTopPx > 0
+              ? `${config.safeMarginTopPx}px`
+              : undefined,
+        }}
+        className="w-full"
+      >
+        <HacttoYoutubePromoBanner
+          compact={
+            slotKey === 'mobile_top_banner' || slotKey === 'board_in_feed'
+          }
+        />
+      </div>
+    );
+  }
+
+  const resolvedInsStyle: React.CSSProperties =
+    style ||
+    (config.mobileFixedSize
+      ? {
+          display: 'inline-block',
+          width: `${config.mobileFixedSize.width}px`,
+          height: `${config.mobileFixedSize.height}px`,
+        }
+      : {
+          display: 'block',
+          width: '100%',
+          minHeight: `${config.minHeightPx}px`,
+        });
+
   return (
-    <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded-[20px]">
-      {!adFilled && <AdFallback format={format} variant={fallbackVariant} />}
-      <ins
-        ref={insRef}
-        className={`adsbygoogle transition-opacity duration-300 ${
-          adFilled
-            ? 'opacity-100 relative z-10'
-            : 'opacity-0 pointer-events-none absolute inset-0'
-        }`}
-        style={style}
-        data-ad-client={client}
-        data-ad-slot={slot}
-        data-ad-format={format}
-        data-full-width-responsive={responsive}
-      />
+    <div
+      ref={containerRef}
+      style={{
+        marginTop:
+          config.safeMarginTopPx > 0
+            ? `${config.safeMarginTopPx}px`
+            : undefined,
+        minHeight: `${config.minHeightPx}px`,
+      }}
+      className="relative flex w-full flex-col items-center justify-center border-t border-glass-border/60 pt-2"
+    >
+      <span className="mb-1.5 text-[0.65rem] font-medium tracking-wider text-dim uppercase">
+        Advertisement
+      </span>
+      <div
+        className="relative flex w-full items-center justify-center"
+        style={{ minHeight: `${config.minHeightPx}px` }}
+      >
+        {!adFilled && (
+          <AdFallback format={resolvedFormat} variant={fallbackVariant} />
+        )}
+        <ins
+          ref={insRef}
+          className={`adsbygoogle transition-opacity duration-300 ${
+            adFilled
+              ? 'relative z-10 opacity-100'
+              : 'pointer-events-none absolute inset-0 opacity-0'
+          }`}
+          style={resolvedInsStyle}
+          data-ad-client={ADSENSE_CLIENT_ID}
+          data-ad-slot={config.slotId}
+          data-ad-format={config.mobileFixedSize ? undefined : resolvedFormat}
+          data-full-width-responsive={
+            config.mobileFixedSize ? 'false' : responsive
+          }
+        />
+      </div>
     </div>
   );
 };
