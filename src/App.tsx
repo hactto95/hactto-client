@@ -21,6 +21,9 @@ import { Generate } from './pages/Dashboard/Generate';
 import { Analyze } from './pages/Dashboard/Analyze';
 import { History } from './pages/Dashboard/History';
 import { Support } from './pages/Dashboard/Support';
+import { EditorialHubPage } from './pages/Public/EditorialHubPage';
+import { EditorialArticlePage } from './pages/Public/EditorialArticlePage';
+import { LegalPolicyPage } from './pages/Public/LegalPolicyPage';
 import { AdminAuthModal } from './components/AdminAuthModal';
 import { AuthRequiredModal } from './components/AuthRequiredModal';
 import { VerifySignup } from './pages/Auth/VerifySignup';
@@ -70,6 +73,22 @@ const AdminPage = lazyNamed(
   'AdminPage',
 );
 
+const PUBLIC_STATIC_PREFIXES = [
+  '/about',
+  '/algorithms',
+  '/guide',
+  '/faq',
+  '/terms',
+  '/privacy',
+  '/refund',
+];
+
+function isPublicStaticRoute(pathname: string): boolean {
+  return PUBLIC_STATIC_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 function AppContent() {
   const location = useLocation();
   const {
@@ -84,6 +103,11 @@ function AppContent() {
     isServerDown,
     recoveryKey,
   } = useApp();
+
+  // Scroll to top on route navigation (e.g. footer editorial/policy links)
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [location.pathname]);
 
   // Global hotkey listener for Admin Auth modal
   useEffect(() => {
@@ -107,8 +131,9 @@ function AppContent() {
   }, [showAdminModal, setAdminError, setAlert, setShowAdminModal]);
 
   const isAdminRoute = location.pathname.startsWith('/system');
+  const isStaticPublic = isPublicStaticRoute(location.pathname);
 
-  if (isServerDown && !isAdminMode && !isAdminRoute) {
+  if (isServerDown && !isAdminMode && !isAdminRoute && !isStaticPublic) {
     return (
       <>
         <ServerMaintenance />
@@ -124,7 +149,7 @@ function AppContent() {
     );
   }
 
-  if (loading) {
+  if (loading && !isStaticPublic) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-canvas text-muted">
         <div className="spinner !m-0" />
@@ -201,6 +226,27 @@ function AppContent() {
           <Route path="/history" element={<History />} />
           <Route path="/board" element={<Board />} />
           <Route path="/support" element={<Support />} />
+          <Route
+            path="/about"
+            element={<EditorialArticlePage fixedSlug="about" />}
+          />
+          <Route
+            path="/faq"
+            element={<EditorialArticlePage fixedSlug="faq" />}
+          />
+          <Route
+            path="/algorithms"
+            element={<EditorialHubPage category="algorithms" />}
+          />
+          <Route path="/algorithms/:slug" element={<EditorialArticlePage />} />
+          <Route
+            path="/guide"
+            element={<EditorialHubPage category="guides" />}
+          />
+          <Route path="/guide/:slug" element={<EditorialArticlePage />} />
+          <Route path="/terms" element={<LegalPolicyPage type="terms" />} />
+          <Route path="/privacy" element={<LegalPolicyPage type="privacy" />} />
+          <Route path="/refund" element={<LegalPolicyPage type="refund" />} />
           <Route path="/system" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Route>

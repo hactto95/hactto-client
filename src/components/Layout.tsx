@@ -9,6 +9,7 @@ import { HelpModal } from './HelpModal';
 import { PaymentModal } from './PaymentModal';
 import { NoticeBanner } from './NoticeBanner';
 import { AdSenseBanner } from './AdSenseBanner';
+import { shouldHideAdsForSubscriber } from '../config/adSlots';
 import { PrivacyModal } from './PrivacyModal';
 import { TermsModal } from './TermsModal';
 import { RefundPolicyModal } from './RefundPolicyModal';
@@ -245,13 +246,15 @@ export function Layout() {
     navigate(path);
   };
 
-  const isYearlySubscribed =
+  const isYearlySubscribed = Boolean(
     subscription &&
     (subscription.status === 'ACTIVE' ||
       (subscription.status === 'CANCELLED' &&
         subscription.endsAt &&
         new Date(subscription.endsAt) > new Date())) &&
-    subscription.plan === 'YEARLY';
+    subscription.plan === 'YEARLY',
+  );
+  const hideAds = shouldHideAdsForSubscriber(isYearlySubscribed);
 
   // Active sub-items for current group (for quick pill sub-navigation when group has >1 item)
   const activeGroup = MENU_GROUPS.find((g) =>
@@ -635,9 +638,14 @@ export function Layout() {
          ===================================================================== */}
       <div className="mx-auto flex w-full max-w-[1600px] flex-1 justify-center gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* Left Ad Rail (Desktop XL+) */}
-        {!isYearlySubscribed && !isMobileOrTablet && (
+        {!hideAds && !isMobileOrTablet && (
           <aside className="google-ad-sidebar left-ad hidden xl:flex">
-            <AdSenseBanner slot="1234567890" format="vertical" />
+            <AdSenseBanner
+              slotKey="desktop_rail_left"
+              format="vertical"
+              isYearlySubscribed={isYearlySubscribed}
+              showHouseFallbackInReview
+            />
           </aside>
         )}
 
@@ -645,18 +653,14 @@ export function Layout() {
         <main className="flex min-w-0 flex-1 flex-col max-w-6xl">
           <NoticeBanner />
 
-          {/* Mobile/Tablet Horizontal Ad */}
-          {!isYearlySubscribed && isMobileOrTablet && (
+          {/* Mobile/Tablet Horizontal Ad (320x100 policy-safe fixed slot) */}
+          {!hideAds && isMobileOrTablet && (
             <div className="google-ad-horizontal-wrapper">
               <AdSenseBanner
-                slot="1234567890"
+                slotKey="mobile_top_banner"
                 format="horizontal"
                 responsive="false"
-                style={{
-                  display: 'inline-block',
-                  width: '100%',
-                  height: '74px',
-                }}
+                isYearlySubscribed={isYearlySubscribed}
               />
             </div>
           )}
@@ -672,12 +676,14 @@ export function Layout() {
         </main>
 
         {/* Right Ad Rail (Desktop XL+) */}
-        {!isYearlySubscribed && !isMobileOrTablet && (
+        {!hideAds && !isMobileOrTablet && (
           <aside className="google-ad-sidebar right-ad hidden xl:flex">
             <AdSenseBanner
-              slot="0987654321"
+              slotKey="desktop_rail_right"
               format="vertical"
               fallbackVariant="minigame"
+              isYearlySubscribed={isYearlySubscribed}
+              showHouseFallbackInReview
             />
           </aside>
         )}
@@ -689,7 +695,7 @@ export function Layout() {
           CLEAN MODERN SAAS FOOTER
          ===================================================================== */}
       <footer className="mt-auto border-t border-glass-border bg-card/60 py-8 text-[0.78rem] text-dim">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 sm:flex-row sm:items-start sm:px-6 lg:px-8">
           <div className="flex flex-col items-center gap-1.5 text-center sm:items-start sm:text-left">
             <div className="flex items-center gap-2 font-display text-sm font-extrabold text-main">
               <span>Hactto</span>
@@ -706,37 +712,57 @@ export function Layout() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 font-medium">
-            <button
-              type="button"
-              onClick={() => setShowPrivacyModal(true)}
-              className={`shrink-0 whitespace-nowrap cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
-                showPrivacyModal ? 'font-bold text-primary-cyan' : 'text-muted'
-              }`}
-            >
-              개인정보처리방침
-            </button>
-            <span className="opacity-30">·</span>
-            <button
-              type="button"
-              onClick={() => setShowTermsModal(true)}
-              className={`shrink-0 whitespace-nowrap cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
-                showTermsModal ? 'font-bold text-primary-cyan' : 'text-muted'
-              }`}
-            >
-              이용약관
-            </button>
-            <span className="opacity-30">·</span>
-            <button
-              type="button"
-              onClick={() => setShowRefundModal(true)}
-              className={`shrink-0 whitespace-nowrap cursor-pointer border-none bg-transparent p-0 text-[0.78rem] transition-colors hover:text-primary-cyan ${
-                showRefundModal ? 'font-bold text-primary-cyan' : 'text-muted'
-              }`}
-            >
-              환불 규정
-            </button>
-          </div>
+          <nav
+            aria-label="푸터 바로가기"
+            className="flex shrink-0 flex-col items-center gap-2.5 sm:items-end"
+          >
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-medium sm:justify-end">
+              <NavLink
+                to="/about"
+                className="shrink-0 whitespace-nowrap text-[0.8rem] text-muted transition-colors hover:text-primary-cyan"
+              >
+                플랫폼 소개
+              </NavLink>
+              <NavLink
+                to="/algorithms"
+                className="shrink-0 whitespace-nowrap text-[0.8rem] text-muted transition-colors hover:text-primary-cyan"
+              >
+                알고리즘 백서
+              </NavLink>
+              <NavLink
+                to="/guide"
+                className="shrink-0 whitespace-nowrap text-[0.8rem] text-muted transition-colors hover:text-primary-cyan"
+              >
+                분석 가이드
+              </NavLink>
+              <NavLink
+                to="/faq"
+                className="shrink-0 whitespace-nowrap text-[0.8rem] text-muted transition-colors hover:text-primary-cyan"
+              >
+                FAQ
+              </NavLink>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[0.74rem] text-dim sm:justify-end">
+              <NavLink
+                to="/privacy"
+                className="shrink-0 whitespace-nowrap transition-colors hover:text-main"
+              >
+                개인정보처리방침
+              </NavLink>
+              <NavLink
+                to="/terms"
+                className="shrink-0 whitespace-nowrap transition-colors hover:text-main"
+              >
+                이용약관
+              </NavLink>
+              <NavLink
+                to="/refund"
+                className="shrink-0 whitespace-nowrap transition-colors hover:text-main"
+              >
+                환불 규정
+              </NavLink>
+            </div>
+          </nav>
         </div>
       </footer>
 

@@ -28,6 +28,7 @@ import { PostArchiveLinkCard } from '../../components/Board/PostArchiveLinkCard'
 import BoardContentViewer from '../../components/Board/BoardContentViewer';
 import { plainTextToBoardHtml } from '../../components/Board/boardSanitizer';
 import { ArchiveBoxIcon } from '../../components/Archive/ArchiveIcons';
+import { AdSenseBanner } from '../../components/AdSenseBanner';
 
 const BoardRichEditor = React.lazy(
   () => import('../../components/Board/BoardRichEditor'),
@@ -58,6 +59,7 @@ interface Post {
   originalFileName?: string | null;
   lottoRank?: number;
   lottoRound?: number;
+  verificationType?: 'QR' | 'ONLINE_OCR' | null;
   viewCount?: number;
   createdAt: string;
   user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
@@ -142,7 +144,15 @@ const renderContentWithImages = (content: string, highlightDeltas = false) => {
 };
 
 export function Board() {
-  const { showAlert, isAdminMode, adminKey } = useApp();
+  const { showAlert, isAdminMode, adminKey, subscription } = useApp();
+  const isYearlySubscribed = Boolean(
+    subscription &&
+    (subscription.status === 'ACTIVE' ||
+      (subscription.status === 'CANCELLED' &&
+        subscription.endsAt &&
+        new Date(subscription.endsAt) > new Date())) &&
+    subscription.plan === 'YEARLY',
+  );
   const { user } = useAuth();
   const userId = user?.id;
   const { isAuthenticated } = useAuth();
@@ -181,6 +191,9 @@ export function Board() {
   const [lottoRank, setLottoRank] = useState<number | null>(null);
   const [lottoRound, setLottoRound] = useState<number | null>(null);
   const [lottoIdentifier, setLottoIdentifier] = useState<string | null>(null);
+  const [verificationType, setVerificationType] = useState<
+    'QR' | 'ONLINE_OCR' | null
+  >(null);
   const [lottoError, setLottoError] = useState<string | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string>('');
   // Tracks original filename returned by upload API
@@ -496,6 +509,7 @@ export function Board() {
         if (data.data.episode) setLottoRound(parseInt(data.data.episode, 10));
         if (data.data.lottoIdentifier)
           setLottoIdentifier(data.data.lottoIdentifier);
+        setVerificationType(data.data.verificationType ?? 'QR');
         setWinningImageUrl(`${uploadedUrl}?t=${Date.now()}`); // Bypass cache to show blurred image
       } else {
         const errData = await res.json();
@@ -668,6 +682,8 @@ export function Board() {
           lottoRank: category === 'WINNING' ? lottoRank : undefined,
           lottoRound: category === 'WINNING' ? lottoRound : undefined,
           lottoIdentifier: category === 'WINNING' ? lottoIdentifier : undefined,
+          verificationType:
+            category === 'WINNING' ? (verificationType ?? 'QR') : undefined,
         }),
       });
 
@@ -683,6 +699,8 @@ export function Board() {
         setWinningImageUrl('');
         setLottoRank(null);
         setLottoRound(null);
+        setLottoIdentifier(null);
+        setVerificationType(null);
         setLottoIdentifier(null);
         setLottoError(null);
         setPreviewImageUrl('');
@@ -1607,6 +1625,16 @@ export function Board() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             {category === 'WINNING' && uploadUI}
             {category === 'WINNING' && (
+              <p className="m-0 rounded-lg border border-glass-border bg-surface/50 px-3 py-2 text-left text-[0.76rem] leading-relaxed text-muted">
+                종이 복권은 우측 상단 QR코드가 선명하게 보이도록 촬영하면
+                <strong> 공식 QR 인증</strong> 배지가 부여됩니다. 동행복권
+                온라인 구매 내역은 라이트모드에서 회차와 6개 번호가 모두 보이게
+                전체 화면을 캡처해 올리면{' '}
+                <strong>온라인 구매 공유 (비공식)</strong> 배지로 자동
+                등록됩니다.
+              </p>
+            )}
+            {category === 'WINNING' && (
               <div className="text-center mt-2">
                 {lottoError ? (
                   <div className="inline-block py-2 px-4 bg-amber-500/10 border border-amber-500 rounded-lg text-amber-500 font-bold text-[0.9rem]">
@@ -1850,14 +1878,31 @@ export function Board() {
                 {activePost.category === 'WINNING' &&
                   activePost.lottoRank &&
                   activePost.lottoRank <= 5 && (
-                    <span
-                      className={`badge badge-rank-${activePost.lottoRank}`}
-                    >
-                      {activePost.lottoRound
-                        ? `${activePost.lottoRound}회 `
-                        : ''}
-                      {activePost.lottoRank}등 당첨
-                    </span>
+                    <>
+                      <span
+                        className={`badge badge-rank-${activePost.lottoRank}`}
+                      >
+                        {activePost.lottoRound
+                          ? `${activePost.lottoRound}회 `
+                          : ''}
+                        {activePost.lottoRank}등 당첨
+                      </span>
+                      {activePost.verificationType === 'ONLINE_OCR' ? (
+                        <span
+                          title="동행복권 온라인 구매 내역 OCR 판독 결과이며 공식 QR 인증 통계에는 포함되지 않습니다."
+                          className="rounded-md border border-slate-400/35 bg-slate-500/15 px-2 py-0.5 text-[0.72rem] font-semibold text-muted"
+                        >
+                          온라인 구매 공유 (비공식)
+                        </span>
+                      ) : (
+                        <span
+                          title="동행복권 공식 QR코드로 검증된 당첨 인증입니다."
+                          className="rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[0.72rem] font-semibold text-emerald-500"
+                        >
+                          공식 QR 인증
+                        </span>
+                      )}
+                    </>
                   )}
                 {activePost.title}
               </h4>
@@ -2578,223 +2623,251 @@ export function Board() {
             </p>
           ) : (
             <div className="flex flex-col">
-              {filteredPosts.map((post) => (
-                <div
-                  key={post.id}
-                  className="flex items-center py-3 px-2 sm:px-4 border-b border-glass-border"
-                >
-                  {myPostsOnly && (
-                    <label className="mr-4 flex items-center cursor-pointer">
-                      <div
-                        className={`w-[18px] h-[18px] rounded-md flex items-center justify-center transition-all duration-200 ${
-                          selectedPostIds.includes(post.id)
-                            ? 'border-none bg-primary-cyan'
-                            : 'border border-glass-border-strong bg-surface'
-                        }`}
-                      >
-                        {selectedPostIds.includes(post.id) && (
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#000"
-                            strokeWidth="4"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                          </svg>
-                        )}
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={selectedPostIds.includes(post.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedPostIds((prev) => [...prev, post.id]);
-                          } else {
-                            setSelectedPostIds((prev) =>
-                              prev.filter((id) => id !== post.id),
-                            );
-                          }
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                  )}
-                  <div
-                    onClick={() => fetchPostDetail(post.id)}
-                    className="flex justify-between items-center flex-1 min-w-0 cursor-pointer gap-2"
-                  >
-                    <div className="text-left flex-1 min-w-0">
-                      <span className="flex flex-wrap items-center gap-1.5 text-main text-[0.98rem] sm:text-base font-semibold leading-snug break-keep text-left">
-                        {post.category === 'WINNING' &&
-                          post.lottoRank &&
-                          post.lottoRank <= 5 && (
-                            <span
-                              className={`badge badge-rank-${post.lottoRank} py-0.5 px-1.5 text-[0.7rem] mr-1`}
-                            >
-                              {post.lottoRound ? `${post.lottoRound}회 ` : ''}
-                              {post.lottoRank}등
-                            </span>
-                          )}
-                        {post.title}
-                        {(() => {
-                          const hasAttachment =
-                            (post.attachments && post.attachments.length > 0) ||
-                            !!post.imageUrl;
-                          const hasContentImage =
-                            /!\[.*?\]\(.*?\)|<img.*?src=['"].*?['"]/i.test(
-                              post.content,
-                            );
-                          if (!hasAttachment && !hasContentImage) return null;
-                          return (
-                            <span className="list-attachment-icon inline-flex gap-1 items-center">
-                              {hasAttachment && (
-                                <svg
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <title>첨부파일</title>
-                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                  <polyline points="14 2 14 8 20 8"></polyline>
-                                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                                  <polyline points="10 9 9 9 8 9"></polyline>
-                                </svg>
-                              )}
-                              {hasContentImage && (
-                                <svg
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <title>본문 이미지</title>
-                                  <rect
-                                    x="3"
-                                    y="3"
-                                    width="18"
-                                    height="18"
-                                    rx="2"
-                                    ry="2"
-                                  ></rect>
-                                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                  <polyline points="21 15 16 10 5 21"></polyline>
-                                </svg>
-                              )}
-                            </span>
-                          );
-                        })()}
-                      </span>
-                      <div className="text-xs sm:text-[0.82rem] text-muted mt-1.5 text-left flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                        <span className="min-w-0">
-                          {post.isAi ? (
-                            <AiBadge className="mr-1" />
-                          ) : post.isAdmin ? (
-                            <span className="bg-gradient-to-br from-[#FFD700] to-[#F7931A] bg-clip-text text-transparent font-bold mr-1 whitespace-nowrap">
-                              [M] 관리자
-                            </span>
-                          ) : (
-                            <div className="flex items-center gap-1 min-w-0">
-                              <div
-                                className="w-4 h-4 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[10px] shrink-0"
-                                style={
-                                  post.user?.avatarUrl
-                                    ? {
-                                        backgroundImage: `url(${post.user.avatarUrl})`,
-                                      }
-                                    : undefined
-                                }
-                              >
-                                {!post.user?.avatarUrl &&
-                                  (post.user?.nickname?.charAt(0) ||
-                                    post.userId.charAt(0))}
-                              </div>
-                              <span className="truncate max-w-[120px] sm:max-w-none">
-                                {post.user?.nickname ||
-                                  post.userId.substring(0, 8)}
-                              </span>
-                            </div>
-                          )}
-                        </span>
-                        <span>|</span>
-                        <span className="whitespace-nowrap shrink-0">
-                          {new Date(post.createdAt).toLocaleDateString()}
-                        </span>
-                        {(post._count?.archiveLinks ?? 0) > 0 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 text-[0.7rem] font-bold whitespace-nowrap shrink-0">
-                            <ArchiveBoxIcon size={11} />
-                            보관함 {post._count?.archiveLinks}
-                          </span>
-                        )}
-                        <span
-                          className="flex items-center gap-0.5 ml-auto text-muted whitespace-nowrap shrink-0"
-                          title="조회수"
+              {filteredPosts.map((post, idx) => (
+                <React.Fragment key={post.id}>
+                  <div className="flex items-center py-3 px-2 sm:px-4 border-b border-glass-border">
+                    {myPostsOnly && (
+                      <label className="mr-4 flex items-center cursor-pointer">
+                        <div
+                          className={`w-[18px] h-[18px] rounded-md flex items-center justify-center transition-all duration-200 ${
+                            selectedPostIds.includes(post.id)
+                              ? 'border-none bg-primary-cyan'
+                              : 'border border-glass-border-strong bg-surface'
+                          }`}
                         >
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                          </svg>
-                          {(post.viewCount ?? 0).toLocaleString()}
+                          {selectedPostIds.includes(post.id) && (
+                            <svg
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#000"
+                              strokeWidth="4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                          )}
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={selectedPostIds.includes(post.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedPostIds((prev) => [...prev, post.id]);
+                            } else {
+                              setSelectedPostIds((prev) =>
+                                prev.filter((id) => id !== post.id),
+                              );
+                            }
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
+                    <div
+                      onClick={() => fetchPostDetail(post.id)}
+                      className="flex justify-between items-center flex-1 min-w-0 cursor-pointer gap-2"
+                    >
+                      <div className="text-left flex-1 min-w-0">
+                        <span className="flex flex-wrap items-center gap-1.5 text-main text-[0.98rem] sm:text-base font-semibold leading-snug break-keep text-left">
+                          {post.category === 'WINNING' &&
+                            post.lottoRank &&
+                            post.lottoRank <= 5 && (
+                              <>
+                                <span
+                                  className={`badge badge-rank-${post.lottoRank} py-0.5 px-1.5 text-[0.7rem] mr-1`}
+                                >
+                                  {post.lottoRound
+                                    ? `${post.lottoRound}회 `
+                                    : ''}
+                                  {post.lottoRank}등
+                                </span>
+                                {post.verificationType === 'ONLINE_OCR' ? (
+                                  <span
+                                    title="동행복권 온라인 구매 내역 OCR 판독 결과이며 공식 QR 인증 통계에는 포함되지 않습니다."
+                                    className="rounded border border-slate-400/35 bg-slate-500/15 px-1.5 py-0.5 text-[0.65rem] font-semibold text-muted"
+                                  >
+                                    온라인 공유
+                                  </span>
+                                ) : (
+                                  <span
+                                    title="동행복권 공식 QR코드로 검증된 당첨 인증입니다."
+                                    className="rounded border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 text-[0.65rem] font-semibold text-emerald-500"
+                                  >
+                                    QR 인증
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          {post.title}
+                          {(() => {
+                            const hasAttachment =
+                              (post.attachments &&
+                                post.attachments.length > 0) ||
+                              !!post.imageUrl;
+                            const hasContentImage =
+                              /!\[.*?\]\(.*?\)|<img.*?src=['"].*?['"]/i.test(
+                                post.content,
+                              );
+                            if (!hasAttachment && !hasContentImage) return null;
+                            return (
+                              <span className="list-attachment-icon inline-flex gap-1 items-center">
+                                {hasAttachment && (
+                                  <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <title>첨부파일</title>
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                                    <polyline points="10 9 9 9 8 9"></polyline>
+                                  </svg>
+                                )}
+                                {hasContentImage && (
+                                  <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <title>본문 이미지</title>
+                                    <rect
+                                      x="3"
+                                      y="3"
+                                      width="18"
+                                      height="18"
+                                      rx="2"
+                                      ry="2"
+                                    ></rect>
+                                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                    <polyline points="21 15 16 10 5 21"></polyline>
+                                  </svg>
+                                )}
+                              </span>
+                            );
+                          })()}
                         </span>
-                        <span className="flex items-center gap-0.5 text-primary-cyan whitespace-nowrap shrink-0">
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                        <div className="text-xs sm:text-[0.82rem] text-muted mt-1.5 text-left flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                          <span className="min-w-0">
+                            {post.isAi ? (
+                              <AiBadge className="mr-1" />
+                            ) : post.isAdmin ? (
+                              <span className="bg-gradient-to-br from-[#FFD700] to-[#F7931A] bg-clip-text text-transparent font-bold mr-1 whitespace-nowrap">
+                                [M] 관리자
+                              </span>
+                            ) : (
+                              <div className="flex items-center gap-1 min-w-0">
+                                <div
+                                  className="w-4 h-4 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[10px] shrink-0"
+                                  style={
+                                    post.user?.avatarUrl
+                                      ? {
+                                          backgroundImage: `url(${post.user.avatarUrl})`,
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {!post.user?.avatarUrl &&
+                                    (post.user?.nickname?.charAt(0) ||
+                                      post.userId.charAt(0))}
+                                </div>
+                                <span className="truncate max-w-[120px] sm:max-w-none">
+                                  {post.user?.nickname ||
+                                    post.userId.substring(0, 8)}
+                                </span>
+                              </div>
+                            )}
+                          </span>
+                          <span>|</span>
+                          <span className="whitespace-nowrap shrink-0">
+                            {new Date(post.createdAt).toLocaleDateString()}
+                          </span>
+                          {(post._count?.archiveLinks ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 text-[0.7rem] font-bold whitespace-nowrap shrink-0">
+                              <ArchiveBoxIcon size={11} />
+                              보관함 {post._count?.archiveLinks}
+                            </span>
+                          )}
+                          <span
+                            className="flex items-center gap-0.5 ml-auto text-muted whitespace-nowrap shrink-0"
+                            title="조회수"
                           >
-                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-                          </svg>
-                          {post._count?.likes || 0}
-                        </span>
-                        <span className="flex items-center gap-0.5 text-main whitespace-nowrap shrink-0">
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                          </svg>
-                          {post._count?.comments || 0}
-                        </span>
+                            <svg
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                              <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                            {(post.viewCount ?? 0).toLocaleString()}
+                          </span>
+                          <span className="flex items-center gap-0.5 text-primary-cyan whitespace-nowrap shrink-0">
+                            <svg
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                            </svg>
+                            {post._count?.likes || 0}
+                          </span>
+                          <span className="flex items-center gap-0.5 text-main whitespace-nowrap shrink-0">
+                            <svg
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                            {post._count?.comments || 0}
+                          </span>
+                        </div>
                       </div>
+                      <span className="text-[0.8rem] text-muted pl-1 sm:pl-3 whitespace-nowrap shrink-0">
+                        ➔
+                      </span>
                     </div>
-                    <span className="text-[0.8rem] text-muted pl-1 sm:pl-3 whitespace-nowrap shrink-0">
-                      ➔
-                    </span>
                   </div>
-                </div>
+                  {(idx + 1) % 8 === 0 && (
+                    <div className="py-2">
+                      <AdSenseBanner
+                        slotKey="board_in_feed"
+                        format="fluid"
+                        isYearlySubscribed={isYearlySubscribed}
+                      />
+                    </div>
+                  )}
+                </React.Fragment>
               ))}
             </div>
           )}

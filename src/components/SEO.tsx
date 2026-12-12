@@ -6,6 +6,7 @@ interface SEOProps {
   canonical?: string;
   image?: string;
   noIndex?: boolean;
+  structuredData?: Record<string, unknown>;
 }
 
 const DEFAULT_OG_IMAGE = 'https://hactto.com/og-image.png';
@@ -16,6 +17,7 @@ export function SEO({
   canonical,
   image,
   noIndex = false,
+  structuredData,
 }: SEOProps) {
   const siteTitle = 'Hactto - AI 기반 로또 분석';
   const fullTitle = title ? `${title} | ${siteTitle}` : siteTitle;
@@ -42,6 +44,12 @@ export function SEO({
       <meta name="twitter:title" content={fullTitle} />
       {description && <meta name="twitter:description" content={description} />}
       <meta name="twitter:image" content={ogImage} />
+
+      {structuredData && (
+        <script type="application/ld+json">
+          {JSON.stringify(structuredData)}
+        </script>
+      )}
     </Helmet>
   );
 }
