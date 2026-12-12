@@ -8,6 +8,7 @@ import { SEO } from '../../components/SEO';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AdminPolicyManagement } from '../../components/AdminPolicyManagement';
 import { AdminYoutubeShortsTab } from '../../components/AdminYoutubeShortsTab';
+import { AdminAdSlotSection } from '../../components/AdminAdSlotSection';
 import {
   ALLOWED_ADMIN_TABS,
   type AdminOverviewData,
@@ -17,7 +18,10 @@ import { AdminLayout } from './admin/AdminLayout';
 import { OverviewTab } from './admin/tabs/OverviewTab';
 import { UsersTab } from './admin/tabs/UsersTab';
 import { TrafficControlTab } from './admin/tabs/TrafficControlTab';
-import { SystemHealthSection } from './admin/tabs/SystemHealthSection';
+import {
+  SystemHealthSection,
+  SystemSchedulersSection,
+} from './admin/tabs/SystemHealthSection';
 import { AdminDateTimePicker } from './admin/components/AdminDateTimePicker';
 
 function resolveWhitelistedTab(rawTab: string | null): AdminTab {
@@ -1317,6 +1321,8 @@ function AdminDashboardContent() {
                   {analyzingReliability ? '분석 중...' : '예측번호 분석 실행'}
                 </button>
               </div>
+
+              <SystemSchedulersSection />
             </div>
           )}
 
@@ -2313,6 +2319,12 @@ function AdminDashboardContent() {
               </div>
             </div>
           )}
+          {activeTab === 'AD_SLOTS' && (
+            <div className="flex flex-col gap-4 overflow-y-auto h-full pr-1.5">
+              <AdminAdSlotSection />
+            </div>
+          )}
+
           {activeTab === 'POLICIES' && <AdminPolicyManagement />}
         </div>
         <Alert alert={alert} />

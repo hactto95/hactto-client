@@ -318,7 +318,8 @@ export function PaymentModal({
               흐름으로 HON 충전 및 PREMIUM 구독 기능을 바로 이용해 보실 수
               있습니다.{' '}
               <strong className="underline">
-                이벤트 종료 시 추가된 HON과 구독권은 취소됩니다.
+                이벤트 종료 시 추가된 HON과 구독권은 취소되며, 무료 체험 기간
+                중에는 연간 구독 시에도 서비스 내 광고가 정상 표출됩니다.
               </strong>
             </p>
           </div>
@@ -680,7 +681,12 @@ export function PaymentModal({
               <div className="flex gap-1.5 items-center">
                 <span className="text-yellow-600 dark:text-yellow-500">✓</span>
                 <span className="inline-flex items-center gap-1 font-semibold">
-                  <span>광고 제거</span>
+                  <span>
+                    광고 제거{' '}
+                    <span className="text-[0.7rem] font-normal text-muted">
+                      (무료 체험 기간 중 광고 표출)
+                    </span>
+                  </span>
                   <svg
                     width="13"
                     height="13"

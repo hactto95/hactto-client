@@ -4,6 +4,15 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../utils';
+import {
+  clearGuestTrialToken,
+  getGuestTrialToken,
+  isGuestTrialUsed,
+  markGuestTrialUsed,
+  PREMIUM_TRIAL_BLOCKED_MODAL,
+  setGuestTrialToken,
+  TRIAL_EXHAUSTED_MODAL,
+} from '../../utils/guestTrial';
 import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
 import { PremiumBadge } from '../../components/PremiumBadge';
 import { PremiumSlipAnalysisSection } from '../../components/PremiumSlipAnalysisModal';
@@ -64,7 +73,18 @@ export function Analyze() {
     prefillSourceLabel?: string;
     scannedGames?: number[][];
     scannedEpisode?: number | null;
+    trialToken?: string;
   } | null;
+
+  const [guestTrialToken, setGuestTrialTokenState] = useState<string | null>(
+    () => {
+      if (navState?.trialToken) {
+        setGuestTrialToken('analyze', navState.trialToken);
+        return navState.trialToken;
+      }
+      return getGuestTrialToken('analyze');
+    },
+  );
 
   const [activeMobileGameIdx, setActiveMobileGameIdx] = useState<number>(0);
   const [selectedGames, setSelectedGames] = useState<number[][]>(() => {
@@ -157,6 +177,10 @@ export function Analyze() {
   }, [navState, showAlert]);
 
   const refreshPremiumAccess = useCallback(async () => {
+    if (!isAuthenticated) {
+      setPremiumAccess(null);
+      return;
+    }
     try {
       const res = await authFetch(`${API_BASE_URL}/algorithms/premium/access`);
       const data = await res.json();
@@ -166,7 +190,7 @@ export function Analyze() {
     } catch {
       // ignore
     }
-  }, []);
+  }, [isAuthenticated]);
 
   const refreshArchiveContext = useCallback(async () => {
     if (!isAuthenticated) {
@@ -492,10 +516,22 @@ export function Analyze() {
       );
       return;
     }
+    if (!isAuthenticated && guestTrialToken) {
+      if (completedEntries.some((entry) => entry.isPremium)) {
+        requireAuthAction(() => undefined, PREMIUM_TRIAL_BLOCKED_MODAL);
+        return;
+      }
+      setShowConfirmModal(true);
+      return;
+    }
+    const modalDetail =
+      !isAuthenticated && isGuestTrialUsed('analyze')
+        ? TRIAL_EXHAUSTED_MODAL
+        : undefined;
     requireAuthAction(() => {
       refreshPremiumAccess();
       setShowConfirmModal(true);
-    });
+    }, modalDetail);
   };
 
   const handlePerformAnalysis = async () => {
@@ -507,24 +543,47 @@ export function Analyze() {
     const results: AnalyzedEntry[] = [];
     const analyzedIndices = new Set<number>();
 
+    const useGuestTrial = !isAuthenticated && Boolean(guestTrialToken);
+    const targetEntries = useGuestTrial
+      ? completedEntries.slice(0, 1)
+      : completedEntries;
+
     try {
-      for (const entry of completedEntries) {
-        const endpoint = entry.isPremium
-          ? `${API_BASE_URL}/personal-analysis/premium`
-          : `${API_BASE_URL}/personal-analysis`;
+      for (const entry of targetEntries) {
+        const endpoint = useGuestTrial
+          ? `${API_BASE_URL}/personal-analysis/trial`
+          : entry.isPremium
+            ? `${API_BASE_URL}/personal-analysis/premium`
+            : `${API_BASE_URL}/personal-analysis`;
 
         const sourceAlias = gameSourceLabels[entry.idx] ?? undefined;
-        const res = await authFetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prediction: entry.numbers,
-            ...(sourceAlias ? { alias: sourceAlias } : {}),
-          }),
-        });
+        const res = useGuestTrial
+          ? await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-guest-trial-token': guestTrialToken || '',
+              },
+              body: JSON.stringify({
+                prediction: entry.numbers,
+              }),
+            })
+          : await authFetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                prediction: entry.numbers,
+                ...(sourceAlias ? { alias: sourceAlias } : {}),
+              }),
+            });
         const data = await res.json();
 
         if (!res.ok) {
+          if (useGuestTrial && res.status === 401) {
+            clearGuestTrialToken('analyze');
+            markGuestTrialUsed('analyze');
+            setGuestTrialTokenState(null);
+          }
           if (data.code === 'PREMIUM_SUBSCRIPTION_REQUIRED') {
             setPaymentModalHighlight('SUBSCRIPTION');
             setShowPaymentModal(true);
@@ -548,7 +607,23 @@ export function Analyze() {
         const payload = data.data ?? data;
         analyzedIndices.add(entry.idx);
 
-        if (entry.isPremium) {
+        if (useGuestTrial) {
+          clearGuestTrialToken('analyze');
+          markGuestTrialUsed('analyze');
+          setGuestTrialTokenState(null);
+          results.push({
+            id: 0,
+            episode: payload.episode,
+            numbers: payload.numbers || entry.numbers,
+            analysis: payload,
+            isPremium: false,
+            originalIndex: entry.idx,
+          });
+          showAlert(
+            'success',
+            '1회 무료 체험 분석이 완료되었습니다. 로그인하면 결과를 보관하고 무제한으로 분석할 수 있습니다.',
+          );
+        } else if (entry.isPremium) {
           results.push({
             id: payload.id,
             episode: payload.episode,

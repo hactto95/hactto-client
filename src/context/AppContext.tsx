@@ -14,6 +14,7 @@ import {
   type ConfirmDialogOptions,
 } from '../components/ConfirmDialog';
 import { API_BASE_URL, fetchAndCacheAlgorithms } from '../utils';
+import { DEFAULT_AD_SLOT_FLAGS, type AdSlotFlags } from '../config/adSlots';
 import { isTokenExpired, refreshAccessToken, useAuth } from './AuthContext';
 
 // Google Crawler Bot Detection to bypass access blocking
@@ -115,6 +116,8 @@ interface AppContextType {
   isCheckingServer: boolean;
   recoveryKey: number;
   retryServerConnection: () => Promise<boolean>;
+  adSlotFlags: AdSlotFlags;
+  refreshAdSlotFlags: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -187,6 +190,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ballStatsMap, setBallStatsMap] = useState<
     Record<number, LotteryBallStat>
   >({});
+  const [adSlotFlags, setAdSlotFlags] = useState<AdSlotFlags>(() => ({
+    ...DEFAULT_AD_SLOT_FLAGS,
+  }));
+
+  const refreshAdSlotFlags = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/system/status/ad-slots`);
+      if (res.ok) {
+        const json = await res.json();
+        const data = json.data || json;
+        if (data && typeof data === 'object') {
+          setAdSlotFlags({ ...DEFAULT_AD_SLOT_FLAGS, ...data });
+        }
+      }
+    } catch {
+      // Keep default ad slot flags on network error
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAdSlotFlags();
+  }, [refreshAdSlotFlags]);
 
   // Server Down / Maintenance detection & auto-recovery states
   const [isServerDown, setIsServerDown] = useState<boolean>(false);
@@ -962,6 +987,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isCheckingServer,
         recoveryKey,
         retryServerConnection,
+        adSlotFlags,
+        refreshAdSlotFlags,
       }}
     >
       {children}

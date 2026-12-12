@@ -20,7 +20,10 @@ interface AuthContextType {
   ) => void;
   logout: () => void;
   getAccessToken: () => string | null;
-  requireAuthAction: (callback: () => void) => void;
+  requireAuthAction: (
+    callback: () => void,
+    modalDetail?: { title?: string; desc?: string },
+  ) => void;
   updateUser: (userData: User) => void;
 }
 
@@ -255,11 +258,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const getAccessToken = () => localStorage.getItem('accessToken');
 
-  const requireAuthAction = (callback: () => void) => {
+  const requireAuthAction = (
+    callback: () => void,
+    modalDetail?: { title?: string; desc?: string },
+  ) => {
     if (user) {
       callback();
     } else {
-      window.dispatchEvent(new CustomEvent('auth:required'));
+      window.dispatchEvent(
+        new CustomEvent('auth:required', { detail: modalDetail }),
+      );
     }
   };
 

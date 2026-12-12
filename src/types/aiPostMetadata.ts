@@ -107,9 +107,9 @@ export function parseAiPostMetadata(
 }
 
 export function getLottoBallColorClass(num: number): string {
-  if (num < 10) return 'bg-[#f59e0b] text-white';
-  if (num < 20) return 'bg-[#3182f6] text-white';
-  if (num < 30) return 'bg-[#ef4444] text-white';
-  if (num < 40) return 'bg-[#6b7280] text-white';
+  if (num <= 10) return 'bg-[#f59e0b] text-white';
+  if (num <= 20) return 'bg-[#3182f6] text-white';
+  if (num <= 30) return 'bg-[#ef4444] text-white';
+  if (num <= 40) return 'bg-[#6b7280] text-white';
   return 'bg-[#10b981] text-white';
 }

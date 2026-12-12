@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
 /**
- * 번호 대역별(단번대 1~9, 10번대 10~19, 20번대 20~29, 30번대 30~39, 40번대 40~45) 5색상 코드
+ * 공식 로또 6/45 공 색상 대역 (1~10 노랑, 11~20 파랑, 21~30 빨강, 31~40 회색, 41~45 초록)
  */
 export function getBallColorHex(number: number): string {
-  if (number >= 1 && number < 10) return '#f59e0b'; // 단번대 (1~9): 노랑 (Yellow)
-  if (number >= 10 && number < 20) return '#0ea5e9'; // 10번대 (10~19): 파랑 (Blue)
-  if (number >= 20 && number < 30) return '#ef4444'; // 20번대 (20~29): 빨강 (Red)
-  if (number >= 30 && number < 40) return '#6b7280'; // 30번대 (30~39): 회색 (Gray)
-  return '#10b981'; // 40번대 (40~45): 초록 (Green)
+  if (number >= 1 && number <= 10) return '#f59e0b'; // 1~10: 노랑 (Yellow)
+  if (number >= 11 && number <= 20) return '#0ea5e9'; // 11~20: 파랑 (Blue)
+  if (number >= 21 && number <= 30) return '#ef4444'; // 21~30: 빨강 (Red)
+  if (number >= 31 && number <= 40) return '#6b7280'; // 31~40: 회색 (Gray)
+  return '#10b981'; // 41~45: 초록 (Green)
 }
 
 export function getBallColorClass(number: number): {
@@ -17,7 +17,7 @@ export function getBallColorClass(number: number): {
   border: string;
   glow: string;
 } {
-  if (number >= 1 && number < 10) {
+  if (number >= 1 && number <= 10) {
     return {
       bg: 'bg-amber-500',
       text: 'text-amber-950 font-black',
@@ -25,7 +25,7 @@ export function getBallColorClass(number: number): {
       glow: 'shadow-amber-500/50',
     };
   }
-  if (number >= 10 && number < 20) {
+  if (number >= 11 && number <= 20) {
     return {
       bg: 'bg-sky-500',
       text: 'text-white font-black',
@@ -33,7 +33,7 @@ export function getBallColorClass(number: number): {
       glow: 'shadow-sky-500/50',
     };
   }
-  if (number >= 20 && number < 30) {
+  if (number >= 21 && number <= 30) {
     return {
       bg: 'bg-rose-500',
       text: 'text-white font-black',
@@ -41,7 +41,7 @@ export function getBallColorClass(number: number): {
       glow: 'shadow-rose-500/50',
     };
   }
-  if (number >= 30 && number < 40) {
+  if (number >= 31 && number <= 40) {
     return {
       bg: 'bg-slate-500',
       text: 'text-white font-black',
