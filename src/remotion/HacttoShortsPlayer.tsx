@@ -62,7 +62,8 @@ export const HacttoShortsComposition: React.FC<{
               <FridayRecommendShorts manifest={manifest} />
             )}
             {(manifest.dayType === 'MON_EVENING_TREND' ||
-              manifest.dayType === 'WED_EVENING_FACTCHECK') && (
+              manifest.dayType === 'WED_EVENING_FACTCHECK' ||
+              manifest.dayType === 'WED_EVENING_ANOMALY') && (
               <EveningDataShorts manifest={manifest} />
             )}
             {(manifest.dayType === 'TUE_EVENING_BACKTEST' ||
