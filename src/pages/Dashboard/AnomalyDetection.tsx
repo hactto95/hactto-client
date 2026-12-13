@@ -69,6 +69,33 @@ function formatCiRange(ci: WilsonCI): string {
   return `[${formatPct(ci.lower, 1)} ~ ${formatPct(ci.upper, 1)}]`;
 }
 
+function KpiInfoTooltip({
+  label,
+  description,
+}: {
+  label: string;
+  description: string;
+}) {
+  return (
+    <div className="group relative inline-flex shrink-0 items-center">
+      <button
+        type="button"
+        aria-label={`${label} 설명 보기`}
+        className="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-glass-border bg-surface font-mono text-[0.62rem] font-bold text-muted transition-colors hover:border-primary-cyan/60 hover:text-primary-cyan focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan/50"
+      >
+        ?
+      </button>
+      <div
+        role="tooltip"
+        className="pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-60 max-w-[calc(100vw-2.5rem)] translate-y-1 rounded-xl border border-glass-border bg-modal p-3 text-left text-[0.72rem] font-normal leading-relaxed text-muted opacity-0 shadow-2xl transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 sm:w-64"
+      >
+        <div className="mb-1 text-[0.72rem] font-bold text-main">{label}</div>
+        <p className="m-0">{description}</p>
+      </div>
+    </div>
+  );
+}
+
 interface TimelineDatum {
   episode: number;
   label: string;
@@ -498,10 +525,16 @@ export function AnomalyDetection() {
       {/* Section B — 4 Bento KPI Cards */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         {/* Card 1: Historical Base Rate */}
-        <div className="bento-card flex flex-col justify-between p-4">
+        <div className="bento-card flex flex-col justify-between !overflow-visible p-4">
           <div>
-            <div className="text-[0.72rem] font-semibold text-muted">
-              역대 이상 출현율 (기저율)
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[0.72rem] font-semibold text-muted">
+                역대 이상 출현율 (기저율)
+              </div>
+              <KpiInfoTooltip
+                label="역대 이상 출현율 (기저율)"
+                description="전체 역대 회차 중 공식 '이상 회차'(규칙 태그 2개 이상 중첩 또는 종합 이탈도 Z ≥ 2.0)로 판정된 비율입니다. 단일 규칙만 충족한 회차는 '주의' 등급으로 별도 집계됩니다."
+              />
             </div>
             <div className="mt-1.5 font-mono text-2xl font-extrabold text-primary-cyan tabular-nums">
               {formatPct(report.baseRate, 1)}
@@ -525,10 +558,16 @@ export function AnomalyDetection() {
         </div>
 
         {/* Card 2: Cycle Stats & Current Gap */}
-        <div className="bento-card flex flex-col justify-between p-4">
+        <div className="bento-card flex flex-col justify-between !overflow-visible p-4">
           <div>
-            <div className="text-[0.72rem] font-semibold text-muted">
-              평균·중앙 주기 &amp; 현재 경과
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[0.72rem] font-semibold text-muted">
+                평균·중앙 주기 &amp; 현재 경과
+              </div>
+              <KpiInfoTooltip
+                label="평균·중앙 주기 & 현재 경과"
+                description="이상 회차가 한 번 출현한 뒤 다음 이상 회차가 나오기까지의 평균·중앙·최대 간격(회차)과, 가장 최근 이상 회차 이후 현재 몇 회차가 지났는지 보여줍니다."
+              />
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-2 font-mono tabular-nums">
               <span className="text-2xl font-extrabold text-primary-purple">
@@ -565,71 +604,81 @@ export function AnomalyDetection() {
         </div>
 
         {/* Card 3: Empirical Markov Transition Rate */}
-        <div className="bento-card flex flex-col justify-between p-4">
+        <div className="bento-card flex flex-col justify-between !overflow-visible p-4">
           <div>
-            <div className="text-[0.72rem] font-semibold text-muted">
-              직전 상태 기준 경험적 전이율 (통합 이상)
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[0.72rem] font-semibold text-muted">
+                직전 상태 기준 경험적 전이율 (통합 이상)
+              </div>
+              <KpiInfoTooltip
+                label="직전 상태 기준 경험적 전이율"
+                description="직전 회차가 '이상'이었을 때와 '정상'이었을 때, 바로 다음 회차에서 이상이 출현한 역대 비율(1차 마르코프 전이율)입니다. 95% CI는 표본 크기를 반영한 Wilson 신뢰구간입니다."
+              />
             </div>
-            <div className="mt-2 space-y-2">
+            <div className="mt-2.5 space-y-2">
               <div
-                className={`rounded-xl border px-2.5 py-2 transition-colors ${
+                className={`rounded-xl border px-3 py-2.5 transition-colors ${
                   report.markov.currentState === 'ANOMALY'
                     ? 'border-rose-500/45 bg-rose-500/10'
                     : 'border-glass-border bg-surface/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-main">
-                    P(이상 | 직전 이상)
+                  <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-main">
+                    <span>P(이상 | 직전 이상)</span>
                     {report.markov.currentState === 'ANOMALY' && (
-                      <span className="ml-1.5 rounded bg-rose-500/20 px-1.5 py-0.5 text-[0.6rem] font-bold text-rose-300">
+                      <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[0.6rem] font-bold text-rose-300">
                         현재
                       </span>
                     )}
                   </span>
-                  <span className="font-mono text-sm font-extrabold text-rose-400 tabular-nums">
+                  <span className="shrink-0 font-mono text-sm font-extrabold text-rose-400 tabular-nums">
                     {formatPct(report.markov.anomalyToAnomaly.ci.rate, 1)}
                   </span>
                 </div>
-                <div className="mt-0.5 flex items-center justify-between font-mono text-[0.68rem] text-muted">
-                  <span>
-                    n={report.markov.anomalyToAnomaly.total} (
-                    {report.markov.anomalyToAnomaly.count}회)
-                  </span>
-                  <span>
+                <div className="mt-1.5 flex flex-col gap-0.5 font-mono text-[0.68rem] text-muted tabular-nums">
+                  <div className="whitespace-nowrap">
+                    표본 n=
+                    {report.markov.anomalyToAnomaly.total.toLocaleString()} ·
+                    출현 {report.markov.anomalyToAnomaly.count.toLocaleString()}
+                    회
+                  </div>
+                  <div className="whitespace-nowrap text-[0.66rem] opacity-85">
                     95% CI {formatCiRange(report.markov.anomalyToAnomaly.ci)}
-                  </span>
+                  </div>
                 </div>
               </div>
 
               <div
-                className={`rounded-xl border px-2.5 py-2 transition-colors ${
+                className={`rounded-xl border px-3 py-2.5 transition-colors ${
                   report.markov.currentState === 'NORMAL'
                     ? 'border-primary-cyan/45 bg-primary-cyan/10'
                     : 'border-glass-border bg-surface/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-main">
-                    P(이상 | 직전 정상)
+                  <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-main">
+                    <span>P(이상 | 직전 정상)</span>
                     {report.markov.currentState === 'NORMAL' && (
-                      <span className="ml-1.5 rounded bg-primary-cyan/20 px-1.5 py-0.5 text-[0.6rem] font-bold text-primary-cyan">
+                      <span className="rounded bg-primary-cyan/20 px-1.5 py-0.5 text-[0.6rem] font-bold text-primary-cyan">
                         현재
                       </span>
                     )}
                   </span>
-                  <span className="font-mono text-sm font-extrabold text-primary-cyan tabular-nums">
+                  <span className="shrink-0 font-mono text-sm font-extrabold text-primary-cyan tabular-nums">
                     {formatPct(report.markov.normalToAnomaly.ci.rate, 1)}
                   </span>
                 </div>
-                <div className="mt-0.5 flex items-center justify-between font-mono text-[0.68rem] text-muted">
-                  <span>
-                    n={report.markov.normalToAnomaly.total} (
-                    {report.markov.normalToAnomaly.count}회)
-                  </span>
-                  <span>
+                <div className="mt-1.5 flex flex-col gap-0.5 font-mono text-[0.68rem] text-muted tabular-nums">
+                  <div className="whitespace-nowrap">
+                    표본 n=
+                    {report.markov.normalToAnomaly.total.toLocaleString()} ·
+                    출현 {report.markov.normalToAnomaly.count.toLocaleString()}
+                    회
+                  </div>
+                  <div className="whitespace-nowrap text-[0.66rem] opacity-85">
                     95% CI {formatCiRange(report.markov.normalToAnomaly.ci)}
-                  </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -637,10 +686,16 @@ export function AnomalyDetection() {
         </div>
 
         {/* Card 4: Empirical Hazard Rate by Elapsed Gap */}
-        <div className="bento-card flex flex-col justify-between p-4">
+        <div className="bento-card flex flex-col justify-between !overflow-visible p-4">
           <div>
-            <div className="text-[0.72rem] font-semibold text-muted">
-              현재 경과 구간 경험적 위험률 (Hazard)
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[0.72rem] font-semibold text-muted">
+                현재 경과 구간 경험적 위험률 (Hazard)
+              </div>
+              <KpiInfoTooltip
+                label="현재 경과 구간 경험적 위험률"
+                description="마지막 이상 회차 이후 현재 경과 구간(예: 0~2회, 3~5회 등)에 도달했을 때, 바로 다음 회차에서 이상이 출현한 역대 경험적 비율입니다. 로또는 독립시행이므로 기저율과 비교해 참고하세요."
+              />
             </div>
             {currentHazardBin ? (
               <div className="mt-1.5">
@@ -648,16 +703,18 @@ export function AnomalyDetection() {
                   <span className="font-mono text-2xl font-extrabold text-amber-400 tabular-nums">
                     {formatPct(currentHazardBin.ci.rate, 1)}
                   </span>
-                  <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[0.68rem] font-bold text-amber-300">
+                  <span className="shrink-0 whitespace-nowrap rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[0.68rem] font-bold text-amber-300">
                     {currentHazardBin.label} 구간
                   </span>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-1 font-mono text-[0.68rem] text-muted">
-                  <span>
-                    기저율 {formatPct(report.baseRate, 1)} · n=
-                    {currentHazardBin.total}
+                <div className="mt-1.5 flex flex-col gap-0.5 font-mono text-[0.68rem] text-muted tabular-nums">
+                  <span className="whitespace-nowrap">
+                    기저율 {formatPct(report.baseRate, 1)} · 표본 n=
+                    {currentHazardBin.total.toLocaleString()}
                   </span>
-                  <span>95% CI {formatCiRange(currentHazardBin.ci)}</span>
+                  <span className="whitespace-nowrap text-[0.66rem] opacity-85">
+                    95% CI {formatCiRange(currentHazardBin.ci)}
+                  </span>
                 </div>
               </div>
             ) : (
