@@ -34,18 +34,44 @@ export function LottoBall({
   );
 }
 
+export type LottoBallHighlightRole =
+  | 'carryover'
+  | 'bonus-carryover'
+  | 'neighbor';
+
 interface LottoBallsProps {
   numbers: number[];
   matchResult?: MatchResult | null;
   disableTooltip?: boolean;
   size?: 'sm' | 'md' | 'lg';
+  highlightRoles?: Record<number, LottoBallHighlightRole>;
 }
+
+const HIGHLIGHT_ROLE_META: Record<
+  LottoBallHighlightRole,
+  { ringClass: string; title: string }
+> = {
+  carryover: {
+    ringClass:
+      'relative ring-2 ring-primary-cyan ring-offset-1 ring-offset-card',
+    title: '직전 회차 이월수',
+  },
+  'bonus-carryover': {
+    ringClass: 'ring-2 ring-purple-400 ring-offset-1 ring-offset-card',
+    title: '직전 회차 보너스 이월수',
+  },
+  neighbor: {
+    ringClass: 'ring-2 ring-amber-400/80 ring-offset-1 ring-offset-card',
+    title: '직전 회차 이웃수 (±1)',
+  },
+};
 
 export function LottoBalls({
   numbers,
   matchResult,
   disableTooltip = false,
   size = 'md',
+  highlightRoles,
 }: LottoBallsProps) {
   if (!numbers || (numbers.length !== 6 && numbers.length !== 7)) return null;
   const mainNumbers = numbers.slice(0, 6);
@@ -74,13 +100,23 @@ export function LottoBalls({
               : 'scale-100 opacity-35'
           : 'scale-100 opacity-100';
 
+        const role = highlightRoles?.[num];
+        const roleMeta = role ? HIGHLIGHT_ROLE_META[role] : undefined;
+
         return (
           <BallHoverTooltip key={i} ball={num} disabled={disableTooltip}>
             <div
-              className={`lotto-ball ${sizeClass} ${stateClass}`}
+              className={`lotto-ball ${sizeClass} ${stateClass}${roleMeta ? ` ${roleMeta.ringClass}` : ''}`}
               style={getBallStyle(num)}
+              title={roleMeta?.title}
             >
               {num}
+              {role === 'carryover' && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-primary-cyan ring-1 ring-card"
+                />
+              )}
             </div>
           </BallHoverTooltip>
         );

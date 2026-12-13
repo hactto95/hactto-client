@@ -55,6 +55,10 @@ const AnalysisCharts = lazyNamed(
   () => import('./pages/Dashboard/AnalysisCharts'),
   'AnalysisCharts',
 );
+const AnomalyDetection = lazyNamed(
+  () => import('./pages/Dashboard/AnomalyDetection'),
+  'AnomalyDetection',
+);
 const WeatherPatterns = lazyNamed(
   () => import('./pages/Dashboard/WeatherPatterns'),
   'WeatherPatterns',
@@ -218,6 +222,7 @@ function AppContent() {
           <Route path="/ball-analysis" element={<BallAnalysis />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/analysis-charts" element={<AnalysisCharts />} />
+          <Route path="/anomaly-detection" element={<AnomalyDetection />} />
           <Route path="/weather-patterns" element={<WeatherPatterns />} />
           <Route path="/generate" element={<Generate />} />
           <Route path="/analyze" element={<Analyze />} />
