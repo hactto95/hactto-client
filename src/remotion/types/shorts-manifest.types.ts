@@ -9,6 +9,7 @@ export type ShortsDayType =
   | 'MON_EVENING_TREND'
   | 'TUE_EVENING_BACKTEST'
   | 'WED_EVENING_FACTCHECK'
+  | 'WED_EVENING_ANOMALY'
   | 'THU_EVENING_SIGNAL'
   | 'FRI_RECOMMEND'
   | 'FRI_PREMIUM_ANALYSIS'
@@ -161,8 +162,57 @@ export interface ShortsWeatherPayload {
   topThreeCommonNumbers?: Array<{ number: number; count: number }>;
 }
 
+export interface ShortsEveningAnomalyPayload {
+  targetEpisode: number;
+  latestEpisode: number;
+  totalEpisodes: number;
+  anomalyCount: number;
+  cautionCount?: number;
+  baseRatePercent: number;
+  latestSummary: {
+    episode: number;
+    numbers: number[];
+    severity: 'NORMAL' | 'CAUTION' | 'EXTREME';
+    isAnomaly: boolean;
+    compositeZ: number;
+    anomalyScore: number;
+    tags: Array<{ code: string; label: string; detail: string }>;
+  };
+  cycleStats: {
+    currentGap: number;
+    averageGap: number | null;
+    medianGap: number | null;
+    lastAnomalyEpisode: number | null;
+  };
+  thisWeekProbability: {
+    theoreticalAnomalyPercent: number;
+    theoreticalNormalPercent: number;
+    markovState: 'ANOMALY' | 'NORMAL';
+    markovRatePercent: number;
+    markovCiLowerPercent: number;
+    markovCiUpperPercent: number;
+    markovSampleLabel: string;
+    currentHazardBinLabel: string;
+    hazardRatePercent: number;
+    hazardCiLowerPercent: number;
+    hazardCiUpperPercent: number;
+    hazardSampleLabel: string;
+  };
+  topWatchedTags: Array<{
+    code: string;
+    label: string;
+    criteria: string;
+    theoreticalRate: number;
+    actualRate: number;
+    currentGap: number;
+    averageCycle: number | null;
+    overdueRatio: number;
+  }>;
+  highlightSummary: string;
+}
+
 export interface ShortsEveningDataPayload {
-  variant: 'TREND' | 'FACTCHECK';
+  variant: 'TREND' | 'FACTCHECK' | 'ANOMALY';
   trend?: {
     latestEpisode: number;
     recentWindow: number;
@@ -182,6 +232,7 @@ export interface ShortsEveningDataPayload {
     totalEpisodes: number;
     evidenceSummary: string;
   };
+  anomaly?: ShortsEveningAnomalyPayload;
 }
 
 export interface ShortsEveningSimSignalPayload {
@@ -321,9 +372,22 @@ export interface ShortsFridayPremiumPayload {
   summaryLine: string;
 }
 
+export type ShortsHighlightColorPreset =
+  | 'yellow'
+  | 'cyan'
+  | 'coral'
+  | 'lime'
+  | 'amber';
+
+export interface ShortsThumbnailHighlightItem {
+  keyword: string;
+  color?: ShortsHighlightColorPreset;
+}
+
 export interface ShortsThumbnailConfig {
   headline?: string;
   highlightKeyword?: string;
+  highlights?: ShortsThumbnailHighlightItem[];
   topBadge?: string;
   subCaption?: string;
 }

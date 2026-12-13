@@ -3,6 +3,7 @@ import { RemotionFrameProvider } from '../primitives';
 import { ShortsLottoBall } from './ShortsLottoBall';
 import {
   deriveShortsThumbnailCopy,
+  type ResolvedShortsHighlight,
   type ShortsThumbnailMotif,
 } from '../utils/shorts-thumbnail-copy';
 import type {
@@ -60,32 +61,74 @@ const MysteryBall: React.FC<{
 
 const HeadlineWithHighlight: React.FC<{
   line: string;
-  keyword: string;
-  highlightHex: string;
-}> = ({ line, keyword, highlightHex }) => {
-  if (!keyword) return <>{line}</>;
-  const idx = line.toLowerCase().indexOf(keyword.toLowerCase());
-  if (idx === -1) return <>{line}</>;
+  highlights: ResolvedShortsHighlight[];
+}> = ({ line, highlights }) => {
+  const active = highlights
+    .filter((h) => h.keyword.trim().length > 0)
+    .slice()
+    .sort((a, b) => b.keyword.length - a.keyword.length);
 
-  const before = line.slice(0, idx);
-  const match = line.slice(idx, idx + keyword.length);
-  const after = line.slice(idx + keyword.length);
+  if (active.length === 0) return <>{line}</>;
+
+  const lowerLine = line.toLowerCase();
+  const segments: Array<{ text: string; hex?: string }> = [];
+  let cursor = 0;
+
+  while (cursor < line.length) {
+    let bestIdx = -1;
+    let bestItem: ResolvedShortsHighlight | null = null;
+
+    for (const item of active) {
+      const idx = lowerLine.indexOf(item.keyword.toLowerCase(), cursor);
+      if (idx === -1) continue;
+      if (
+        bestIdx === -1 ||
+        idx < bestIdx ||
+        (idx === bestIdx &&
+          bestItem &&
+          item.keyword.length > bestItem.keyword.length)
+      ) {
+        bestIdx = idx;
+        bestItem = item;
+      }
+    }
+
+    if (bestIdx === -1 || !bestItem) {
+      segments.push({ text: line.slice(cursor) });
+      break;
+    }
+
+    if (bestIdx > cursor) {
+      segments.push({ text: line.slice(cursor, bestIdx) });
+    }
+    const end = bestIdx + bestItem.keyword.length;
+    segments.push({
+      text: line.slice(bestIdx, end),
+      hex: bestItem.hex,
+    });
+    cursor = end;
+  }
 
   return (
     <>
-      {before}
-      <span
-        style={{
-          color: highlightHex,
-          textShadow: `0 6px 28px ${highlightHex}66, 0 4px 12px rgba(0,0,0,0.85)`,
-          boxShadow: `inset 0 -14px 0 ${highlightHex}30`,
-          padding: '0 6px',
-          borderRadius: 10,
-        }}
-      >
-        {match}
-      </span>
-      {after}
+      {segments.map((seg, idx) =>
+        seg.hex ? (
+          <span
+            key={`${idx}-${seg.text}`}
+            style={{
+              color: seg.hex,
+              textShadow: `0 6px 28px ${seg.hex}66, 0 4px 12px rgba(0,0,0,0.85)`,
+              boxShadow: `inset 0 -14px 0 ${seg.hex}30`,
+              padding: '0 6px',
+              borderRadius: 10,
+            }}
+          >
+            {seg.text}
+          </span>
+        ) : (
+          <React.Fragment key={`${idx}-${seg.text}`}>{seg.text}</React.Fragment>
+        ),
+      )}
     </>
   );
 };
@@ -96,6 +139,94 @@ const CuriosityMotifVisual: React.FC<{
   accentHex: string;
   highlightHex: string;
 }> = ({ motif, manifest, accentHex, highlightHex }) => {
+  if (motif === 'ANOMALY_RADAR') {
+    const an = manifest.eveningData?.anomaly;
+    const rate = an?.thisWeekProbability?.theoreticalAnomalyPercent ?? 12.5;
+    const gap = an?.cycleStats?.currentGap ?? 4;
+    return (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 36,
+        }}
+      >
+        <div
+          style={{
+            width: 340,
+            height: 220,
+            borderRadius: 34,
+            background: 'rgba(136, 19, 55, 0.45)',
+            border: `4px solid ${accentHex}`,
+            boxShadow: `0 20px 50px rgba(0,0,0,0.55), 0 0 42px ${accentHex}44`,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          <span
+            style={{
+              fontSize: 30,
+              fontWeight: 800,
+              color: '#fda4af',
+              letterSpacing: '0.04em',
+            }}
+          >
+            금주 이상 확률
+          </span>
+          <span
+            style={{
+              fontSize: 88,
+              fontWeight: 900,
+              color: highlightHex,
+              lineHeight: 1,
+            }}
+          >
+            {rate}%
+          </span>
+        </div>
+        <div
+          style={{
+            width: 280,
+            height: 220,
+            borderRadius: 34,
+            background: 'rgba(15, 23, 42, 0.85)',
+            border: '4px solid rgba(56, 189, 248, 0.65)',
+            boxShadow: '0 20px 50px rgba(0,0,0,0.55)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          <span
+            style={{
+              fontSize: 30,
+              fontWeight: 800,
+              color: '#7dd3fc',
+            }}
+          >
+            미발생 경과
+          </span>
+          <span
+            style={{
+              fontSize: 88,
+              fontWeight: 900,
+              color: '#ffffff',
+              lineHeight: 1,
+            }}
+          >
+            {gap}주
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   if (motif === 'OX_FACTCHECK') {
     return (
       <div
@@ -435,8 +566,7 @@ export const ShortsThumbnailCanvas: React.FC<ShortsThumbnailCanvasProps> = ({
     titleOverride,
     thumbnailOverride,
   );
-  const { theme, topBadge, headlineLines, highlightKeyword, subCaption } =
-    derived;
+  const { theme, topBadge, headlineLines, highlights, subCaption } = derived;
   const headlineFontSize = computeHeadlineFontSize(headlineLines);
 
   return (
@@ -617,11 +747,7 @@ export const ShortsThumbnailCanvas: React.FC<ShortsThumbnailCanvasProps> = ({
                 maxWidth: '100%',
               }}
             >
-              <HeadlineWithHighlight
-                line={line}
-                keyword={highlightKeyword}
-                highlightHex={theme.highlightHex}
-              />
+              <HeadlineWithHighlight line={line} highlights={highlights} />
             </div>
           ))}
         </div>
