@@ -5,6 +5,7 @@ import { HacttoPromoOutro } from '../components/HacttoPromoOutro';
 import { EveningSceneShell } from '../components/EveningSceneShell';
 import { MondayTrendView } from '../components/evening/MondayTrendView';
 import { WednesdayFactcheckView } from '../components/evening/WednesdayFactcheckView';
+import { WednesdayAnomalyView } from '../components/evening/WednesdayAnomalyView';
 
 export const EveningDataShorts: React.FC<{ manifest: ShortsManifest }> = ({
   manifest,
@@ -19,9 +20,12 @@ export const EveningDataShorts: React.FC<{ manifest: ShortsManifest }> = ({
   const sceneFrame = Math.max(0, frame - (activeScene?.startFrame || 0));
   const phase = String(activeScene?.visualData?.phase || '');
   const data = manifest.eveningData;
+  const isAnomaly =
+    data?.variant === 'ANOMALY' || manifest.dayType === 'WED_EVENING_ANOMALY';
   const isFactcheck =
-    data?.variant === 'FACTCHECK' ||
-    manifest.dayType === 'WED_EVENING_FACTCHECK';
+    !isAnomaly &&
+    (data?.variant === 'FACTCHECK' ||
+      manifest.dayType === 'WED_EVENING_FACTCHECK');
 
   if (phase === 'OUTRO' || activeScene?.type === 'OUTRO') {
     const showSubscribeCta =
@@ -54,11 +58,13 @@ export const EveningDataShorts: React.FC<{ manifest: ShortsManifest }> = ({
 
   return (
     <EveningSceneShell
-      theme={isFactcheck ? 'emerald' : 'sky'}
+      theme={isAnomaly ? 'rose' : isFactcheck ? 'emerald' : 'sky'}
       badgeLabel={
-        isFactcheck
-          ? '수 18:00 · 로또 속설 팩트체크'
-          : '월 18:00 · 주간 번호 시그널'
+        isAnomaly
+          ? '수 18:00 · 정량 이상 감지 리포트'
+          : isFactcheck
+            ? '수 18:00 · 로또 속설 팩트체크'
+            : '월 18:00 · 주간 번호 시그널'
       }
       episode={manifest.episode}
       stepIndex={stepIndex}
@@ -66,7 +72,13 @@ export const EveningDataShorts: React.FC<{ manifest: ShortsManifest }> = ({
       subtitle={activeScene?.subtitle || manifest.title}
       sceneFrame={sceneFrame}
     >
-      {isFactcheck && data?.factcheck ? (
+      {isAnomaly && data?.anomaly ? (
+        <WednesdayAnomalyView
+          anomaly={data.anomaly}
+          phase={phase}
+          sceneFrame={sceneFrame}
+        />
+      ) : isFactcheck && data?.factcheck ? (
         <WednesdayFactcheckView
           factcheck={data.factcheck}
           phase={phase}

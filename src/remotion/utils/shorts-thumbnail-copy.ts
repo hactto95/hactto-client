@@ -1,14 +1,42 @@
 import type {
   ShortsDayType,
+  ShortsHighlightColorPreset,
   ShortsManifest,
   ShortsThumbnailConfig,
 } from '../types/shorts-manifest.types';
+
+export const SHORTS_HIGHLIGHT_COLOR_PRESETS: ReadonlyArray<{
+  id: ShortsHighlightColorPreset;
+  label: string;
+  hex: string;
+}> = [
+  { id: 'yellow', label: '옐로우', hex: '#fde047' },
+  { id: 'cyan', label: '시안', hex: '#22d3ee' },
+  { id: 'coral', label: '코랄레드', hex: '#fb7185' },
+  { id: 'lime', label: '라임', hex: '#a3e635' },
+  { id: 'amber', label: '앰버', hex: '#fbbf24' },
+] as const;
+
+export function resolveHighlightColorHex(
+  preset?: ShortsHighlightColorPreset | string,
+  fallbackHex = '#fde047',
+): string {
+  const found = SHORTS_HIGHLIGHT_COLOR_PRESETS.find((p) => p.id === preset);
+  return found ? found.hex : fallbackHex;
+}
+
+export interface ResolvedShortsHighlight {
+  keyword: string;
+  color: ShortsHighlightColorPreset;
+  hex: string;
+}
 
 export type ShortsThumbnailMotif =
   | 'QUIZ_MYSTERY'
   | 'HOT_COLD_SIGNAL'
   | 'BACKTEST_RESULT'
   | 'OX_FACTCHECK'
+  | 'ANOMALY_RADAR'
   | 'AI_MVP_SIGNAL'
   | 'BLURRED_LOTTO_BALLS'
   | 'PREMIUM_GRID'
@@ -32,6 +60,7 @@ export interface DerivedShortsThumbnail {
   topBadge: string;
   headlineLines: string[];
   highlightKeyword: string;
+  highlights: ResolvedShortsHighlight[];
   subCaption: string;
   theme: ShortsThumbnailTheme;
   isCustomOverride: boolean;
@@ -109,6 +138,18 @@ const DAY_TYPE_THEMES: Record<ShortsDayType, ShortsThumbnailTheme> = {
       'radial-gradient(circle at 75% 18%, #115e59 0%, #0f172a 55%, #020617 100%)',
     badgeBg: 'rgba(20, 184, 166, 0.26)',
     badgeText: '#ccfbf1',
+  },
+  WED_EVENING_ANOMALY: {
+    topBadge: '정량 이상 감지 · 금주 확률 리포트',
+    subCaption: 'Z-Score · 마코프 · Hazard 정밀 분석',
+    motif: 'ANOMALY_RADAR',
+    accentHex: '#fb7185',
+    accentSoftRgba: 'rgba(251, 113, 133, 0.3)',
+    highlightHex: '#fde047',
+    bgGradient:
+      'radial-gradient(circle at 78% 16%, #881337 0%, #0f172a 54%, #020617 100%)',
+    badgeBg: 'rgba(244, 63, 94, 0.28)',
+    badgeText: '#ffe4e6',
   },
   THU_TRIVIA: {
     topBadge: '확률·물리 미스터리 · 과학 퀴즈',
@@ -357,6 +398,8 @@ export function deriveShortsThumbnailCopy(
     activeOverride &&
     (activeOverride.headline?.trim() ||
       activeOverride.highlightKeyword?.trim() ||
+      (Array.isArray(activeOverride.highlights) &&
+        activeOverride.highlights.some((h) => h?.keyword?.trim())) ||
       activeOverride.topBadge?.trim() ||
       activeOverride.subCaption?.trim()),
   );
@@ -370,13 +413,44 @@ export function deriveShortsThumbnailCopy(
     headlineLines,
     activeOverride?.highlightKeyword,
   );
+
+  const customHighlights: ResolvedShortsHighlight[] = Array.isArray(
+    activeOverride?.highlights,
+  )
+    ? activeOverride.highlights
+        .filter((h) => Boolean(h?.keyword?.trim()))
+        .slice(0, 4)
+        .map((h) => {
+          const color = (h.color || 'yellow') as ShortsHighlightColorPreset;
+          return {
+            keyword: h.keyword.trim(),
+            color,
+            hex: resolveHighlightColorHex(color, theme.highlightHex),
+          };
+        })
+    : [];
+
+  const highlights: ResolvedShortsHighlight[] =
+    customHighlights.length > 0
+      ? customHighlights
+      : highlightKeyword
+        ? [
+            {
+              keyword: highlightKeyword,
+              color: 'yellow',
+              hex: theme.highlightHex,
+            },
+          ]
+        : [];
+
   const topBadge = activeOverride?.topBadge?.trim() || theme.topBadge;
   const subCaption = activeOverride?.subCaption?.trim() || theme.subCaption;
 
   return {
     topBadge,
     headlineLines,
-    highlightKeyword,
+    highlightKeyword: highlights[0]?.keyword || highlightKeyword,
+    highlights,
     subCaption,
     theme,
     isCustomOverride: hasCustomOverride,

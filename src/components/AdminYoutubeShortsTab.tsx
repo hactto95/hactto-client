@@ -4,9 +4,11 @@ import { useApp } from '../context/AppContext';
 import { CustomSelect } from './CustomSelect';
 import { HacttoShortsPlayer } from '../remotion/HacttoShortsPlayer';
 import { ShortsThumbnailCanvas } from '../remotion/components/ShortsThumbnailCanvas';
+import { SHORTS_HIGHLIGHT_COLOR_PRESETS } from '../remotion/utils/shorts-thumbnail-copy';
 import {
   isTriviaDayType,
   type ShortsDayType,
+  type ShortsHighlightColorPreset,
   type ShortsManifest,
   type ShortsSceneManifest,
   type ShortsThumbnailConfig,
@@ -153,9 +155,14 @@ const DAY_TYPE_LABELS: Record<
     desc: '미국 파워볼·유로밀리언 등 세계·역사 로또 상식 문항을 추첨해 해외 로또 퀴즈+해설 영상을 생성합니다. (화 14시 사전 생성 → 수 07시 업로드)',
   },
   WED_EVENING_FACTCHECK: {
-    label: '수 18:00 · 속설 O/X 팩트체크',
+    label: '수 18:00 · 속설 O/X 팩트체크 (구)',
     badgeClass: 'bg-teal-500/20 text-teal-300 border border-teal-400/40',
     desc: '로또 속설을 역대 전체 회차 DB 통계로 직접 검증하여 O/X 판정과 실제 비율을 공개합니다.',
+  },
+  WED_EVENING_ANOMALY: {
+    label: '수 18:00 · 정량 이상 감지',
+    badgeClass: 'bg-rose-500/20 text-rose-200 border border-rose-400/50',
+    desc: '역대 전체 회차 DB 기반 Z-Score·마코프 전이·Hazard 구간별 금주 이상 발생 확률을 정량 분석합니다.',
   },
   THU_TRIVIA: {
     label: '목 07:00 · 과학 퀴즈',
@@ -293,6 +300,11 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editThumbnail, setEditThumbnail] = useState<ShortsThumbnailConfig>({});
+  const [newHighlightKeyword, setNewHighlightKeyword] = useState('');
+  const [newHighlightColor, setNewHighlightColor] =
+    useState<ShortsHighlightColorPreset>('yellow');
+  const [weeklyIntroEnabled, setWeeklyIntroEnabled] = useState(false);
+  const [updatingIntroSetting, setUpdatingIntroSetting] = useState(false);
   const [editManifest, setEditManifest] = useState<ShortsManifest | null>(null);
   const [editorModalTab, setEditorModalTab] = useState<
     'META_THUMBNAIL' | 'SCRIPT_SCENES' | null
@@ -414,8 +426,15 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
         setSelectedJob(detail);
         setEditTitle(detail.title || '');
         setEditDescription(detail.description || '');
-        setEditThumbnail(detail.manifest?.thumbnail || {});
-        setEditManifest(detail.manifest || null);
+        setEditThumbnail(
+          detail.manifest?.thumbnail
+            ? JSON.parse(JSON.stringify(detail.manifest.thumbnail))
+            : {},
+        );
+        setNewHighlightKeyword('');
+        setEditManifest(
+          detail.manifest ? JSON.parse(JSON.stringify(detail.manifest)) : null,
+        );
         setSelectedTtsVoice(detail.manifest?.ttsVoice || 'ko-KR-Neural2-C');
         setRegenerateTtsOnSave(false);
         setActiveSceneId(detail.manifest?.scenes?.[0]?.id || null);
@@ -441,23 +460,92 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
     }
   };
 
+  const fetchShortsSettings = async () => {
+    try {
+      const res = await fetch(
+        appendAuth(`${API_BASE_URL}/manager/youtube-shorts/settings`),
+      );
+      const data = await res.json();
+      if (res.ok && typeof data?.data?.weeklyIntroEnabled === 'boolean') {
+        setWeeklyIntroEnabled(data.data.weeklyIntroEnabled);
+      }
+    } catch {
+      // Keep default false
+    }
+  };
+
+  const handleToggleWeeklyIntro = async () => {
+    const nextValue = !weeklyIntroEnabled;
+    setUpdatingIntroSetting(true);
+    try {
+      const res = await fetch(
+        appendAuth(`${API_BASE_URL}/manager/youtube-shorts/settings`),
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ weeklyIntroEnabled: nextValue }),
+        },
+      );
+      const data = await res.json();
+      if (res.ok && typeof data?.data?.weeklyIntroEnabled === 'boolean') {
+        setWeeklyIntroEnabled(data.data.weeklyIntroEnabled);
+        showAlert(
+          'success',
+          data.data.weeklyIntroEnabled
+            ? '0~2초 편성표 인트로가 활성화되었습니다. (신규 생성 잡부터 적용)'
+            : '0~2초 편성표 인트로가 비활성화되었습니다. (0.0초 즉발 훅 시작)',
+        );
+      } else {
+        showAlert('error', data?.message || '인트로 설정 변경에 실패했습니다.');
+      }
+    } catch {
+      showAlert('error', '인트로 설정 변경 중 네트워크 오류가 발생했습니다.');
+    } finally {
+      setUpdatingIntroSetting(false);
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchShortsJobs();
     void fetchVoicePresets();
+    void fetchShortsSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const resetEditsFromSavedJob = (job: YoutubeShortsJobRecord | null) => {
+    if (!job) return;
+    setEditTitle(job.title || '');
+    setEditDescription(job.description || '');
+    setEditThumbnail(
+      job.manifest?.thumbnail
+        ? JSON.parse(JSON.stringify(job.manifest.thumbnail))
+        : {},
+    );
+    setNewHighlightKeyword('');
+    setEditManifest(
+      job.manifest ? JSON.parse(JSON.stringify(job.manifest)) : null,
+    );
+    setSelectedTtsVoice(job.manifest?.ttsVoice || 'ko-KR-Neural2-C');
+    setRegenerateTtsOnSave(false);
+  };
+
+  const handleCloseEditorModal = () => {
+    resetEditsFromSavedJob(selectedJob);
+    setEditorModalTab(null);
+  };
 
   useEffect(() => {
     if (!editorModalTab) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setEditorModalTab(null);
+        handleCloseEditorModal();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [editorModalTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorModalTab, selectedJob]);
 
   const handleGenerateShorts = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -596,7 +684,17 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
     if (editThumbnail.headline?.trim()) {
       cleaned.headline = editThumbnail.headline.trim();
     }
-    if (editThumbnail.highlightKeyword?.trim()) {
+    const validHighlights = (editThumbnail.highlights || [])
+      .filter((h) => Boolean(h?.keyword?.trim()))
+      .slice(0, 4)
+      .map((h) => ({
+        keyword: h.keyword.trim(),
+        color: h.color || ('yellow' as ShortsHighlightColorPreset),
+      }));
+    if (validHighlights.length > 0) {
+      cleaned.highlights = validHighlights;
+      cleaned.highlightKeyword = validHighlights[0].keyword;
+    } else if (editThumbnail.highlightKeyword?.trim()) {
       cleaned.highlightKeyword = editThumbnail.highlightKeyword.trim();
     }
     if (editThumbnail.topBadge?.trim()) {
@@ -658,9 +756,15 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       const updated: YoutubeShortsJobRecord = data.data || data;
       setSelectedJob(updated);
       setRegenerateTtsOnSave(false);
+      setEditTitle(updated.title || '');
+      setEditDescription(updated.description || '');
       if (updated.manifest) {
-        setEditManifest(updated.manifest);
-        setEditThumbnail(updated.manifest.thumbnail || {});
+        setEditManifest(JSON.parse(JSON.stringify(updated.manifest)));
+        setEditThumbnail(
+          updated.manifest.thumbnail
+            ? JSON.parse(JSON.stringify(updated.manifest.thumbnail))
+            : {},
+        );
         setSelectedTtsVoice(updated.manifest.ttsVoice || 'ko-KR-Neural2-C');
       }
       showAlert(
@@ -820,12 +924,31 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
               원하는 회차·슬롯을 선택해 즉시 생성 후 타임라인에서 편집·업로드
             </span>
           </div>
-          {latestDrawnEpisode && (
-            <span className="text-[0.7rem] bg-primary-cyan/10 text-primary-cyan border border-primary-cyan/30 px-2.5 py-0.5 rounded-full font-semibold whitespace-nowrap">
-              최신 추첨: 제 {latestDrawnEpisode}회 · 다음: 제{' '}
-              {latestDrawnEpisode + 1}회
-            </span>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleToggleWeeklyIntro}
+              disabled={updatingIntroSetting}
+              className={`px-2.5 py-1 rounded-full text-[0.7rem] font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                weeklyIntroEnabled
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 hover:bg-amber-500/30'
+                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/25'
+              }`}
+              title="신규 생성되는 모든 숏츠 영상의 0~2초 편성표 인트로 삽입 여부를 런타임 제어합니다."
+            >
+              {updatingIntroSetting
+                ? '저장 중...'
+                : weeklyIntroEnabled
+                  ? '편성표 인트로: ON (2초)'
+                  : '편성표 인트로: OFF (0.0초 훅)'}
+            </button>
+            {latestDrawnEpisode && (
+              <span className="text-[0.7rem] bg-primary-cyan/10 text-primary-cyan border border-primary-cyan/30 px-2.5 py-0.5 rounded-full font-semibold whitespace-nowrap">
+                최신 추첨: 제 {latestDrawnEpisode}회 · 다음: 제{' '}
+                {latestDrawnEpisode + 1}회
+              </span>
+            )}
+          </div>
         </div>
 
         <form onSubmit={handleGenerateShorts} className="flex flex-col gap-2.5">
@@ -863,8 +986,8 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                 slots: [
                   { value: 'WED_TRIVIA', label: '07:00 · 해외로또 퀴즈' },
                   {
-                    value: 'WED_EVENING_FACTCHECK',
-                    label: '18:00 · 속설 O/X 팩트체크',
+                    value: 'WED_EVENING_ANOMALY',
+                    label: '18:00 · 정량 이상 감지 리포트',
                   },
                 ],
               },
@@ -1431,7 +1554,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
       {editorModalTab && selectedJob && editManifest && (
         <div
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setEditorModalTab(null)}
+          onClick={handleCloseEditorModal}
         >
           <div
             className="w-full max-w-5xl h-[90vh] max-h-[90vh] bg-slate-950 border border-cyan-500/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
@@ -1471,7 +1594,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
 
               <button
                 type="button"
-                onClick={() => setEditorModalTab(null)}
+                onClick={handleCloseEditorModal}
                 className="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700 flex items-center justify-center cursor-pointer text-sm font-bold"
                 aria-label="편집 모달 닫기"
               >
@@ -1607,10 +1730,157 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
                         />
                       </div>
 
+                      <div className="flex flex-col gap-2 p-2.5 rounded-lg bg-slate-900/70 border border-slate-700/70">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-[11px] font-semibold text-slate-300">
+                            멀티 하이라이트 키워드 (최대 4개 · 권장 2~3개)
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            {SHORTS_HIGHLIGHT_COLOR_PRESETS.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => setNewHighlightColor(preset.id)}
+                                title={preset.label}
+                                className={`w-4 h-4 rounded-full border-2 cursor-pointer transition-transform ${
+                                  newHighlightColor === preset.id
+                                    ? 'border-white scale-115'
+                                    : 'border-slate-700 opacity-75 hover:opacity-100'
+                                }`}
+                                style={{ backgroundColor: preset.hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            className="input-glow h-8 text-xs px-2.5 flex-1"
+                            placeholder="강조할 단어 입력 (예: 12.5%, 4주째)"
+                            value={newHighlightKeyword}
+                            onChange={(e) =>
+                              setNewHighlightKeyword(e.target.value)
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const kw = newHighlightKeyword.trim();
+                                if (!kw) return;
+                                setEditThumbnail((prev) => {
+                                  const existing = prev.highlights || [];
+                                  if (
+                                    existing.length >= 4 ||
+                                    existing.some(
+                                      (h) =>
+                                        h.keyword.toLowerCase() ===
+                                        kw.toLowerCase(),
+                                    )
+                                  ) {
+                                    return prev;
+                                  }
+                                  const next = [
+                                    ...existing,
+                                    { keyword: kw, color: newHighlightColor },
+                                  ];
+                                  return {
+                                    ...prev,
+                                    highlights: next,
+                                    highlightKeyword: next[0].keyword,
+                                  };
+                                });
+                                setNewHighlightKeyword('');
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const kw = newHighlightKeyword.trim();
+                              if (!kw) return;
+                              setEditThumbnail((prev) => {
+                                const existing = prev.highlights || [];
+                                if (
+                                  existing.length >= 4 ||
+                                  existing.some(
+                                    (h) =>
+                                      h.keyword.toLowerCase() ===
+                                      kw.toLowerCase(),
+                                  )
+                                ) {
+                                  return prev;
+                                }
+                                const next = [
+                                  ...existing,
+                                  { keyword: kw, color: newHighlightColor },
+                                ];
+                                return {
+                                  ...prev,
+                                  highlights: next,
+                                  highlightKeyword: next[0].keyword,
+                                };
+                              });
+                              setNewHighlightKeyword('');
+                            }}
+                            disabled={
+                              (editThumbnail.highlights || []).length >= 4
+                            }
+                            className="px-2.5 h-8 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 hover:bg-cyan-500/30 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                          >
+                            + 추가
+                          </button>
+                        </div>
+
+                        {(editThumbnail.highlights || []).length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {(editThumbnail.highlights || []).map(
+                              (item, idx) => {
+                                const swatch =
+                                  SHORTS_HIGHLIGHT_COLOR_PRESETS.find(
+                                    (p) => p.id === item.color,
+                                  ) || SHORTS_HIGHLIGHT_COLOR_PRESETS[0];
+                                return (
+                                  <span
+                                    key={`${item.keyword}-${idx}`}
+                                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 border border-slate-600"
+                                    style={{ color: swatch.hex }}
+                                  >
+                                    <span
+                                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                                      style={{ backgroundColor: swatch.hex }}
+                                    />
+                                    {item.keyword}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setEditThumbnail((prev) => {
+                                          const next = (
+                                            prev.highlights || []
+                                          ).filter((_, i) => i !== idx);
+                                          return {
+                                            ...prev,
+                                            highlights: next,
+                                            highlightKeyword:
+                                              next[0]?.keyword || '',
+                                          };
+                                        })
+                                      }
+                                      className="text-slate-400 hover:text-white cursor-pointer ml-0.5"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                );
+                              },
+                            )}
+                          </div>
+                        )}
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className="text-[11px] text-slate-400">
-                            강조 키워드 (노란색 하이라이트)
+                            단일 강조 키워드 (하위 호환 폴백)
                           </label>
                           <input
                             type="text"
@@ -2274,7 +2544,7 @@ export const AdminYoutubeShortsTab: React.FC<AdminYoutubeShortsTabProps> = ({
             <div className="px-5 py-3 border-t border-slate-800 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setEditorModalTab(null)}
+                onClick={handleCloseEditorModal}
                 className="px-3.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 cursor-pointer hover:bg-slate-700"
               >
                 닫기
