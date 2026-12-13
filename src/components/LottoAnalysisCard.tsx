@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import type { LottoAnalysis } from '../types';
 import { getBallStyle } from '../utils';
+import {
+  getAcKpiSummary,
+  getSumKpiSummary,
+  KPI_TONE_BADGE_CLASSES,
+} from '../utils/lottoKpiSummary';
 import { BallHoverTooltip } from './BallHoverTooltip';
 
 interface LottoAnalysisCardProps {
@@ -29,6 +34,8 @@ export function LottoAnalysisCard({
 
   const mainNumbers = numbers.slice(0, 6);
   const bonusNumber = numbers[6];
+  const sumSummary = getSumKpiSummary(analysis.sum);
+  const acSummary = getAcKpiSummary(analysis.ac);
 
   const isHighlighted = (num: number) => {
     if (hoveredNumbers === null) return true;
@@ -174,8 +181,15 @@ export function LottoAnalysisCard({
       {/* KPI Metrics Row */}
       <div className="mb-6 grid grid-cols-3 gap-2.5 sm:gap-3">
         <div className="rounded-2xl border border-glass-border bg-surface px-3 sm:px-4 py-3 sm:py-3.5">
-          <div className="text-[0.72rem] sm:text-xs font-medium text-dim whitespace-nowrap">
-            총합
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <span className="text-[0.72rem] sm:text-xs font-medium text-dim whitespace-nowrap">
+              총합
+            </span>
+            <span
+              className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.65rem] font-bold ${KPI_TONE_BADGE_CLASSES[sumSummary.tone]}`}
+            >
+              {sumSummary.label}
+            </span>
           </div>
           <div className="mt-1 font-display text-lg sm:text-xl font-extrabold text-main">
             {analysis.sum}
@@ -183,8 +197,15 @@ export function LottoAnalysisCard({
         </div>
 
         <div className="rounded-2xl border border-glass-border bg-surface px-3 sm:px-4 py-3 sm:py-3.5">
-          <div className="text-[0.72rem] sm:text-xs font-medium text-dim whitespace-nowrap">
-            AC값 (복잡도)
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <span className="text-[0.72rem] sm:text-xs font-medium text-dim whitespace-nowrap">
+              AC값 (복잡도)
+            </span>
+            <span
+              className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.65rem] font-bold ${KPI_TONE_BADGE_CLASSES[acSummary.tone]}`}
+            >
+              {acSummary.label}
+            </span>
           </div>
           <div className="mt-1 font-display text-lg sm:text-xl font-extrabold text-primary-cyan">
             {analysis.ac}
