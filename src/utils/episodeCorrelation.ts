@@ -114,9 +114,7 @@ export function buildCorrelationSeries(
     const bonusNumber =
       typeof ep.numbers[6] === 'number' ? ep.numbers[6] : null;
     const correlation =
-      i === 0
-        ? null
-        : analyzeEpisodePairCorrelation(ep, validSorted[i - 1]);
+      i === 0 ? null : analyzeEpisodePairCorrelation(ep, validSorted[i - 1]);
 
     const carryoverStreaks: Record<number, number> = {};
     for (const num of mainNumbers) {
@@ -178,9 +176,7 @@ export function buildCorrelationSeries(
     avgCarryover:
       episodeCount > 0 ? roundTo(totalCarryover / episodeCount, 2) : 0,
     carryoverHitRate:
-      episodeCount > 0
-        ? roundTo((carryoverHits / episodeCount) * 100, 1)
-        : 0,
+      episodeCount > 0 ? roundTo((carryoverHits / episodeCount) * 100, 1) : 0,
     avgNeighbor:
       episodeCount > 0 ? roundTo(totalNeighbor / episodeCount, 2) : 0,
     avgAbsSumDelta:

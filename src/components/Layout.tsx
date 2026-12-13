@@ -35,6 +35,7 @@ const MENU_GROUPS = [
     items: [
       { path: '/stats', label: '알고리즘 통계' },
       { path: '/analysis-charts', label: '당첨통계 차트' },
+      { path: '/anomaly-detection', label: '이상 감지' },
       { path: '/weather-patterns', label: '날씨·계절 패턴' },
     ],
   },

@@ -1,13 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
 import { exportWinningNumbersCsv } from '../../utils/statsUtils';
+import {
+  ANOMALY_TAG_META,
+  analyzeEpisodeAnomaly,
+  buildAnomalyReport,
+} from '../../utils/anomalyAnalysis';
+import type { EpisodeAnomalyResult } from '../../utils/anomalyAnalysis';
+import {
+  analyzeEpisodePairCorrelation,
+  buildCorrelationSeries,
+} from '../../utils/episodeCorrelation';
+import type { CorrelatedEpisodeItem } from '../../utils/episodeCorrelation';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
+import { EpisodeFlowMatrix } from '../../components/EpisodeFlowMatrix';
 import type { WinningNumber } from '../../types';
 import { SEO } from '../../components/SEO';
+
+const DISPLAY_COUNT_OPTIONS = [20, 50, 100] as const;
+type DisplayCount = (typeof DISPLAY_COUNT_OPTIONS)[number];
+type ViewMode = 'list' | 'flow';
 
 export function Search() {
   const { appendAuth, showAlert } = useApp();
@@ -22,6 +39,52 @@ export function Search() {
   const [selectedEpisode, setSelectedEpisode] = useState<WinningNumber | null>(
     null,
   );
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [displayCount, setDisplayCount] = useState<DisplayCount>(20);
+
+  const anomalyMap = useMemo(() => {
+    const map = new Map<number, EpisodeAnomalyResult>();
+    if (allWinningNumbers.length === 0) return map;
+    const report = buildAnomalyReport(allWinningNumbers);
+    for (const ep of report.episodes) {
+      map.set(ep.episode, ep);
+    }
+    return map;
+  }, [allWinningNumbers]);
+
+  const correlationSeries = useMemo(
+    () => buildCorrelationSeries(allWinningNumbers, displayCount),
+    [allWinningNumbers, displayCount],
+  );
+
+  const correlationMap = useMemo(() => {
+    const map = new Map<number, CorrelatedEpisodeItem>();
+    for (const item of correlationSeries.items) {
+      map.set(item.episode, item);
+    }
+    return map;
+  }, [correlationSeries.items]);
+
+  const selectedDiagnostics = useMemo(() => {
+    if (!selectedEpisode) return null;
+    const anomaly =
+      anomalyMap.get(selectedEpisode.episode) ??
+      analyzeEpisodeAnomaly(selectedEpisode);
+
+    // allWinningNumbers is sorted descending by episode
+    const prevEpisode = allWinningNumbers.find(
+      (wn) => wn.episode < selectedEpisode.episode,
+    );
+    const correlation = prevEpisode
+      ? analyzeEpisodePairCorrelation(selectedEpisode, prevEpisode)
+      : null;
+
+    return {
+      anomaly,
+      correlation,
+      prevEpisodeNumber: prevEpisode?.episode ?? null,
+    };
+  }, [selectedEpisode, anomalyMap, allWinningNumbers]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -213,53 +276,141 @@ export function Search() {
 
       {/* Episode List Bento Card */}
       <div className="bento-card overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-glass-border px-3.5 sm:px-6 py-4">
-          <h2 className="text-base font-bold text-main">
-            최근 20개 회차 당첨 내역
-          </h2>
-          <span className="text-xs text-dim">
-            회차를 탭하거나 클릭하면 심층 분석 모달이 열립니다
-          </span>
-        </div>
+        <div className="flex flex-col gap-3 border-b border-glass-border px-3.5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-base font-bold text-main">
+              최근 {displayCount}개 회차 당첨 내역
+            </h2>
+            <p className="mt-0.5 text-xs text-dim">
+              회차를 탭하거나 클릭하면 심층 분석 모달이 열립니다
+            </p>
+          </div>
 
-        <div className="divide-y divide-glass-border">
-          {loading ? (
-            <div className="py-16 text-center text-sm text-dim">
-              당첨 내역을 불러오고 있어요...
-            </div>
-          ) : allWinningNumbers.length === 0 ? (
-            <div className="py-16 text-center text-sm text-dim">
-              불러온 내역이 없습니다.
-            </div>
-          ) : (
-            allWinningNumbers.slice(0, 20).map((wn) => (
-              <div
-                key={wn.episode}
-                onClick={() => handleSelectEpisode(wn.episode)}
-                className="flex cursor-pointer flex-col justify-between gap-3 px-3.5 sm:px-6 py-4 transition-colors hover:bg-surface sm:flex-row sm:items-center"
+          <div className="flex flex-wrap items-center gap-2">
+            {/* View Mode Segmented Toggle */}
+            <div
+              role="tablist"
+              aria-label="당첨 내역 보기 모드"
+              className="inline-flex rounded-xl border border-glass-border bg-surface p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-card text-main shadow-xs'
+                    : 'text-muted hover:text-main'
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex shrink-0 whitespace-nowrap min-w-[84px] items-center justify-center rounded-xl bg-primary-cyan/10 px-3 py-1.5 font-display text-sm font-extrabold text-primary-cyan">
-                    제 {wn.episode}회
-                  </span>
-                  {wn.analysis && (
-                    <span className="text-xs text-dim">
-                      합계 {wn.analysis.sum} · 홀짝 {wn.analysis.odd}:
-                      {wn.analysis.even}
-                    </span>
-                  )}
-                </div>
+                목록 보기
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'flow'}
+                onClick={() => setViewMode('flow')}
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  viewMode === 'flow'
+                    ? 'bg-primary-cyan text-white shadow-xs'
+                    : 'text-muted hover:text-main'
+                }`}
+              >
+                회차 간 흐름 보기
+              </button>
+            </div>
 
-                <div className="flex items-center justify-between gap-4 sm:justify-end">
-                  <LottoBalls numbers={wn.numbers} disableTooltip />
-                  <span className="hidden shrink-0 whitespace-nowrap text-xs font-semibold text-muted sm:inline-block">
-                    상세 →
-                  </span>
-                </div>
-              </div>
-            ))
-          )}
+            {/* Display Count Selector */}
+            <div
+              role="group"
+              aria-label="표시 회차 수"
+              className="inline-flex rounded-xl border border-glass-border bg-surface p-0.5"
+            >
+              {DISPLAY_COUNT_OPTIONS.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => setDisplayCount(count)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums transition-colors ${
+                    displayCount === count
+                      ? 'bg-card text-primary-cyan shadow-xs'
+                      : 'text-muted hover:text-main'
+                  }`}
+                >
+                  {count}회
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+
+        {loading ? (
+          <div className="py-16 text-center text-sm text-dim">
+            당첨 내역을 불러오고 있어요...
+          </div>
+        ) : allWinningNumbers.length === 0 ? (
+          <div className="py-16 text-center text-sm text-dim">
+            불러온 내역이 없습니다.
+          </div>
+        ) : viewMode === 'flow' ? (
+          <EpisodeFlowMatrix
+            items={correlationSeries.items}
+            summary={correlationSeries.summary}
+            anomalyMap={anomalyMap}
+            onSelectEpisode={handleSelectEpisode}
+          />
+        ) : (
+          <div className="divide-y divide-glass-border">
+            {allWinningNumbers.slice(0, displayCount).map((wn) => {
+              const corrItem = correlationMap.get(wn.episode);
+              const overlapCount = corrItem?.correlation?.overlapCount ?? 0;
+              const anomaly = anomalyMap.get(wn.episode);
+
+              return (
+                <div
+                  key={wn.episode}
+                  onClick={() => handleSelectEpisode(wn.episode)}
+                  className="flex cursor-pointer flex-col justify-between gap-3 px-3.5 py-4 transition-colors hover:bg-surface sm:flex-row sm:items-center sm:px-6"
+                >
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                    <span className="inline-flex min-w-[84px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-primary-cyan/10 px-3 py-1.5 font-display text-sm font-extrabold text-primary-cyan">
+                      제 {wn.episode}회
+                    </span>
+                    {overlapCount > 0 && (
+                      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border border-primary-cyan/25 bg-primary-cyan/10 px-2 py-0.5 text-[11px] font-bold text-primary-cyan">
+                        이월 {overlapCount}
+                      </span>
+                    )}
+                    {anomaly && anomaly.severity === 'EXTREME' && (
+                      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
+                        심각 이상
+                      </span>
+                    )}
+                    {anomaly && anomaly.severity === 'CAUTION' && (
+                      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-300">
+                        주의
+                      </span>
+                    )}
+                    {wn.analysis && (
+                      <span className="text-xs text-dim">
+                        합계 {wn.analysis.sum} · 홀짝 {wn.analysis.odd}:
+                        {wn.analysis.even}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                    <LottoBalls numbers={wn.numbers} disableTooltip />
+                    <span className="hidden shrink-0 whitespace-nowrap text-xs font-semibold text-muted sm:inline-block">
+                      상세 →
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {selectedEpisode &&
@@ -270,7 +421,7 @@ export function Search() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[90vh] w-[95%] sm:w-[90%] max-w-[800px] flex-col overflow-hidden rounded-3xl border border-glass-border bg-modal shadow-2xl"
+              className="flex max-h-[90vh] w-[95%] max-w-[800px] flex-col overflow-hidden rounded-3xl border border-glass-border bg-modal shadow-2xl sm:w-[90%]"
             >
               <div className="flex items-center justify-between border-b border-glass-border px-6 py-4">
                 <div>
@@ -291,7 +442,120 @@ export function Search() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3.5 sm:p-6">
+              <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-3.5 sm:p-6">
+                {/* Pre-Episode Correlation & Anomaly Diagnostics Strip */}
+                {selectedDiagnostics && (
+                  <div className="rounded-2xl border border-glass-border bg-surface p-3.5 sm:p-4">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-main">
+                          전 회차 대비 상관관계 &amp; 이상 진단
+                        </span>
+                        {selectedDiagnostics.prevEpisodeNumber !== null && (
+                          <span className="text-[11px] text-dim">
+                            (vs 제 {selectedDiagnostics.prevEpisodeNumber}회)
+                          </span>
+                        )}
+                      </div>
+                      <Link
+                        to="/anomaly-detection"
+                        onClick={() => setSelectedEpisode(null)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-1 text-[11px] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
+                      >
+                        이상 감지 전체 분석 →
+                      </Link>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      {selectedDiagnostics.correlation ? (
+                        <>
+                          <span className="rounded-md border border-primary-cyan/30 bg-primary-cyan/10 px-2 py-0.5 font-bold text-primary-cyan">
+                            이월수:{' '}
+                            {selectedDiagnostics.correlation.carryoverNumbers
+                              .length > 0
+                              ? selectedDiagnostics.correlation.carryoverNumbers.join(
+                                  ', ',
+                                )
+                              : '없음'}
+                          </span>
+
+                          {selectedDiagnostics.correlation.bonusCarryoverNumbers
+                            .length > 0 && (
+                            <span className="rounded-md border border-purple-500/30 bg-purple-500/15 px-2 py-0.5 font-bold text-purple-600 dark:text-purple-300">
+                              보너스 이월:{' '}
+                              {selectedDiagnostics.correlation.bonusCarryoverNumbers.join(
+                                ', ',
+                              )}
+                            </span>
+                          )}
+
+                          <span className="rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-bold text-amber-600 dark:text-amber-300">
+                            이웃수 (±1):{' '}
+                            {selectedDiagnostics.correlation.neighborNumbers
+                              .length > 0
+                              ? selectedDiagnostics.correlation.neighborNumbers.join(
+                                  ', ',
+                                )
+                              : '없음'}
+                          </span>
+
+                          <span
+                            className={`rounded-md border px-2 py-0.5 font-bold tabular-nums ${
+                              selectedDiagnostics.correlation.sumDelta > 0
+                                ? 'border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-300'
+                                : selectedDiagnostics.correlation.sumDelta < 0
+                                  ? 'border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-300'
+                                  : 'border-glass-border bg-card text-dim'
+                            }`}
+                          >
+                            Δ합계{' '}
+                            {selectedDiagnostics.correlation.sumDelta > 0
+                              ? `+${selectedDiagnostics.correlation.sumDelta}`
+                              : selectedDiagnostics.correlation.sumDelta}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="rounded-md border border-glass-border bg-card px-2 py-0.5 font-medium text-dim">
+                          비교할 직전 회차 없음
+                        </span>
+                      )}
+
+                      <span className="mx-0.5 hidden h-3.5 w-px bg-glass-border sm:inline-block" />
+
+                      {selectedDiagnostics.anomaly.severity === 'EXTREME' ? (
+                        <span className="rounded-md border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 font-bold text-rose-600 dark:text-rose-300">
+                          심각 이상 ({selectedDiagnostics.anomaly.anomalyScore}
+                          점)
+                        </span>
+                      ) : selectedDiagnostics.anomaly.severity === 'CAUTION' ? (
+                        <span className="rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-bold text-amber-600 dark:text-amber-300">
+                          주의 ({selectedDiagnostics.anomaly.anomalyScore}점)
+                        </span>
+                      ) : (
+                        <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-600 dark:text-emerald-300">
+                          정상 범위 ({selectedDiagnostics.anomaly.anomalyScore}
+                          점)
+                        </span>
+                      )}
+
+                      {selectedDiagnostics.anomaly.tags.map((tagCode) => {
+                        const meta = ANOMALY_TAG_META[tagCode];
+                        const detail =
+                          selectedDiagnostics.anomaly.tagDetails[tagCode];
+                        return (
+                          <span
+                            key={tagCode}
+                            className={`rounded-md border px-2 py-0.5 font-bold ${meta.badgeClass}`}
+                          >
+                            {meta.shortLabel}
+                            {detail ? ` (${detail})` : ''}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <LottoAnalysisCard
                   numbers={selectedEpisode.numbers}
                   analysis={selectedEpisode.analysis}

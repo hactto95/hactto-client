@@ -578,8 +578,11 @@ export function buildAnomalyReport(
   const anomalyEpisodesAsc = episodes.filter((ep) => ep.isAnomaly);
   const anomalyEpisodes = anomalyEpisodesAsc.slice().reverse();
   const anomalyCount = anomalyEpisodesAsc.length;
-  const cautionCount = episodes.filter((ep) => ep.severity === 'CAUTION').length;
-  const baseRate = totalEpisodes > 0 ? roundTo(anomalyCount / totalEpisodes, 4) : 0;
+  const cautionCount = episodes.filter(
+    (ep) => ep.severity === 'CAUTION',
+  ).length;
+  const baseRate =
+    totalEpisodes > 0 ? roundTo(anomalyCount / totalEpisodes, 4) : 0;
   const latestEpisode = totalEpisodes > 0 ? episodes[totalEpisodes - 1] : null;
 
   // Cycle statistics
