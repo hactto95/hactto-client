@@ -1,39 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../utils';
 import { trackFunnelEvent } from '../../utils/funnel';
 import { issueGuestTrialToken } from '../../utils/guestTrial';
+import {
+  getAcKpiSummary,
+  getOddEvenKpiSummary,
+  getSumKpiSummary,
+  KPI_TONE_BADGE_CLASSES,
+  KPI_TONE_DOT_CLASSES,
+  LOTTO_KPI_THRESHOLDS,
+} from '../../utils/lottoKpiSummary';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
+import { NextDrawCountdownBadge } from '../../components/NextDrawCountdownBadge';
 import type { WinningNumber } from '../../types';
 import { SEO } from '../../components/SEO';
-
-function formatNextDrawCountdown(): string {
-  const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-  const nowKst = new Date(Date.now() + KST_OFFSET_MS);
-  const day = nowKst.getUTCDay(); // 0=Sun ... 6=Sat
-  const daysUntilSat = (6 - day + 7) % 7;
-
-  const targetKst = new Date(nowKst.getTime());
-  targetKst.setUTCDate(nowKst.getUTCDate() + daysUntilSat);
-  targetKst.setUTCHours(20, 35, 0, 0);
-
-  if (targetKst.getTime() <= nowKst.getTime()) {
-    targetKst.setUTCDate(targetKst.getUTCDate() + 7);
-  }
-
-  const diffMs = targetKst.getTime() - nowKst.getTime();
-  const totalMinutes = Math.floor(diffMs / 60000);
-  const d = Math.floor(totalMinutes / (60 * 24));
-  const h = Math.floor((totalMinutes % (60 * 24)) / 60);
-  const m = totalMinutes % 60;
-
-  if (d > 0) return `다음 추첨 D-${d} · ${h}시간 ${m}분`;
-  if (h > 0) return `오늘 추첨까지 ${h}시간 ${m}분`;
-  return `추첨 임박 · ${m}분 남음`;
-}
 
 export function Home() {
   const { appendAuth, showAlert } = useApp();
@@ -42,18 +26,20 @@ export function Home() {
   const [latestWinningNumber, setLatestWinningNumber] =
     useState<WinningNumber | null>(null);
   const [loading, setLoading] = useState(true);
-  const [countdownLabel, setCountdownLabel] = useState(() =>
-    formatNextDrawCountdown(),
-  );
+  const [retryKey, setRetryKey] = useState(0);
+  const [copiedNumbers, setCopiedNumbers] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setCountdownLabel(formatNextDrawCountdown());
-    }, 60000);
-    return () => window.clearInterval(timer);
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchLatestWinningNumber = async () => {
       try {
         const res = await fetch(
@@ -61,19 +47,64 @@ export function Home() {
         );
         if (!res.ok) throw new Error('최근 당첨번호를 가져오지 못했습니다.');
         const data = await res.json();
-        setLatestWinningNumber((data.data || data) as WinningNumber);
+        if (!cancelled) {
+          setLatestWinningNumber((data.data || data) as WinningNumber);
+        }
       } catch (err) {
-        const error = err as Error;
-        showAlert('error', error.message);
+        if (!cancelled) {
+          const error = err as Error;
+          showAlert('error', error.message);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchLatestWinningNumber();
-  }, [appendAuth, showAlert]);
+    return () => {
+      cancelled = true;
+    };
+  }, [appendAuth, showAlert, retryKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setRetryKey((prev) => prev + 1);
+  };
+
+  const handleCopyWinningNumbers = async () => {
+    if (!latestWinningNumber?.numbers?.length) return;
+    const mainNums = latestWinningNumber.numbers.slice(0, 6);
+    const bonusNum = latestWinningNumber.numbers[6];
+    const formatted =
+      bonusNum !== undefined
+        ? `제 ${latestWinningNumber.episode}회 당첨번호: ${mainNums.join(', ')} + 보너스 ${bonusNum}`
+        : `제 ${latestWinningNumber.episode}회 당첨번호: ${mainNums.join(', ')}`;
+
+    try {
+      await navigator.clipboard.writeText(formatted);
+      setCopiedNumbers(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedNumbers(false);
+      }, 2000);
+    } catch {
+      showAlert('error', '클립보드 복사에 실패했습니다.');
+    }
+  };
 
   const analysis = latestWinningNumber?.analysis;
+  const sumSummary =
+    analysis?.sum !== undefined ? getSumKpiSummary(analysis.sum) : null;
+  const acSummary =
+    analysis?.ac !== undefined ? getAcKpiSummary(analysis.ac) : null;
+  const oddEvenSummary =
+    analysis !== undefined && analysis !== null
+      ? getOddEvenKpiSummary(analysis.odd, analysis.even)
+      : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,10 +131,13 @@ export function Home() {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/generate')}
-            className="btn-submit shrink-0 whitespace-nowrap cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold"
+            onClick={() => {
+              trackFunnelEvent('home_cta_click', { target: '/draw' });
+              navigate('/draw');
+            }}
+            className="btn-outline shrink-0 whitespace-nowrap cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold"
           >
-            AI 예측번호 생성 →
+            3D 가상 추첨기 →
           </button>
         </div>
       </div>
@@ -169,10 +203,7 @@ export function Home() {
                       공식 추첨 결과
                     </span>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-primary-purple/25 bg-primary-purple/10 px-2.5 py-1 text-xs font-bold text-primary-purple">
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary-purple animate-pulse" />
-                    {countdownLabel}
-                  </span>
+                  <NextDrawCountdownBadge />
                 </div>
 
                 <h2 className="mt-4 text-lg font-bold text-main sm:text-xl">
@@ -189,13 +220,64 @@ export function Home() {
                   번호를 탭하거나 마우스를 올리면 출현 순위와 현재
                   온도(HOT/WARM/COLD)를 확인할 수 있습니다.
                 </span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/locations')}
-                  className="cursor-pointer border-none bg-transparent p-0 font-semibold text-primary-cyan hover:underline"
-                >
-                  이번 회차 1·2등 배출점 지도 보기 →
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyWinningNumbers}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-glass-border bg-surface px-2.5 py-1 text-xs font-semibold text-muted transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan"
+                  >
+                    {copiedNumbers ? (
+                      <>
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <span>복사됨</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect
+                            x="9"
+                            y="9"
+                            width="13"
+                            height="13"
+                            rx="2"
+                            ry="2"
+                          />
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                        </svg>
+                        <span>당첨번호 복사</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/locations')}
+                    className="cursor-pointer border-none bg-transparent p-0 font-semibold text-primary-cyan hover:underline"
+                  >
+                    이번 회차 1·2등 배출점 지도 보기 →
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -206,9 +288,17 @@ export function Home() {
                   <span className="text-xs font-semibold text-muted whitespace-nowrap">
                     6개 번호 총합
                   </span>
-                  <span className="shrink-0 whitespace-nowrap rounded-lg bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
-                    합계 지표
-                  </span>
+                  {sumSummary ? (
+                    <span
+                      className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-[0.7rem] font-bold ${KPI_TONE_BADGE_CLASSES[sumSummary.tone]}`}
+                    >
+                      {sumSummary.label}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 whitespace-nowrap rounded-lg bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
+                      합계 지표
+                    </span>
+                  )}
                 </div>
                 <div className="mt-3 flex items-baseline gap-2">
                   <span className="font-display text-3xl font-extrabold text-main">
@@ -218,6 +308,33 @@ export function Home() {
                     (끝자리 합 {analysis?.sumLastDigits ?? '-'})
                   </span>
                 </div>
+                {sumSummary && (
+                  <div className="mt-3">
+                    <div
+                      className="relative h-1.5 w-full rounded-full bg-surface-hover"
+                      aria-label={`총합 ${analysis?.sum}, 적정 구간 ${LOTTO_KPI_THRESHOLDS.sum.lowMax + 1}~${LOTTO_KPI_THRESHOLDS.sum.highMin - 1}`}
+                    >
+                      <div
+                        className="absolute top-0 h-full rounded-full bg-emerald-500/25"
+                        style={{
+                          left: `${sumSummary.normalStartPct}%`,
+                          width: `${sumSummary.normalWidthPct}%`,
+                        }}
+                      />
+                      <span
+                        className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card ${KPI_TONE_DOT_CLASSES[sumSummary.tone]}`}
+                        style={{ left: `${sumSummary.positionPct}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-dim">
+                      <span>평균 {LOTTO_KPI_THRESHOLDS.sum.mean}</span>
+                      <span>
+                        적정 {LOTTO_KPI_THRESHOLDS.sum.lowMax + 1}~
+                        {LOTTO_KPI_THRESHOLDS.sum.highMin - 1}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="bento-card flex flex-col justify-between p-5">
@@ -229,18 +346,36 @@ export function Home() {
                     패턴 지표
                   </span>
                 </div>
-                <div className="mt-3 flex items-baseline justify-between">
-                  <div>
-                    <span className="text-xs text-dim">AC값 </span>
-                    <span className="font-display text-2xl font-extrabold text-main">
-                      {analysis?.ac ?? '-'}
-                    </span>
+                <div className="mt-3 flex items-end justify-between gap-2">
+                  <div className="flex flex-col gap-1">
+                    <div>
+                      <span className="text-xs text-dim">AC값 </span>
+                      <span className="font-display text-2xl font-extrabold text-main">
+                        {analysis?.ac ?? '-'}
+                      </span>
+                    </div>
+                    {acSummary && (
+                      <span
+                        className={`inline-flex w-fit whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.68rem] font-bold ${KPI_TONE_BADGE_CLASSES[acSummary.tone]}`}
+                      >
+                        {acSummary.label}
+                      </span>
+                    )}
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs text-dim">홀짝 </span>
-                    <span className="font-display text-lg font-bold text-primary-cyan">
-                      {analysis ? `${analysis.odd} : ${analysis.even}` : '-'}
-                    </span>
+                  <div className="flex flex-col items-end gap-1 text-right">
+                    <div>
+                      <span className="text-xs text-dim">홀짝 </span>
+                      <span className="font-display text-lg font-bold text-primary-cyan">
+                        {analysis ? `${analysis.odd} : ${analysis.even}` : '-'}
+                      </span>
+                    </div>
+                    {oddEvenSummary && (
+                      <span
+                        className={`inline-flex w-fit whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.68rem] font-bold ${KPI_TONE_BADGE_CLASSES[oddEvenSummary.tone]}`}
+                      >
+                        {oddEvenSummary.label}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -319,8 +454,17 @@ export function Home() {
           />
         </>
       ) : (
-        <div className="bento-card py-16 text-center text-dim">
-          최근 당첨 번호 정보가 없습니다.
+        <div className="bento-card flex flex-col items-center justify-center gap-3 py-16 text-center text-dim">
+          <p className="m-0 text-sm">
+            최근 당첨 번호 정보를 불러오지 못했습니다.
+          </p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="btn-outline cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold"
+          >
+            다시 불러오기
+          </button>
         </div>
       )}
 
@@ -400,9 +544,9 @@ export function Home() {
         </Link>
 
         <Link
-          to="/generate"
+          to="/analyze"
           onClick={() =>
-            trackFunnelEvent('home_cta_click', { target: '/generate' })
+            trackFunnelEvent('home_cta_click', { target: '/analyze' })
           }
           className="bento-card-interactive flex cursor-pointer flex-col justify-between p-6 no-underline"
         >
@@ -422,15 +566,15 @@ export function Home() {
               </svg>
             </div>
             <h3 className="text-base font-bold text-main">
-              맞춤형 예측번호 분석기
+              내 번호 패턴 정밀 분석
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
-              AI 가중치 커스텀 조합 생성부터 내가 고른 6개 번호의 정밀
-              시뮬레이션까지 즉시 실행하세요.
+              직접 고른 6개 번호의 총합·AC값·홀짝비와 역대 1등 당첨 패턴
+              유사도를 즉시 진단해보세요.
             </p>
           </div>
           <span className="mt-4 text-xs font-bold text-emerald-500">
-            번호 생성 및 분석 →
+            패턴 분석 보러가기 →
           </span>
         </Link>
       </div>
