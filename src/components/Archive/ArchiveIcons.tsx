@@ -541,6 +541,22 @@ export const CrownIcon: React.FC<IconProps> = ({
   </svg>
 );
 
+export const UltraBadgeIcon: React.FC<IconProps> = ({
+  className = '',
+  size = 12,
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M12 1.8l2.55 6.45L21 10.8l-6.45 2.55L12 19.8l-2.55-6.45L3 10.8l6.45-2.55L12 1.8zm7.2 13.7l1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1 1.1-2.4z" />
+  </svg>
+);
+
 export const LinkIcon: React.FC<IconProps> = ({
   className = '',
   size = 13,

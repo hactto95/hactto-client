@@ -16,6 +16,7 @@ import { CustomSelect } from '../../components/CustomSelect';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
 import { PremiumInsightCard } from '../../components/PremiumInsightCard';
+import { getAlgorithmTier } from '../../utils';
 import { PremiumSlipAnalysisSection } from '../../components/PremiumSlipAnalysisModal';
 import {
   CustomFolderSidebar,
@@ -58,6 +59,7 @@ import {
   getFolderPathLabel,
   getItemAlgorithmKey,
   getItemRankKey,
+  isArchiveItemUltraPremium,
   normalizeComboKey,
   type ArchiveFolder,
   type ArchiveFolderColor,
@@ -1383,6 +1385,7 @@ export function History() {
                     <ArchiveBadge
                       itemType={detailTarget.itemType}
                       isPremium={detailTarget.isPremium}
+                      isUltraPremium={isArchiveItemUltraPremium(detailTarget)}
                       isScanned={detailTarget.isScanned}
                     />
                     <h3 className="m-0 text-base sm:text-lg font-bold text-main truncate">
@@ -1521,6 +1524,7 @@ export function History() {
                           algorithmName={
                             detailData.algorithmName || detailData.algorithm
                           }
+                          tier={getAlgorithmTier(detailData.algorithm)}
                         />
                       )}
                       {detailData.analysis && (

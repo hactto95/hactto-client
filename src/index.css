@@ -1508,6 +1508,159 @@ body {
   transition: var(--transition-smooth);
 }
 
+/* ============================================================================
+   U · PREMIUM — Subtle Metallic Silver + Vivid Animated Iridescent Rainbow
+   ============================================================================ */
+@keyframes ultraSilverRainbow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes ultraSilverSheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%,
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+.ultra-premium-badge {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      115deg,
+      rgba(226, 232, 240, 0.92) 0%,
+      rgba(248, 250, 252, 0.96) 18%,
+      rgba(186, 230, 253, 0.92) 32%,
+      rgba(233, 213, 255, 0.94) 46%,
+      rgba(254, 205, 211, 0.92) 60%,
+      rgba(254, 240, 138, 0.9) 74%,
+      rgba(167, 243, 208, 0.92) 86%,
+      rgba(226, 232, 240, 0.94) 100%
+    );
+  background-size: 260% 260%;
+  animation: ultraSilverRainbow 4.5s ease-in-out infinite;
+  color: #1e293b;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  box-shadow:
+    0 0 12px rgba(167, 139, 250, 0.25),
+    0 1px 4px rgba(15, 23, 42, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.dark .ultra-premium-badge,
+[data-theme='dark'] .ultra-premium-badge {
+  background:
+    linear-gradient(
+      115deg,
+      rgba(148, 163, 184, 0.28) 0%,
+      rgba(241, 245, 249, 0.36) 18%,
+      rgba(56, 189, 248, 0.34) 32%,
+      rgba(192, 132, 252, 0.36) 46%,
+      rgba(251, 113, 133, 0.34) 60%,
+      rgba(250, 204, 21, 0.3) 74%,
+      rgba(52, 211, 153, 0.34) 86%,
+      rgba(203, 213, 225, 0.32) 100%
+    );
+  background-size: 260% 260%;
+  color: #f8fafc;
+  border: 1px solid rgba(226, 232, 240, 0.55);
+  box-shadow:
+    0 0 14px rgba(192, 132, 252, 0.32),
+    0 0 6px rgba(56, 189, 248, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  text-shadow: 0 1px 4px rgba(15, 23, 42, 0.55);
+}
+
+.ultra-premium-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: ultraSilverSheen 3.6s ease-in-out infinite;
+}
+
+.ultra-premium-badge-circle {
+  background: linear-gradient(
+    135deg,
+    rgba(226, 232, 240, 0.38) 0%,
+    rgba(125, 211, 252, 0.36) 28%,
+    rgba(216, 180, 254, 0.38) 54%,
+    rgba(253, 164, 175, 0.35) 78%,
+    rgba(167, 243, 208, 0.38) 100%
+  );
+  background-size: 240% 240%;
+  animation: ultraSilverRainbow 4.5s ease-in-out infinite;
+  border: 1px solid rgba(203, 213, 225, 0.72);
+  color: #475569;
+  box-shadow: 0 0 8px rgba(192, 132, 252, 0.25);
+}
+
+.dark .ultra-premium-badge-circle,
+[data-theme='dark'] .ultra-premium-badge-circle {
+  color: #f1f5f9;
+  border-color: rgba(226, 232, 240, 0.55);
+}
+
+.ultra-premium-card {
+  position: relative;
+  border: 1px solid rgba(203, 213, 225, 0.52);
+  background: linear-gradient(
+    135deg,
+    rgba(226, 232, 240, 0.14) 0%,
+    rgba(125, 211, 252, 0.08) 28%,
+    rgba(216, 180, 254, 0.1) 56%,
+    rgba(253, 164, 175, 0.08) 80%,
+    rgba(167, 243, 208, 0.1) 100%
+  );
+  background-size: 220% 220%;
+  animation: ultraSilverRainbow 8s ease-in-out infinite;
+  box-shadow:
+    0 8px 28px rgba(148, 163, 184, 0.14),
+    0 0 18px rgba(192, 132, 252, 0.12);
+}
+
+.ultra-premium-progress {
+  background: linear-gradient(
+    90deg,
+    #cbd5e1 0%,
+    #38bdf8 25%,
+    #c084fc 52%,
+    #fb7185 78%,
+    #34d399 100%
+  );
+  background-size: 220% 100%;
+  animation: ultraSilverRainbow 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ultra-premium-badge,
+  .ultra-premium-badge::after,
+  .ultra-premium-badge-circle,
+  .ultra-premium-card,
+  .ultra-premium-progress {
+    animation: none !important;
+  }
+}
+
 .attachment-card:hover {
   transform: translateY(-1px);
 }

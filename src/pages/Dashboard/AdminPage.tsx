@@ -242,7 +242,7 @@ function AdminDashboardContent() {
       type: string;
       name?: string;
       complexity: number;
-      tier?: 'STANDARD' | 'PREMIUM';
+      tier?: 'STANDARD' | 'PREMIUM' | 'ULTRA_PREMIUM';
       description?: string;
     }[]
   >([]);
@@ -253,7 +253,9 @@ function AdminDashboardContent() {
   const [editingAlgoType, setEditingAlgoType] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editComplexity, setEditComplexity] = useState(1);
-  const [editTier, setEditTier] = useState<'STANDARD' | 'PREMIUM'>('STANDARD');
+  const [editTier, setEditTier] = useState<
+    'STANDARD' | 'PREMIUM' | 'ULTRA_PREMIUM'
+  >('STANDARD');
   const [editDescription, setEditDescription] = useState('');
 
   // System Tab States
@@ -740,7 +742,7 @@ function AdminDashboardContent() {
     updates: {
       name?: string;
       complexity?: number;
-      tier?: 'STANDARD' | 'PREMIUM';
+      tier?: 'STANDARD' | 'PREMIUM' | 'ULTRA_PREMIUM';
       description?: string;
     },
   ) => {
@@ -1142,12 +1144,18 @@ function AdminDashboardContent() {
                                 value={editTier}
                                 onChange={(e) =>
                                   setEditTier(
-                                    e.target.value as 'STANDARD' | 'PREMIUM',
+                                    e.target.value as
+                                      | 'STANDARD'
+                                      | 'PREMIUM'
+                                      | 'ULTRA_PREMIUM',
                                   )
                                 }
                               >
                                 <option value="STANDARD">STANDARD</option>
                                 <option value="PREMIUM">PREMIUM</option>
+                                <option value="ULTRA_PREMIUM">
+                                  U · PREMIUM
+                                </option>
                               </select>
                             </div>
 
@@ -1191,9 +1199,13 @@ function AdminDashboardContent() {
                         </div>
                       );
                     } else {
+                      const isUltra =
+                        algo.tier === 'ULTRA_PREMIUM' ||
+                        algo.type.endsWith('_ULTRA_PREMIUM');
                       const isPrem =
-                        algo.tier === 'PREMIUM' ||
-                        algo.type.endsWith('_PREMIUM');
+                        !isUltra &&
+                        (algo.tier === 'PREMIUM' ||
+                          algo.type.endsWith('_PREMIUM'));
                       return (
                         <div
                           key={algo.type}
@@ -1202,6 +1214,23 @@ function AdminDashboardContent() {
                           <div className="flex justify-between items-center">
                             <div className="flex flex-col items-start gap-0.5">
                               <span className="text-[0.88rem] font-bold text-main flex items-center gap-1.5 flex-wrap">
+                                {isUltra && (
+                                  <span className="ultra-premium-badge inline-flex items-center justify-center gap-1 px-2 py-1 rounded-full text-[0.62rem] font-extrabold leading-none">
+                                    <svg
+                                      width="10"
+                                      height="10"
+                                      viewBox="0 0 24 24"
+                                      fill="currentColor"
+                                      className="shrink-0"
+                                      aria-hidden="true"
+                                    >
+                                      <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z" />
+                                    </svg>
+                                    <span className="leading-none translate-y-[0.5px]">
+                                      U · PREMIUM
+                                    </span>
+                                  </span>
+                                )}
                                 {isPrem && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[0.62rem] font-extrabold bg-amber-500/20 text-amber-400 border border-amber-400/40">
                                     <svg

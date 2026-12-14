@@ -1,5 +1,5 @@
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:3000/hactto/v1';
+  import.meta.env?.VITE_API_URL || 'http://localhost:3000/hactto/v1';
 
 export const ALGORITHM_NAMES: Record<string, string> = {
   MIN_COUNT: '자리별 냉번호',
@@ -13,6 +13,10 @@ export const ALGORITHM_NAMES: Record<string, string> = {
   EVOLUTIONARY_PREMIUM: '핵또 다목적 진화·담금질(GA-SA) 최적화 알고리즘',
   MCMC_PREMIUM: '핵또 MCMC 해밀토니안 에너지 샘플링 알고리즘',
   ENSEMBLE_PREMIUM: '핵또 마스터 앙상블(Borda-MCMC) 통합 알고리즘',
+  ANOMALY_REGIME_ULTRA_PREMIUM:
+    '핵또 이상 감지 상태 적응형(Anomaly Regime) 알고리즘',
+  TEMPORAL_RESONANCE_ULTRA_PREMIUM:
+    '핵또 시계열 위상·이월 공명(Temporal Resonance) 알고리즘',
 };
 
 export const PREMIUM_METRIC_LABELS: Record<
@@ -234,17 +238,133 @@ export const PREMIUM_METRIC_LABELS: Record<
     guide:
       '값이 낮을수록(음수가 클수록) 합의도와 내부 연결성이 모두 우수한 상태입니다.',
   },
+  // U · PREMIUM (이상 감지 상태 적응형) 지표
+  regimeCode: {
+    label: '국면 판별 코드',
+    unit: '',
+    description:
+      '마르코프 전이와 이변 미출현 갭 위험률(Hazard)을 종합해 판별한 현재 회차 국면입니다. (0: 정상 회귀, 1: 균형 주의, 2: 이변 경계)',
+    guide:
+      '국면에 따라 7종 이상 패턴 소프트 페널티 강도가 자동 조절됩니다. (통계 탐색 참고 지표)',
+  },
+  currentAnomalyGap: {
+    label: '이변 미출현 경과 갭',
+    unit: '회',
+    description:
+      '직전 공식 이상(Anomaly) 회차 이후 정상 회차가 연속된 경과 회차 수입니다.',
+    guide:
+      '갭이 길어질수록 과거 이력 기준 이변 위험률(Hazard) 구간이 상위 구간으로 이동합니다.',
+  },
+  anomalyHazardRate: {
+    label: '현재 구간 이변 위험률',
+    unit: '%',
+    description:
+      '현재 이변 미출현 갭 구간에서 역대 다음 회차가 이상 회차로 관측된 조건부 경험 비율입니다.',
+    guide: '전체 기준율 대비 높을수록 경계 패턴 가중치를 유연하게 반영합니다.',
+  },
+  markovAnomalyProb: {
+    label: '마르코프 전이 확률',
+    unit: '%',
+    description:
+      '직전 회차 상태(정상 또는 이변)에서 다음 회차가 이변 상태로 전이된 과거 경험 비율입니다.',
+    guide: '국면 판별 시 Hazard 위험률과 함께 보조 참고 신호로 활용됩니다.',
+  },
+  candidateCompositeZ: {
+    label: '조합 복합 Z-Score',
+    unit: 'σ',
+    description:
+      '합계·고저·홀짝·구간 집중도(HHI)·AC 4개 직교 그룹의 표준화 편차를 통합한 조합 이상도입니다.',
+    guide:
+      '정상 회귀 국면에서는 1.2σ 이하의 안정 분포 중심을, 이변 경계 국면에서는 1.1~1.9σ 경계 영역을 탐색합니다.',
+  },
+  softPenaltyMultiplier: {
+    label: '소프트 레짐 적합 가중',
+    unit: '%',
+    description:
+      '7종 이상 태그를 하드 배제하지 않고 연속 지수 감쇠(exp)로 환산한 현재 국면 적합도 비율입니다.',
+    guide:
+      '100%에 가까울수록 현재 판별된 국면의 목표 분포 특성에 잘 부합하는 조합입니다.',
+  },
+  // U · PREMIUM (시계열 위상·이월 공명형) 지표
+  avgOverdueRatio: {
+    label: '평균 생존 임계 비율',
+    unit: 'x',
+    description:
+      '선택된 6개 번호 각각의 현재 미출현 경과 회차를 역대 평균 출현 주기로 나눈 생존분석(Hazard) 비율 평균입니다.',
+    guide:
+      '1.0x 이상이면 역대 평균 출현 주기 이상 미출현 압력이 누적된 번호 비중이 높습니다.',
+  },
+  ewmaMomentumScore: {
+    label: '다중 시간창 모멘텀',
+    unit: '점',
+    description:
+      '최근 5·15·50회 지수가중 이동평균(EWMA)을 고정 가중치(0.5/0.3/0.2)로 결합한 출현 흐름 점수입니다.',
+    guide: '단기 급등과 중·장기 추세의 균형이 좋을수록 높은 점수를 기록합니다.',
+  },
+  carryoverCount: {
+    label: '직전 회차 이월수',
+    unit: '개',
+    description:
+      '직전 당첨번호 6개 중 이번 조합에 연속 이월(Carryover) 반영된 번호 개수입니다.',
+    guide:
+      '역대 로또 이월수 빈도가 가장 높은 0~2개 구간을 소프트하게 유지합니다.',
+  },
+  neighborCount: {
+    label: '직전 회차 이웃수 (±1)',
+    unit: '개',
+    description:
+      '직전 당첨번호와 ±1 차이를 이루는 인접 번호(이웃수)가 조합에 포함된 개수입니다.',
+    guide: '이월수와 함께 직전 회차→다음 회차 연속 파동 전이를 반영합니다.',
+  },
+  phaseResonanceScore: {
+    label: '시계열 위상 공명도',
+    unit: '점',
+    description:
+      '최근 120회차 출현 시계열에서 번호별 주요 래그(2~15회) 자기상관 주기성이 현재 회차와 맞물린 공명 점수입니다.',
+    guide:
+      '수치가 높을수록 과거 주기적 출현 위상과 일치하는 번호가 많이 포함되었습니다.',
+  },
 };
+
+export type AlgorithmTier = 'STANDARD' | 'PREMIUM' | 'ULTRA_PREMIUM';
+
+export const getAlgorithmTier = (
+  algo?: string | { type?: string; tier?: string } | null,
+): AlgorithmTier => {
+  if (!algo) return 'STANDARD';
+  if (typeof algo === 'string') {
+    if (algo.endsWith('_ULTRA_PREMIUM')) return 'ULTRA_PREMIUM';
+    if (algo.endsWith('_PREMIUM')) return 'PREMIUM';
+    return 'STANDARD';
+  }
+  if (
+    algo.tier === 'ULTRA_PREMIUM' ||
+    Boolean(algo.type && algo.type.endsWith('_ULTRA_PREMIUM'))
+  ) {
+    return 'ULTRA_PREMIUM';
+  }
+  if (
+    algo.tier === 'PREMIUM' ||
+    Boolean(algo.type && algo.type.endsWith('_PREMIUM'))
+  ) {
+    return 'PREMIUM';
+  }
+  return 'STANDARD';
+};
+
+export const isUltraPremiumAlgorithm = (
+  algo?: string | { type?: string; tier?: string } | null,
+): boolean => getAlgorithmTier(algo) === 'ULTRA_PREMIUM';
 
 export const isPremiumAlgorithm = (
   algo?: string | { type?: string; tier?: string } | null,
+): boolean => getAlgorithmTier(algo) === 'PREMIUM';
+
+export const isAnyPremiumAlgorithm = (
+  algo?: string | { type?: string; tier?: string } | null,
 ): boolean => {
-  if (!algo) return false;
-  if (typeof algo === 'string') return algo.endsWith('_PREMIUM');
-  return (
-    algo.tier === 'PREMIUM' ||
-    Boolean(algo.type && algo.type.endsWith('_PREMIUM'))
-  );
+  const tier = getAlgorithmTier(algo);
+  return tier === 'PREMIUM' || tier === 'ULTRA_PREMIUM';
 };
 
 export const parseAlgorithmName = (
@@ -305,6 +425,10 @@ export const getAlgorithmDescription = (type: any): string => {
       return '2수 상호정보·3수 시너지·분포 제약을 결합한 해밀토니안 에너지 볼츠만 분포에서 메트로폴리스-헤이스팅스 마르코프 체인으로 저에너지 조합을 샘플링하는 통계물리 알고리즘입니다.';
     case 'ENSEMBLE_PREMIUM':
       return '6대 프리미엄 수학 모델의 출력 분포를 보르다 합의(Borda Consensus) 사전분포로 융합한 뒤 2차 MCMC 에너지 정제로 최종 조합을 도출하는 최상위 플래그십 알고리즘입니다.';
+    case 'ANOMALY_REGIME_ULTRA_PREMIUM':
+      return '7종 이상 패턴·복합 Z-Score·마르코프 전이·이변 갭 위험률(Hazard)로 현재 회차 국면을 판별해 소프트 페널티와 프리미엄 연결 모델을 동적 결합하는 구독자 전용 초고도화 탐색 알고리즘입니다.';
+    case 'TEMPORAL_RESONANCE_ULTRA_PREMIUM':
+      return '번호별 생존분석(Hazard) 출현 임계 압력, 다중 시간창 모멘텀(EWMA 5/15/50회), 이월수·이웃수 전이행렬, 주기성 공명을 단일 시간축으로 결합한 구독자 전용 초고도화 탐색 알고리즘입니다.';
     default:
       return '정의되지 않은 알고리즘입니다.';
   }

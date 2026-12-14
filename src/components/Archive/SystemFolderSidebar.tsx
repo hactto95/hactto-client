@@ -12,6 +12,7 @@ import {
   FilterSlidersIcon,
   HashIcon,
   TrophyIcon,
+  UltraBadgeIcon,
 } from './ArchiveIcons';
 import { TruncatedTooltipText } from './TruncatedTooltipText';
 
@@ -88,7 +89,10 @@ export const SystemFolderSidebar: React.FC<SystemFolderSidebarProps> = ({
         .map(([key, val]) => ({ key, ...val }))
         .sort(
           (a, b) =>
-            Number(b.isPremium) - Number(a.isPremium) || b.count - a.count,
+            Number(b.key.endsWith('_ULTRA_PREMIUM')) -
+              Number(a.key.endsWith('_ULTRA_PREMIUM')) ||
+            Number(b.isPremium) - Number(a.isPremium) ||
+            b.count - a.count,
         ),
     };
   }, [items, filters.rank]);
@@ -349,13 +353,22 @@ export const SystemFolderSidebar: React.FC<SystemFolderSidebarProps> = ({
                     }`}
                   >
                     <span className="flex items-center gap-1.5 min-w-0 flex-1">
-                      {algo.isPremium && (
+                      {algo.key.endsWith('_ULTRA_PREMIUM') ? (
                         <span
-                          title="PREMIUM"
-                          className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-500 shrink-0"
+                          title="U · PREMIUM"
+                          className="ultra-premium-badge-circle inline-flex h-4 w-4 items-center justify-center rounded-full shrink-0"
                         >
-                          <CrownIcon size={9} />
+                          <UltraBadgeIcon size={10} />
                         </span>
+                      ) : (
+                        algo.isPremium && (
+                          <span
+                            title="PREMIUM"
+                            className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-500 shrink-0"
+                          >
+                            <CrownIcon size={9} />
+                          </span>
+                        )
                       )}
                       <TruncatedTooltipText
                         text={algo.label}

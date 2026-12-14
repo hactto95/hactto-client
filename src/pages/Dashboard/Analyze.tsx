@@ -132,15 +132,8 @@ export function Analyze() {
   ]);
 
   const [premiumAccess, setPremiumAccess] = useState<{
-    gateEnabled: boolean;
     isSubscriber: boolean;
-    monthlyUsed?: number;
-    monthlyRemaining?: number;
-    monthlyLimit?: number;
     slipAnalysisHon?: number;
-    freeTrialUsed: number;
-    freeTrialRemaining: number;
-    freeTrialTotal: number;
   } | null>(null);
 
   const [archiveItems, setArchiveItems] = useState<ArchiveItemSummary[]>([]);
@@ -347,24 +340,12 @@ export function Analyze() {
     [completedEntries],
   );
 
-  const totalPremiumCount =
-    premiumNewEntries.length + premiumUpgradeEntries.length;
-
   const isSubscriber = Boolean(premiumAccess?.isSubscriber);
   const requiredHon = isSubscriber
     ? 0
     : basicNewEntries.length * NORMAL_HON_COST +
       premiumNewEntries.length * slipAnalysisHonCost +
       premiumUpgradeEntries.length * PREMIUM_UPGRADE_HON_COST;
-
-  const monthlyRemainingCount =
-    premiumAccess?.monthlyRemaining ?? premiumAccess?.freeTrialRemaining ?? 0;
-  const monthlyLimitCount =
-    premiumAccess?.monthlyLimit ?? premiumAccess?.freeTrialTotal ?? 10;
-  const isMonthlyExceeded =
-    Boolean(premiumAccess?.gateEnabled) &&
-    !isSubscriber &&
-    totalPremiumCount > monthlyRemainingCount;
 
   const analyzeDisabledReason = useMemo(() => {
     if (completedEntries.length === 0) return null;
@@ -1092,23 +1073,6 @@ export function Analyze() {
                       : `${requiredHon} HON`}
                   </span>
                 </div>
-
-                {premiumAccess?.gateEnabled &&
-                  !isSubscriber &&
-                  totalPremiumCount > 0 && (
-                    <div className="flex justify-between text-xs pt-1">
-                      <span className="text-dim">
-                        이번 달 PREMIUM 잔여 한도
-                      </span>
-                      <span
-                        className={`font-bold tabular-nums ${
-                          isMonthlyExceeded ? 'text-error' : 'text-amber-500'
-                        }`}
-                      >
-                        {monthlyRemainingCount} / {monthlyLimitCount}회
-                      </span>
-                    </div>
-                  )}
               </div>
 
               <div className="flex gap-2.5">
@@ -1119,27 +1083,13 @@ export function Analyze() {
                 >
                   취소
                 </button>
-                {isMonthlyExceeded ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowConfirmModal(false);
-                      setPaymentModalHighlight('SUBSCRIPTION');
-                      setShowPaymentModal(true);
-                    }}
-                    className="btn-neon btn-cyan flex-1 py-2.5 text-sm cursor-pointer"
-                  >
-                    구독하고 무제한 이용
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handlePerformAnalysis}
-                    className="btn-neon btn-cyan flex-1 py-2.5 text-sm cursor-pointer"
-                  >
-                    분석 시작
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handlePerformAnalysis}
+                  className="btn-neon btn-cyan flex-1 py-2.5 text-sm cursor-pointer"
+                >
+                  분석 시작
+                </button>
               </div>
             </div>
           </div>,
