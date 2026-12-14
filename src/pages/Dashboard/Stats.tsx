@@ -5,7 +5,8 @@ import {
   API_BASE_URL,
   parseAlgorithmName,
   getBallStyle,
-  isAnyPremiumAlgorithm,
+  getAlgorithmTier,
+  type AlgorithmTier,
 } from '../../utils';
 import {
   type AlgorithmOverviewItem,
@@ -42,7 +43,8 @@ export function Stats() {
   const [overview, setOverview] = useState<AlgorithmOverviewItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Table sort state
+  // Table sort & tier filter state
+  const [tierFilter, setTierFilter] = useState<'ALL' | AlgorithmTier>('ALL');
   const [sortKey, setSortKey] = useState<StatsSortKey>('average');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -68,12 +70,21 @@ export function Stats() {
     [algorithmTypes],
   );
 
-  const isPremiumAlgo = useCallback(
-    (algoCode: string) =>
-      isAnyPremiumAlgorithm(
+  const getAlgoTier = useCallback(
+    (algoCode: string): AlgorithmTier => {
+      const overviewItem = overview.find((o) => o.algorithm === algoCode);
+      if (
+        overviewItem?.tier === 'ULTRA_PREMIUM' ||
+        overviewItem?.tier === 'PREMIUM' ||
+        overviewItem?.tier === 'STANDARD'
+      ) {
+        return overviewItem.tier;
+      }
+      return getAlgorithmTier(
         algorithmTypes.find((a) => a.type === algoCode) || algoCode,
-      ),
-    [algorithmTypes],
+      );
+    },
+    [algorithmTypes, overview],
   );
 
   // Prevent body scroll when modal is open
@@ -104,18 +115,29 @@ export function Stats() {
           fetch(appendAuth(`${API_BASE_URL}/Analysis/overview`)),
         ]);
 
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let loadedAlgos: any[] = [];
         if (algoRes.ok) {
           const d = await algoRes.json();
-          setAlgorithmTypes(d.data || d || []);
+          loadedAlgos = d.data || d || [];
+          setAlgorithmTypes(loadedAlgos);
         }
 
         let overviewList: AlgorithmOverviewItem[] = [];
         if (overviewRes.ok) {
           const d = await overviewRes.json();
           const rawList: AlgorithmOverviewItem[] = d.data || d || [];
-          overviewList = rawList.filter(
-            (item) => item.sampleCount > 0 && item.episodeCount > 0,
-          );
+          overviewList = rawList.filter((item) => {
+            const tier =
+              item.tier ||
+              getAlgorithmTier(
+                loadedAlgos.find((a) => a.type === item.algorithm) ||
+                  item.algorithm,
+              );
+            // Always show ULTRA_PREMIUM algorithms even before first draw evaluation (pending state)
+            if (tier === 'ULTRA_PREMIUM') return true;
+            return item.sampleCount > 0 && item.episodeCount > 0;
+          });
         } else {
           // Graceful fallback to legacy /Analysis/averages if overview is not yet deployed
           const avgRes = await fetch(
@@ -129,6 +151,10 @@ export function Stats() {
               .filter((item) => item.average > 0)
               .map((item) => ({
                 algorithm: item.algorithm,
+                tier: getAlgorithmTier(
+                  loadedAlgos.find((a) => a.type === item.algorithm) ||
+                    item.algorithm,
+                ),
                 average: item.average,
                 recentAverage: item.average,
                 momentum: 0,
@@ -143,10 +169,39 @@ export function Stats() {
           }
         }
 
+        // Ensure registered ULTRA_PREMIUM algorithms appear even if absent from overview payload
+        const existingCodes = new Set(overviewList.map((o) => o.algorithm));
+        for (const algo of loadedAlgos) {
+          const code = typeof algo === 'object' ? algo.type : algo;
+          if (
+            code &&
+            !existingCodes.has(code) &&
+            getAlgorithmTier(algo) === 'ULTRA_PREMIUM'
+          ) {
+            overviewList.push({
+              algorithm: code,
+              tier: 'ULTRA_PREMIUM',
+              average: 0,
+              recentAverage: 0,
+              momentum: 0,
+              stdDev: 0,
+              bestScore: 0,
+              worstScore: 0,
+              sampleCount: 0,
+              episodeCount: 0,
+              highScoreRate: 0,
+              sparkline: [],
+            });
+          }
+        }
+
         setOverview(overviewList);
-        if (overviewList.length > 0) {
+        const evaluatedList = overviewList.filter(
+          (item) => item.sampleCount > 0 && item.episodeCount > 0,
+        );
+        if (evaluatedList.length > 0) {
           setComparedAlgorithms(
-            overviewList.slice(0, 2).map((item) => item.algorithm),
+            evaluatedList.slice(0, 2).map((item) => item.algorithm),
           );
         }
       } catch (err) {
@@ -211,6 +266,14 @@ export function Stats() {
   };
 
   const toggleComparedAlgorithm = (algo: string) => {
+    const target = overview.find((item) => item.algorithm === algo);
+    if (target && (target.sampleCount === 0 || target.episodeCount === 0)) {
+      showAlert(
+        'error',
+        '해당 알고리즘은 다음 회차 추첨 평가 후 그래프 비교가 가능합니다.',
+      );
+      return;
+    }
     setComparedAlgorithms((prev) => {
       if (prev.includes(algo)) {
         if (prev.length === 1) return prev; // Keep at least 1 selected
@@ -275,18 +338,47 @@ export function Stats() {
     return map;
   }, [overview]);
 
-  // Default average-sorted list for quick selector panel
-  const selectorItems = useMemo(() => {
-    return [...overview].sort((a, b) => b.average - a.average);
-  }, [overview]);
+  const tierCounts = useMemo(() => {
+    const counts = {
+      ALL: overview.length,
+      STANDARD: 0,
+      PREMIUM: 0,
+      ULTRA_PREMIUM: 0,
+    };
+    for (const item of overview) {
+      const t = getAlgoTier(item.algorithm);
+      counts[t] += 1;
+    }
+    return counts;
+  }, [overview, getAlgoTier]);
 
-  // Sorted table rows
+  const filteredOverview = useMemo(() => {
+    if (tierFilter === 'ALL') return overview;
+    return overview.filter(
+      (item) => getAlgoTier(item.algorithm) === tierFilter,
+    );
+  }, [overview, tierFilter, getAlgoTier]);
+
+  // Default average-sorted list for quick selector panel (pending items at bottom)
+  const selectorItems = useMemo(() => {
+    return [...filteredOverview].sort((a, b) => {
+      const aPending = a.sampleCount === 0 || a.episodeCount === 0 ? 1 : 0;
+      const bPending = b.sampleCount === 0 || b.episodeCount === 0 ? 1 : 0;
+      if (aPending !== bPending) return aPending - bPending;
+      return b.average - a.average;
+    });
+  }, [filteredOverview]);
+
+  // Sorted table rows (keep pending items at bottom)
   const sortedOverview = useMemo(() => {
-    return [...overview].sort((a, b) => {
+    return [...filteredOverview].sort((a, b) => {
+      const aPending = a.sampleCount === 0 || a.episodeCount === 0 ? 1 : 0;
+      const bPending = b.sampleCount === 0 || b.episodeCount === 0 ? 1 : 0;
+      if (aPending !== bPending) return aPending - bPending;
       const diff = a[sortKey] - b[sortKey];
       return sortDir === 'desc' ? -diff : diff;
     });
-  }, [overview, sortKey, sortDir]);
+  }, [filteredOverview, sortKey, sortDir]);
 
   // Executive KPIs
   const kpis = useMemo(() => {
@@ -422,8 +514,45 @@ export function Stats() {
         kpis={kpis}
         algorithmCount={overview.length}
         getDisplayName={getDisplayName}
-        isPremiumAlgo={isPremiumAlgo}
+        getAlgoTier={getAlgoTier}
       />
+
+      {/* 2.5 Tier Filter Bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { id: 'ALL', label: '전체' },
+            { id: 'ULTRA_PREMIUM', label: 'U · PREMIUM' },
+            { id: 'PREMIUM', label: 'PREMIUM' },
+            { id: 'STANDARD', label: '일반' },
+          ] as const
+        ).map((tab) => {
+          const active = tierFilter === tab.id;
+          const isUltra = tab.id === 'ULTRA_PREMIUM';
+          const isPrem = tab.id === 'PREMIUM';
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setTierFilter(tab.id)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all ${
+                active
+                  ? isUltra
+                    ? 'ultra-premium-badge border-slate-300/70 shadow-sm'
+                    : isPrem
+                      ? 'border-amber-400/60 bg-amber-500/18 text-amber-500 shadow-xs'
+                      : 'border-primary-cyan/50 bg-primary-cyan/15 text-primary-cyan shadow-xs'
+                  : 'border-glass-border bg-surface text-muted hover:bg-surface-hover hover:text-main'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="font-mono text-[0.68rem] opacity-80 tabular-nums">
+                {tierCounts[tab.id]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* 3. Graph-First 2-Column Split Workspace (xl+: Left Chart / Right Selector; <xl: Slim Chip Bar above Chart) */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-stretch 2xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -436,7 +565,7 @@ export function Stats() {
             showMA5={showMA5}
             historyLoading={historyLoading}
             getDisplayName={getDisplayName}
-            isPremiumAlgo={isPremiumAlgo}
+            getAlgoTier={getAlgoTier}
             onChangePeriod={setHistoryPeriod}
             onToggleMA5={() => setShowMA5((prev) => !prev)}
             onToggleAlgorithm={toggleComparedAlgorithm}
@@ -449,7 +578,7 @@ export function Stats() {
             items={selectorItems}
             comparedAlgorithms={comparedAlgorithms}
             getDisplayName={getDisplayName}
-            isPremiumAlgo={isPremiumAlgo}
+            getAlgoTier={getAlgoTier}
             onToggleAlgorithm={toggleComparedAlgorithm}
             onApplyPreset={applyQuickPreset}
           />
@@ -463,7 +592,7 @@ export function Stats() {
         sortKey={sortKey}
         sortDir={sortDir}
         getDisplayName={getDisplayName}
-        isPremiumAlgo={isPremiumAlgo}
+        getAlgoTier={getAlgoTier}
         onSort={handleSort}
         onToggleAlgorithm={toggleComparedAlgorithm}
       />

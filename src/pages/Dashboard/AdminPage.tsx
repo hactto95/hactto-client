@@ -1224,7 +1224,7 @@ function AdminDashboardContent() {
                                       className="shrink-0"
                                       aria-hidden="true"
                                     >
-                                      <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z" />
+                                      <path d="M12 1.8l2.55 6.45L21 10.8l-6.45 2.55L12 19.8l-2.55-6.45L3 10.8l6.45-2.55L12 1.8zm7.2 13.7l1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1 1.1-2.4z" />
                                     </svg>
                                     <span className="leading-none translate-y-[0.5px]">
                                       U · PREMIUM

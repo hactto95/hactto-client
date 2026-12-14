@@ -3,7 +3,8 @@ import {
   type AlgorithmOverviewItem,
   CHART_SERIES_COLORS,
 } from '../../utils/statsUtils';
-import { CrownIcon } from '../Archive/ArchiveIcons';
+import { type AlgorithmTier } from '../../utils';
+import { CrownIcon, UltraBadgeIcon } from '../Archive/ArchiveIcons';
 import { MetricTooltip } from './MetricTooltip';
 
 export type StatsSortKey =
@@ -21,7 +22,7 @@ interface AlgorithmComparisonTableProps {
   sortKey: StatsSortKey;
   sortDir: 'asc' | 'desc';
   getDisplayName: (algoCode: string) => string;
-  isPremiumAlgo: (algoCode: string) => boolean;
+  getAlgoTier: (algoCode: string) => AlgorithmTier;
   onSort: (key: StatsSortKey) => void;
   onToggleAlgorithm: (algoCode: string) => void;
 }
@@ -90,7 +91,7 @@ export function AlgorithmComparisonTable({
   sortKey,
   sortDir,
   getDisplayName,
-  isPremiumAlgo,
+  getAlgoTier,
   onSort,
   onToggleAlgorithm,
 }: AlgorithmComparisonTableProps) {
@@ -206,6 +207,9 @@ export function AlgorithmComparisonTable({
               {rows.map((row, idx) => {
                 const selectedIdx = comparedAlgorithms.indexOf(row.algorithm);
                 const isSelected = selectedIdx !== -1;
+                const isPending =
+                  row.sampleCount === 0 || row.episodeCount === 0;
+                const tier = getAlgoTier(row.algorithm);
                 const seriesColor = isSelected
                   ? CHART_SERIES_COLORS[
                       selectedIdx % CHART_SERIES_COLORS.length
@@ -224,21 +228,25 @@ export function AlgorithmComparisonTable({
                           }
                         : undefined
                     }
-                    className="cursor-pointer transition-colors hover:bg-surface-hover/70"
+                    className={`cursor-pointer transition-colors hover:bg-surface-hover/70 ${
+                      isPending ? 'opacity-80' : ''
+                    }`}
                   >
                     <td className="py-3 pr-3 pl-2.5 font-mono text-xs font-extrabold">
                       <span
                         className={`inline-flex w-8 justify-center rounded px-1.5 py-0.5 ${
-                          idx === 0
-                            ? 'border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                            : idx === 1
-                              ? 'border border-slate-400/30 bg-slate-400/15 text-slate-600 dark:text-slate-300'
-                              : idx === 2
-                                ? 'border border-orange-500/30 bg-orange-500/15 text-orange-600 dark:text-orange-400'
-                                : 'bg-surface text-muted'
+                          isPending
+                            ? 'bg-surface text-dim'
+                            : idx === 0
+                              ? 'border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : idx === 1
+                                ? 'border border-slate-400/30 bg-slate-400/15 text-slate-600 dark:text-slate-300'
+                                : idx === 2
+                                  ? 'border border-orange-500/30 bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                                  : 'bg-surface text-muted'
                         }`}
                       >
-                        {idx + 1}
+                        {isPending ? '-' : idx + 1}
                       </span>
                     </td>
                     <td className="py-3 pr-3">
@@ -259,7 +267,16 @@ export function AlgorithmComparisonTable({
                         <span className="font-bold text-main">
                           {getDisplayName(row.algorithm)}
                         </span>
-                        {isPremiumAlgo(row.algorithm) && (
+                        {tier === 'ULTRA_PREMIUM' && (
+                          <span
+                            title="U · PREMIUM"
+                            aria-label="U · PREMIUM"
+                            className="ultra-premium-badge-circle inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full"
+                          >
+                            <UltraBadgeIcon size={10} />
+                          </span>
+                        )}
+                        {tier === 'PREMIUM' && (
                           <span
                             title="PREMIUM"
                             aria-label="PREMIUM"
@@ -268,36 +285,45 @@ export function AlgorithmComparisonTable({
                             <CrownIcon size={10} />
                           </span>
                         )}
+                        {isPending && (
+                          <span className="rounded-full border border-glass-border bg-surface px-2 py-0.5 text-[0.64rem] font-bold text-muted">
+                            집계 예정
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-2 py-3 text-right font-mono font-bold text-main tabular-nums">
-                      {row.average.toFixed(2)}%
+                      {isPending ? '-' : `${row.average.toFixed(2)}%`}
                     </td>
                     <td className="px-2 py-3 text-right font-mono font-semibold text-main tabular-nums">
-                      {row.recentAverage.toFixed(2)}%
+                      {isPending ? '-' : `${row.recentAverage.toFixed(2)}%`}
                     </td>
                     <td className="px-2 py-3 text-right font-mono font-bold tabular-nums">
-                      <span
-                        className={`inline-flex rounded px-1.5 py-0.5 text-[0.72rem] ${
-                          row.momentum > 0
-                            ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                            : row.momentum < 0
-                              ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
-                              : 'bg-surface text-muted'
-                        }`}
-                      >
-                        {row.momentum >= 0 ? '+' : ''}
-                        {row.momentum.toFixed(2)}
-                      </span>
+                      {isPending ? (
+                        <span className="text-dim">-</span>
+                      ) : (
+                        <span
+                          className={`inline-flex rounded px-1.5 py-0.5 text-[0.72rem] ${
+                            row.momentum > 0
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              : row.momentum < 0
+                                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                                : 'bg-surface text-muted'
+                          }`}
+                        >
+                          {row.momentum >= 0 ? '+' : ''}
+                          {row.momentum.toFixed(2)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-2 py-3 text-right font-mono text-muted tabular-nums">
-                      ±{row.stdDev.toFixed(2)}
+                      {isPending ? '-' : `±${row.stdDev.toFixed(2)}`}
                     </td>
                     <td className="px-2 py-3 text-right font-mono font-semibold text-primary-cyan tabular-nums">
-                      {row.bestScore.toFixed(1)}%
+                      {isPending ? '-' : `${row.bestScore.toFixed(1)}%`}
                     </td>
                     <td className="px-2 py-3 text-right font-mono text-muted tabular-nums">
-                      {row.highScoreRate.toFixed(1)}%
+                      {isPending ? '-' : `${row.highScoreRate.toFixed(1)}%`}
                     </td>
                     <td className="px-2 py-3 text-right font-mono text-muted tabular-nums">
                       {row.sampleCount.toLocaleString()}

@@ -13,6 +13,7 @@ export interface SparklinePoint {
 
 export interface AlgorithmOverviewItem {
   algorithm: string;
+  tier?: 'STANDARD' | 'PREMIUM' | 'ULTRA_PREMIUM' | string;
   average: number;
   recentAverage: number;
   momentum: number;

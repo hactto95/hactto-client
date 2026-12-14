@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { UltraBadgeIcon } from './Archive/ArchiveIcons';
 
 interface UltraPremiumBadgeProps {
   className?: string;
@@ -58,16 +59,7 @@ export const UltraPremiumBadge: React.FC<UltraPremiumBadgeProps> = ({
           showTooltip ? 'cursor-help hover:brightness-105' : ''
         } transition-all duration-200 ${className}`}
       >
-        <svg
-          width="11"
-          height="11"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          className="shrink-0 opacity-95"
-          aria-hidden="true"
-        >
-          <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z" />
-        </svg>
+        <UltraBadgeIcon size={11} className="shrink-0 opacity-95" />
         {label && (
           <span className="leading-none translate-y-[0.5px]">{label}</span>
         )}
@@ -76,16 +68,7 @@ export const UltraPremiumBadge: React.FC<UltraPremiumBadgeProps> = ({
       {showTooltip && hovered && (
         <div className="absolute left-0 bottom-full mb-2 w-68 sm:w-76 max-w-[calc(100vw-32px)] p-3 rounded-xl bg-card border border-slate-300/40 shadow-2xl backdrop-blur-md text-[0.72rem] text-main leading-relaxed z-50 animate-fade-in pointer-events-none">
           <p className="font-bold text-slate-700 dark:text-slate-100 mb-1 flex items-center gap-1.5">
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              className="text-violet-400 shrink-0"
-              aria-hidden="true"
-            >
-              <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z" />
-            </svg>
+            <UltraBadgeIcon size={12} className="text-violet-400 shrink-0" />
             <span>핵또 U · PREMIUM 구독자 전용 초고도화 알고리즘</span>
           </p>
           <p className="text-muted whitespace-normal">
