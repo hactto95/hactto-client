@@ -13,6 +13,8 @@ import {
   calcMovingAverage,
   exportAlgorithmOverviewCsv,
 } from '../../utils/statsUtils';
+import { ToolSeoGuide } from '../../components/ToolSeoGuide';
+import { TOOL_SEO_BY_PATH } from '../../data/toolSeoMeta';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { BallHoverTooltip } from '../../components/BallHoverTooltip';
 import { SEO } from '../../components/SEO';
@@ -460,8 +462,9 @@ export function Stats() {
   return (
     <div className="flex flex-col gap-5 pb-8 text-main">
       <SEO
-        title="알고리즘 통계"
-        description="Hactto AI 로또 알고리즘별 평균 신뢰도, 최근 10회 모멘텀, 안정성(표준편차), 시계열 비교 차트 및 주간 생성 분포를 한눈에 확인하세요."
+        title={TOOL_SEO_BY_PATH['/stats'].title}
+        description={TOOL_SEO_BY_PATH['/stats'].description}
+        canonical={TOOL_SEO_BY_PATH['/stats'].canonical}
       />
 
       {/* 1. Compact Header Bar */}
@@ -775,6 +778,7 @@ export function Stats() {
           </div>,
           document.body,
         )}
+      <ToolSeoGuide routePath="/stats" />
     </div>
   );
 }

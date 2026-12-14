@@ -28,36 +28,63 @@ jobs:
         env:
           PROD_ENV: ${{ secrets.PROD_ENV_FILE }}
         run: |
-          echo "$PROD_ENV" > .env
+          printf '%s\n' "$PROD_ENV" > .env
 
-      - name: Build Project
+      - name: Build and Prerender Project
         run: npm run build
 
-      - name: Deploy Static Assets to EC2 via SCP (Before index.html)
+      - name: Verify Prerendered HTML and SPA Fallback
+        run: npm run verify:prerender
+
+      - name: Package Full dist Release Archive
+        run: tar -czf /tmp/hactto-client-dist.tar.gz -C dist .
+
+      - name: Upload Release Archive to EC2 via SCP
         uses: appleboy/scp-action@master
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "dist/assets/*,dist/audio/*,dist/favicon.svg,dist/og-image.png,dist/ads.txt,dist/robots.txt,dist/sitemap.xml"
-          target: "/var/www/html/hactto-client"
+          source: "/tmp/hactto-client-dist.tar.gz"
+          target: "/tmp"
           strip_components: 1
 
-      - name: Deploy index.html to EC2 via SCP (Last to Prevent Chunk Race)
-        uses: appleboy/scp-action@master
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ubuntu
-          key: ${{ secrets.EC2_SSH_KEY }}
-          source: "dist/index.html"
-          target: "/var/www/html/hactto-client"
-          strip_components: 1
-
-      - name: Reload Nginx (Optional, if required for new files)
+      - name: Atomic Release Swap & Legacy Directory Bridge on EC2
         uses: appleboy/ssh-action@master
+        env:
+          RELEASE_ID: ${{ github.sha }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
+          envs: RELEASE_ID
           script: |
+            set -euo pipefail
+            RELEASES_DIR="/var/www/html/hactto-client-releases"
+            CURRENT_LINK="/var/www/html/hactto-client-current"
+            LEGACY_DIR="/var/www/html/hactto-client"
+            NEW_RELEASE="${RELEASES_DIR}/${RELEASE_ID}"
+
+            mkdir -p "${RELEASES_DIR}"
+            rm -rf "${NEW_RELEASE}"
+            mkdir -p "${NEW_RELEASE}"
+            tar -xzf /tmp/hactto-client-dist.tar.gz -C "${NEW_RELEASE}"
+            rm -f /tmp/hactto-client-dist.tar.gz
+
+            # Atomic symlink swap for Nginx root /var/www/html/hactto-client-current
+            ln -sfn "${NEW_RELEASE}" "${CURRENT_LINK}"
+
+            # Bridge: if legacy /var/www/html/hactto-client is still a real directory,
+            # copy assets first (preserving old hashed chunks), then sync HTML/routes.
+            if [ -d "${LEGACY_DIR}" ] && [ ! -L "${LEGACY_DIR}" ]; then
+              if [ -d "${NEW_RELEASE}/assets" ]; then
+                mkdir -p "${LEGACY_DIR}/assets"
+                cp -a "${NEW_RELEASE}/assets/." "${LEGACY_DIR}/assets/"
+              fi
+              cp -a "${NEW_RELEASE}/." "${LEGACY_DIR}/"
+            fi
+
+            # Retain latest 5 releases for instant rollback
+            ls -1dt "${RELEASES_DIR}"/* 2>/dev/null | tail -n +6 | xargs -r rm -rf
+
             sudo systemctl reload nginx
