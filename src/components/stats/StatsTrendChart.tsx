@@ -11,7 +11,8 @@ import {
   type AlgorithmOverviewItem,
   CHART_SERIES_COLORS,
 } from '../../utils/statsUtils';
-import { CrownIcon } from '../Archive/ArchiveIcons';
+import { type AlgorithmTier } from '../../utils';
+import { CrownIcon, UltraBadgeIcon } from '../Archive/ArchiveIcons';
 import { MetricTooltip } from './MetricTooltip';
 
 export type HistoryPeriod = 10 | 20 | 50;
@@ -24,7 +25,7 @@ interface StatsTrendChartProps {
   showMA5: boolean;
   historyLoading: boolean;
   getDisplayName: (algoCode: string) => string;
-  isPremiumAlgo: (algoCode: string) => boolean;
+  getAlgoTier: (algoCode: string) => AlgorithmTier;
   onChangePeriod: (period: HistoryPeriod) => void;
   onToggleMA5: () => void;
   onToggleAlgorithm: (algoCode: string) => void;
@@ -39,7 +40,7 @@ export function StatsTrendChart({
   showMA5,
   historyLoading,
   getDisplayName,
-  isPremiumAlgo,
+  getAlgoTier,
   onChangePeriod,
   onToggleMA5,
   onToggleAlgorithm,
@@ -162,7 +163,16 @@ export function StatsTrendChart({
                       style={{ backgroundColor: color }}
                     />
                     <span className="inline-flex items-start gap-1.5 text-xs leading-snug font-bold break-keep text-main">
-                      {isPremiumAlgo(algo) && (
+                      {getAlgoTier(algo) === 'ULTRA_PREMIUM' && (
+                        <span
+                          title="U · PREMIUM"
+                          aria-label="U · PREMIUM"
+                          className="ultra-premium-badge-circle mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                        >
+                          <UltraBadgeIcon size={9} />
+                        </span>
+                      )}
+                      {getAlgoTier(algo) === 'PREMIUM' && (
                         <span
                           title="PREMIUM"
                           aria-label="PREMIUM"

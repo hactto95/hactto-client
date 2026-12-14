@@ -1,5 +1,6 @@
 import { type AlgorithmOverviewItem } from '../../utils/statsUtils';
-import { CrownIcon } from '../Archive/ArchiveIcons';
+import { type AlgorithmTier } from '../../utils';
+import { CrownIcon, UltraBadgeIcon } from '../Archive/ArchiveIcons';
 import { MetricTooltip } from './MetricTooltip';
 
 export interface StatsKpiSummary {
@@ -13,21 +14,30 @@ interface StatsKpiStripProps {
   kpis: StatsKpiSummary;
   algorithmCount: number;
   getDisplayName: (algoCode: string) => string;
-  isPremiumAlgo: (algoCode: string) => boolean;
+  getAlgoTier: (algoCode: string) => AlgorithmTier;
 }
 
 export function StatsKpiStrip({
   kpis,
   algorithmCount,
   getDisplayName,
-  isPremiumAlgo,
+  getAlgoTier,
 }: StatsKpiStripProps) {
   const renderAlgoName = (algoCode?: string) => {
     if (!algoCode) return '데이터 없음';
-    const premium = isPremiumAlgo(algoCode);
+    const tier = getAlgoTier(algoCode);
     return (
       <span className="inline-flex items-start gap-1.5 text-xs leading-snug font-bold break-keep text-main">
-        {premium && (
+        {tier === 'ULTRA_PREMIUM' && (
+          <span
+            title="U · PREMIUM"
+            aria-label="U · PREMIUM"
+            className="ultra-premium-badge-circle mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+          >
+            <UltraBadgeIcon size={9} />
+          </span>
+        )}
+        {tier === 'PREMIUM' && (
           <span
             title="PREMIUM"
             aria-label="PREMIUM"

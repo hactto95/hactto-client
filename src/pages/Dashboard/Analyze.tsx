@@ -15,10 +15,18 @@ import {
 } from '../../utils/guestTrial';
 import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
 import { PremiumBadge } from '../../components/PremiumBadge';
+import { UltraPremiumBadge } from '../../components/UltraPremiumBadge';
 import { PremiumSlipAnalysisSection } from '../../components/PremiumSlipAnalysisModal';
+import {
+  UltraPremiumSlipAnalysisSection,
+  type UltraSlipAnalysisData,
+} from '../../components/UltraPremiumSlipAnalysisSection';
 import { PaymentModal } from '../../components/PaymentModal';
 import { WinningNumberPickerModal } from '../../components/Analyze/WinningNumberPickerModal';
-import { MyPredictionPickerModal } from '../../components/Analyze/MyPredictionPickerModal';
+import {
+  MyPredictionPickerModal,
+  type PickedSourceTier,
+} from '../../components/Analyze/MyPredictionPickerModal';
 import {
   AlertCircleIcon,
   ArchiveBoxIcon,
@@ -39,12 +47,17 @@ const NORMAL_HON_COST = 5;
 const DEFAULT_PREMIUM_HON_COST = 10;
 const PREMIUM_UPGRADE_HON_COST = 5;
 
+type GameAnalysisTier = 'NORMAL' | 'PREMIUM' | 'ULTRA_PREMIUM';
+
 type SlotStatus =
   | 'INCOMPLETE'
   | 'NEW'
   | 'NORMAL_DONE_BLOCKED'
   | 'NORMAL_DONE_UPGRADE'
+  | 'NORMAL_DONE_UPGRADE_ULTRA'
   | 'PREMIUM_DONE_BLOCKED'
+  | 'PREMIUM_DONE_UPGRADE_ULTRA'
+  | 'ULTRA_PREMIUM_DONE_BLOCKED'
   | 'INTRA_DUPLICATE';
 
 interface AnalyzedEntry {
@@ -54,16 +67,18 @@ interface AnalyzedEntry {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   analysis: any;
   isPremium: boolean;
+  isUltraPremium?: boolean;
   upgraded?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   geometry?: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   insight?: any;
+  ultraAnalysis?: UltraSlipAnalysisData;
   originalIndex: number;
 }
 
 export function Analyze() {
-  const { showAlert, checkIpStatus, freeHon, paidHon } = useApp();
+  const { showAlert, checkIpStatus, freeHon, paidHon, subscription } = useApp();
   const { isAuthenticated, requireAuthAction } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -123,12 +138,12 @@ export function Analyze() {
       return [navState?.prefillSourceLabel ?? null, null, null, null, null];
     },
   );
-  const [premiumGameFlags, setPremiumGameFlags] = useState<boolean[]>([
-    false,
-    false,
-    false,
-    false,
-    false,
+  const [gameTiers, setGameTiers] = useState<GameAnalysisTier[]>([
+    'NORMAL',
+    'NORMAL',
+    'NORMAL',
+    'NORMAL',
+    'NORMAL',
   ]);
 
   const [premiumAccess, setPremiumAccess] = useState<{
@@ -176,9 +191,9 @@ export function Analyze() {
     }
     try {
       const res = await authFetch(`${API_BASE_URL}/algorithms/premium/access`);
-      const data = await res.json();
-      if (data.status === 200 && data.data) {
-        setPremiumAccess(data.data);
+      if (res.ok) {
+        const data = await res.json();
+        setPremiumAccess(data.data ?? data);
       }
     } catch {
       // ignore
@@ -214,14 +229,26 @@ export function Analyze() {
 
   // Map of combinations already analyzed in currentEpisode
   const currentEpisodeAnalyzedMap = useMemo(() => {
-    const map = new Map<string, { id: number; isPremium: boolean }>();
+    const map = new Map<
+      string,
+      { id: number; isPremium: boolean; isUltraPremium: boolean }
+    >();
     if (!currentEpisode) return map;
     for (const item of archiveItems) {
       if (item.itemType === 'PERSONAL' && item.episode === currentEpisode) {
         const key = normalizeComboKey(item.numbers);
         const existing = map.get(key);
-        if (!existing || item.isPremium) {
-          map.set(key, { id: item.id, isPremium: item.isPremium });
+        const itemUltra = Boolean(item.isUltraPremium);
+        if (
+          !existing ||
+          itemUltra ||
+          (item.isPremium && !existing.isUltraPremium)
+        ) {
+          map.set(key, {
+            id: item.id,
+            isPremium: item.isPremium || itemUltra,
+            isUltraPremium: itemUltra,
+          });
         }
       }
     }
@@ -250,28 +277,50 @@ export function Analyze() {
       if (!existing) {
         return { status: 'NEW' as SlotStatus, existing: null };
       }
+      const tier = gameTiers[idx];
+      if (existing.isUltraPremium) {
+        return {
+          status: 'ULTRA_PREMIUM_DONE_BLOCKED' as SlotStatus,
+          existing,
+        };
+      }
       if (existing.isPremium) {
+        if (tier === 'ULTRA_PREMIUM') {
+          return {
+            status: 'PREMIUM_DONE_UPGRADE_ULTRA' as SlotStatus,
+            existing,
+          };
+        }
         return { status: 'PREMIUM_DONE_BLOCKED' as SlotStatus, existing };
       }
-      if (premiumGameFlags[idx]) {
+      if (tier === 'ULTRA_PREMIUM') {
+        return {
+          status: 'NORMAL_DONE_UPGRADE_ULTRA' as SlotStatus,
+          existing,
+        };
+      }
+      if (tier === 'PREMIUM') {
         return { status: 'NORMAL_DONE_UPGRADE' as SlotStatus, existing };
       }
       return { status: 'NORMAL_DONE_BLOCKED' as SlotStatus, existing };
     });
-  }, [selectedGames, premiumGameFlags, currentEpisodeAnalyzedMap]);
+  }, [selectedGames, gameTiers, currentEpisodeAnalyzedMap]);
 
-  // Auto-turn off premium toggle if slot is already PREMIUM_DONE
+  // Auto-reset tier to NORMAL if slot is already ULTRA_PREMIUM_DONE
   useEffect(() => {
     slotMeta.forEach((m, idx) => {
-      if (m.status === 'PREMIUM_DONE_BLOCKED' && premiumGameFlags[idx]) {
-        setPremiumGameFlags((prev) => {
+      if (
+        m.status === 'ULTRA_PREMIUM_DONE_BLOCKED' &&
+        gameTiers[idx] !== 'NORMAL'
+      ) {
+        setGameTiers((prev) => {
           const next = [...prev];
-          next[idx] = false;
+          next[idx] = 'NORMAL';
           return next;
         });
       }
     });
-  }, [slotMeta, premiumGameFlags]);
+  }, [slotMeta, gameTiers]);
 
   const handleCloseResultsModal = useCallback(() => {
     setAnalyzedResults([]);
@@ -302,11 +351,13 @@ export function Analyze() {
           numbers,
           idx,
           label: `GAME ${String.fromCharCode(65 + idx)}`,
-          isPremium: Boolean(premiumGameFlags[idx]),
+          tier: gameTiers[idx],
+          isPremium: gameTiers[idx] === 'PREMIUM',
+          isUltraPremium: gameTiers[idx] === 'ULTRA_PREMIUM',
           meta: slotMeta[idx],
         }))
         .filter((e) => e.numbers.length === 6),
-    [selectedGames, premiumGameFlags, slotMeta],
+    [selectedGames, gameTiers, slotMeta],
   );
 
   const blockedEntries = useMemo(
@@ -315,6 +366,7 @@ export function Analyze() {
         (e) =>
           e.meta.status === 'NORMAL_DONE_BLOCKED' ||
           e.meta.status === 'PREMIUM_DONE_BLOCKED' ||
+          e.meta.status === 'ULTRA_PREMIUM_DONE_BLOCKED' ||
           e.meta.status === 'INTRA_DUPLICATE',
       ),
     [completedEntries],
@@ -322,25 +374,47 @@ export function Analyze() {
 
   const basicNewEntries = useMemo(
     () =>
-      completedEntries.filter((e) => e.meta.status === 'NEW' && !e.isPremium),
+      completedEntries.filter(
+        (e) => e.meta.status === 'NEW' && e.tier === 'NORMAL',
+      ),
     [completedEntries],
   );
 
   const premiumNewEntries = useMemo(
     () =>
-      completedEntries.filter((e) => e.meta.status === 'NEW' && e.isPremium),
+      completedEntries.filter(
+        (e) => e.meta.status === 'NEW' && e.tier === 'PREMIUM',
+      ),
     [completedEntries],
   );
 
   const premiumUpgradeEntries = useMemo(
     () =>
       completedEntries.filter(
-        (e) => e.meta.status === 'NORMAL_DONE_UPGRADE' && e.isPremium,
+        (e) => e.meta.status === 'NORMAL_DONE_UPGRADE' && e.tier === 'PREMIUM',
       ),
     [completedEntries],
   );
 
-  const isSubscriber = Boolean(premiumAccess?.isSubscriber);
+  const ultraEntries = useMemo(
+    () =>
+      completedEntries.filter(
+        (e) =>
+          e.tier === 'ULTRA_PREMIUM' &&
+          (e.meta.status === 'NEW' ||
+            e.meta.status === 'NORMAL_DONE_UPGRADE_ULTRA' ||
+            e.meta.status === 'PREMIUM_DONE_UPGRADE_ULTRA'),
+      ),
+    [completedEntries],
+  );
+
+  const hasEffectiveContextSubscription = Boolean(
+    subscription && subscription.status === 'ACTIVE',
+  );
+  const isSubscriber =
+    premiumAccess !== null
+      ? Boolean(premiumAccess.isSubscriber)
+      : hasEffectiveContextSubscription;
   const requiredHon = isSubscriber
     ? 0
     : basicNewEntries.length * NORMAL_HON_COST +
@@ -352,10 +426,13 @@ export function Analyze() {
     if (blockedEntries.length > 0) {
       const first = blockedEntries[0];
       if (first.meta.status === 'NORMAL_DONE_BLOCKED') {
-        return `${first.label}은(는) 이번 회차에 이미 분석한 조합입니다. PREMIUM 전환(${PREMIUM_UPGRADE_HON_COST} HON) 또는 초기화해 주세요.`;
+        return `${first.label}은(는) 이번 회차에 이미 분석한 조합입니다. PREMIUM(${PREMIUM_UPGRADE_HON_COST} HON) 또는 U · PREMIUM(구독자)으로 업그레이드하거나 초기화해 주세요.`;
       }
       if (first.meta.status === 'PREMIUM_DONE_BLOCKED') {
-        return `${first.label}은(는) 이번 회차에 이미 PREMIUM 분석까지 완료한 조합입니다.`;
+        return `${first.label}은(는) 이번 회차에 이미 PREMIUM 분석을 완료한 조합입니다. U · PREMIUM(구독자)으로 업그레이드하거나 초기화해 주세요.`;
+      }
+      if (first.meta.status === 'ULTRA_PREMIUM_DONE_BLOCKED') {
+        return `${first.label}은(는) 이번 회차에 이미 U · PREMIUM 초고도화 분석까지 완료한 조합입니다.`;
       }
       if (first.meta.status === 'INTRA_DUPLICATE') {
         return `${first.label}에 다른 게임과 동일한 번호 조합이 중복 입력되었습니다.`;
@@ -397,7 +474,11 @@ export function Analyze() {
     return `${base}${suffix}`;
   };
 
-  const handleApplyPickedNumbers = (numbers: number[], sourceLabel: string) => {
+  const handleApplyPickedNumbers = (
+    numbers: number[],
+    sourceLabel: string,
+    sourceTier: PickedSourceTier = 'NORMAL',
+  ) => {
     const target = pickerTargetIdx ?? resolvePickerTargetSlot();
     const sorted = [...numbers].slice(0, 6).sort((a, b) => a - b);
     const aliasLabel = formatLoadedAlias(sourceLabel);
@@ -411,10 +492,21 @@ export function Analyze() {
       next[target] = aliasLabel;
       return next;
     });
+    setGameTiers((prev) => {
+      const next = [...prev];
+      next[target] = sourceTier;
+      return next;
+    });
     setActiveMobileGameIdx(target);
+    const tierNote =
+      sourceTier === 'ULTRA_PREMIUM'
+        ? ' (U · PREMIUM 초고도화 분석 자동 적용)'
+        : sourceTier === 'PREMIUM'
+          ? ' (PREMIUM 심층 분석 자동 적용)'
+          : '';
     showAlert(
       'success',
-      `${sourceLabel} 번호가 GAME ${String.fromCharCode(65 + target)}에 입력되었습니다.`,
+      `${sourceLabel} 번호가 GAME ${String.fromCharCode(65 + target)}에 입력되었습니다.${tierNote}`,
     );
   };
 
@@ -457,11 +549,14 @@ export function Analyze() {
     });
   };
 
-  const handleTogglePremiumForGame = (gameIndex: number) => {
-    if (slotMeta[gameIndex]?.status === 'PREMIUM_DONE_BLOCKED') return;
-    setPremiumGameFlags((prev) => {
+  const handleSetTierForGame = (
+    gameIndex: number,
+    nextTier: GameAnalysisTier,
+  ) => {
+    if (slotMeta[gameIndex]?.status === 'ULTRA_PREMIUM_DONE_BLOCKED') return;
+    setGameTiers((prev) => {
       const next = [...prev];
-      next[gameIndex] = !next[gameIndex];
+      next[gameIndex] = nextTier;
       return next;
     });
   };
@@ -472,9 +567,9 @@ export function Analyze() {
       next[gameIndex] = [];
       return next;
     });
-    setPremiumGameFlags((prev) => {
+    setGameTiers((prev) => {
       const next = [...prev];
-      next[gameIndex] = false;
+      next[gameIndex] = 'NORMAL';
       return next;
     });
     setGameSourceLabels((prev) => {
@@ -498,7 +593,11 @@ export function Analyze() {
       return;
     }
     if (!isAuthenticated && guestTrialToken) {
-      if (completedEntries.some((entry) => entry.isPremium)) {
+      if (
+        completedEntries.some(
+          (entry) => entry.isPremium || entry.isUltraPremium,
+        )
+      ) {
         requireAuthAction(() => undefined, PREMIUM_TRIAL_BLOCKED_MODAL);
         return;
       }
@@ -510,6 +609,16 @@ export function Analyze() {
         ? TRIAL_EXHAUSTED_MODAL
         : undefined;
     requireAuthAction(() => {
+      // Fail-fast subscription check BEFORE submitting any game (prevents partial HON deduction)
+      if (ultraEntries.length > 0 && !isSubscriber) {
+        showAlert(
+          'error',
+          'U · PREMIUM 초고도화 분석은 정기 구독자 전용 기능입니다. 구독 후 이용하거나 일반/PREMIUM으로 전환해 주세요.',
+        );
+        setPaymentModalHighlight('SUBSCRIPTION');
+        setShowPaymentModal(true);
+        return;
+      }
       refreshPremiumAccess();
       setShowConfirmModal(true);
     }, modalDetail);
@@ -533,9 +642,11 @@ export function Analyze() {
       for (const entry of targetEntries) {
         const endpoint = useGuestTrial
           ? `${API_BASE_URL}/personal-analysis/trial`
-          : entry.isPremium
-            ? `${API_BASE_URL}/personal-analysis/premium`
-            : `${API_BASE_URL}/personal-analysis`;
+          : entry.isUltraPremium
+            ? `${API_BASE_URL}/personal-analysis/ultra-premium`
+            : entry.isPremium
+              ? `${API_BASE_URL}/personal-analysis/premium`
+              : `${API_BASE_URL}/personal-analysis`;
 
         const sourceAlias = gameSourceLabels[entry.idx] ?? undefined;
         const res = useGuestTrial
@@ -565,7 +676,10 @@ export function Analyze() {
             markGuestTrialUsed('analyze');
             setGuestTrialTokenState(null);
           }
-          if (data.code === 'PREMIUM_SUBSCRIPTION_REQUIRED') {
+          if (
+            data.code === 'ULTRA_PREMIUM_SUBSCRIPTION_REQUIRED' ||
+            data.code === 'PREMIUM_SUBSCRIPTION_REQUIRED'
+          ) {
             setPaymentModalHighlight('SUBSCRIPTION');
             setShowPaymentModal(true);
           } else if (data.code === 'INSUFFICIENT_HON') {
@@ -574,7 +688,8 @@ export function Analyze() {
           } else if (
             res.status === 409 ||
             data.code === 'ALREADY_ANALYZED_COMBINATION' ||
-            data.code === 'ALREADY_PREMIUM_ANALYZED'
+            data.code === 'ALREADY_PREMIUM_ANALYZED' ||
+            data.code === 'ALREADY_ULTRA_PREMIUM_ANALYZED'
           ) {
             await refreshArchiveContext();
           }
@@ -598,12 +713,30 @@ export function Analyze() {
             numbers: payload.numbers || entry.numbers,
             analysis: payload,
             isPremium: false,
+            isUltraPremium: false,
             originalIndex: entry.idx,
           });
           showAlert(
             'success',
             '1회 무료 체험 분석이 완료되었습니다. 로그인하면 결과를 보관하고 무제한으로 분석할 수 있습니다.',
           );
+        } else if (entry.isUltraPremium) {
+          results.push({
+            id: payload.id,
+            episode: payload.episode,
+            numbers: payload.numbers || entry.numbers,
+            analysis: payload.analysis,
+            isPremium: true,
+            isUltraPremium: true,
+            upgraded: Boolean(payload.upgraded),
+            geometry: payload.geometry,
+            insight: payload.insight,
+            ultraAnalysis: payload.ultraAnalysis,
+            originalIndex: entry.idx,
+          });
+          if (payload.premiumAccess) {
+            setPremiumAccess(payload.premiumAccess);
+          }
         } else if (entry.isPremium) {
           results.push({
             id: payload.id,
@@ -611,6 +744,7 @@ export function Analyze() {
             numbers: payload.numbers || entry.numbers,
             analysis: payload.analysis,
             isPremium: true,
+            isUltraPremium: false,
             upgraded: Boolean(payload.upgraded),
             geometry: payload.geometry,
             insight: payload.insight,
@@ -626,6 +760,7 @@ export function Analyze() {
             numbers: payload.numbers || entry.numbers,
             analysis: payload,
             isPremium: false,
+            isUltraPremium: false,
             upgraded: false,
             originalIndex: entry.idx,
           });
@@ -637,8 +772,8 @@ export function Analyze() {
         setSelectedGames((prev) =>
           prev.map((g, idx) => (analyzedIndices.has(idx) ? [] : g)),
         );
-        setPremiumGameFlags((prev) =>
-          prev.map((flag, idx) => (analyzedIndices.has(idx) ? false : flag)),
+        setGameTiers((prev) =>
+          prev.map((tier, idx) => (analyzedIndices.has(idx) ? 'NORMAL' : tier)),
         );
         setGameSourceLabels((prev) =>
           prev.map((label, idx) => (analyzedIndices.has(idx) ? null : label)),
@@ -721,8 +856,11 @@ export function Analyze() {
             <span>최대 5게임(GAME A~E)까지 동시 분석 가능합니다.</span>
           </div>
           <span className="text-xs text-dim">
-            기본 5 HON · PREMIUM 10 HON · 기존 일반 분석 업그레이드{' '}
-            <strong className="text-amber-500">5 HON</strong>
+            기본 5 HON · PREMIUM 10 HON · 업그레이드{' '}
+            <strong className="text-amber-500">5 HON</strong> ·{' '}
+            <strong className="text-slate-600 dark:text-slate-200">
+              U · PREMIUM 구독자 무료
+            </strong>
           </span>
         </div>
 
@@ -735,8 +873,12 @@ export function Analyze() {
             const isBlocked =
               status === 'NORMAL_DONE_BLOCKED' ||
               status === 'PREMIUM_DONE_BLOCKED' ||
+              status === 'ULTRA_PREMIUM_DONE_BLOCKED' ||
               status === 'INTRA_DUPLICATE';
-            const isUpgrade = status === 'NORMAL_DONE_UPGRADE';
+            const isUpgrade =
+              status === 'NORMAL_DONE_UPGRADE' ||
+              status === 'NORMAL_DONE_UPGRADE_ULTRA' ||
+              status === 'PREMIUM_DONE_UPGRADE_ULTRA';
 
             return (
               <button
@@ -780,36 +922,85 @@ export function Analyze() {
         <div className="flex justify-center items-stretch gap-3 py-2 w-full flex-wrap">
           {selectedGames.map((selectedNumbers, gameIndex) => {
             const isMobileActive = gameIndex === activeMobileGameIdx;
-            const isPremiumOn = Boolean(premiumGameFlags[gameIndex]);
+            const currentTier = gameTiers[gameIndex];
+            const isPremiumOn = currentTier === 'PREMIUM';
+            const isUltraOn = currentTier === 'ULTRA_PREMIUM';
             const meta = slotMeta[gameIndex];
             const isNormalDoneBlocked = meta.status === 'NORMAL_DONE_BLOCKED';
             const isNormalDoneUpgrade = meta.status === 'NORMAL_DONE_UPGRADE';
+            const isNormalDoneUpgradeUltra =
+              meta.status === 'NORMAL_DONE_UPGRADE_ULTRA';
             const isPremiumDoneBlocked = meta.status === 'PREMIUM_DONE_BLOCKED';
+            const isPremiumDoneUpgradeUltra =
+              meta.status === 'PREMIUM_DONE_UPGRADE_ULTRA';
+            const isUltraDoneBlocked =
+              meta.status === 'ULTRA_PREMIUM_DONE_BLOCKED';
             const isIntraDup = meta.status === 'INTRA_DUPLICATE';
 
             return (
               <div
                 key={gameIndex}
+                style={
+                  isUltraOn && !isUltraDoneBlocked && !isIntraDup
+                    ? {
+                        background:
+                          'linear-gradient(155deg, #f8fafc 0%, #e2e8f0 48%, #f1f5f9 100%)',
+                        boxShadow:
+                          '0 8px 22px rgba(99, 102, 241, 0.22), 0 0 0 1.5px rgba(148, 163, 184, 0.75)',
+                      }
+                    : undefined
+                }
                 className={`${
                   isMobileActive ? 'flex' : 'hidden md:flex'
-                } w-full max-w-[310px] md:w-[190px] bg-[#faf8f2] border ${
-                  isPremiumDoneBlocked || isIntraDup
-                    ? 'border-red-500/70 ring-2 ring-red-500/25 border-t-[6px] border-t-red-600'
-                    : isPremiumOn
-                      ? 'border-[#d97706] ring-2 ring-[#f59e0b]/45 border-t-[6px] border-t-[#d97706]'
-                      : isNormalDoneBlocked
-                        ? 'border-amber-500/70 ring-2 ring-amber-500/25 border-t-[6px] border-t-amber-600'
-                        : 'border-[#e0d9c3] border-t-[6px] border-t-[#c62828]'
+                } w-full max-w-[310px] md:w-[196px] border ${
+                  isUltraDoneBlocked || isIntraDup
+                    ? 'bg-[#faf8f2] border-red-500/70 ring-2 ring-red-500/25 border-t-[6px] border-t-red-600'
+                    : isUltraOn
+                      ? 'border-slate-300 ring-2 ring-cyan-400/40 pt-4'
+                      : isPremiumDoneBlocked
+                        ? 'bg-[#faf8f2] border-red-500/70 ring-2 ring-red-500/25 border-t-[6px] border-t-red-600'
+                        : isPremiumOn
+                          ? 'bg-[#faf8f2] border-[#d97706] ring-2 ring-[#f59e0b]/45 border-t-[6px] border-t-[#d97706]'
+                          : isNormalDoneBlocked
+                            ? 'bg-[#faf8f2] border-amber-500/70 ring-2 ring-amber-500/25 border-t-[6px] border-t-amber-600'
+                            : 'bg-[#faf8f2] border-[#e0d9c3] border-t-[6px] border-t-[#c62828]'
                 } rounded-[4px] pt-3.5 px-3.5 pb-3 md:px-3 md:pb-2.5 shadow-[0_6px_15px_rgba(0,0,0,0.22)] text-[#3e2723] font-mono relative overflow-hidden shrink-0 flex-col justify-between transition-all`}
               >
-                <div className="absolute left-1 top-0 bottom-0 border-l border-dashed border-[#c62828]/15" />
-                <div className="absolute right-1 top-0 bottom-0 border-l border-dashed border-[#c62828]/15" />
+                {/* Rainbow silver prism top bar for ULTRA_PREMIUM */}
+                {isUltraOn && !isUltraDoneBlocked && !isIntraDup && (
+                  <div
+                    className="absolute top-0 left-0 right-0 h-[6px]"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, #38bdf8, #818cf8, #c084fc, #f472b6, #fbbf24, #34d399, #38bdf8)',
+                    }}
+                  />
+                )}
+                <div
+                  className={`absolute left-1 top-0 bottom-0 border-l border-dashed ${
+                    isUltraOn ? 'border-indigo-400/25' : 'border-[#c62828]/15'
+                  }`}
+                />
+                <div
+                  className={`absolute right-1 top-0 bottom-0 border-l border-dashed ${
+                    isUltraOn ? 'border-indigo-400/25' : 'border-[#c62828]/15'
+                  }`}
+                />
 
                 <div>
                   {/* Slip Header */}
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[0.8rem] md:text-[0.72rem] font-bold text-[#c62828] tracking-[0.3px] flex items-center gap-1">
+                    <span
+                      className={`text-[0.8rem] md:text-[0.72rem] font-bold tracking-[0.3px] flex items-center gap-1 ${
+                        isUltraOn ? 'text-slate-800' : 'text-[#c62828]'
+                      }`}
+                    >
                       <span>GAME {String.fromCharCode(65 + gameIndex)}</span>
+                      {isUltraOn && (
+                        <span className="ultra-premium-badge px-1.5 py-0.5 rounded-[3px] text-[0.52rem] font-extrabold leading-none">
+                          U·PRO
+                        </span>
+                      )}
                       {isPremiumOn && (
                         <span className="px-1 py-0.5 rounded-[2px] bg-[#d97706] text-white text-[0.55rem] font-extrabold leading-none">
                           PRO
@@ -840,7 +1031,11 @@ export function Analyze() {
                   {gameSourceLabels[gameIndex] && (
                     <div
                       title={gameSourceLabels[gameIndex] ?? undefined}
-                      className="mb-1.5 px-2 py-0.5 rounded bg-[#7c3aed]/10 border border-[#7c3aed]/25 text-[#5b21b6] text-[0.62rem] font-sans font-bold truncate"
+                      className={`mb-1.5 px-2 py-0.5 rounded text-[0.62rem] font-sans font-bold truncate border ${
+                        isUltraOn
+                          ? 'bg-white/75 border-indigo-300/60 text-slate-800'
+                          : 'bg-[#7c3aed]/10 border-[#7c3aed]/25 text-[#5b21b6]'
+                      }`}
                     >
                       {gameSourceLabels[gameIndex]}
                     </div>
@@ -865,37 +1060,60 @@ export function Analyze() {
                               : 'cursor-pointer opacity-100'
                           }`}
                         >
-                          <div className="w-[22px] h-[28px] md:w-[15px] md:h-[24px] border-t border-b border-[#c62828]/40 relative flex items-center justify-center text-[0.74rem] md:text-[0.6rem] font-bold text-[#c62828] bg-[#c62828]/[0.02]">
+                          <div
+                            className={`w-[22px] h-[28px] md:w-[15px] md:h-[24px] border-t border-b relative flex items-center justify-center text-[0.74rem] md:text-[0.6rem] font-bold ${
+                              isUltraOn
+                                ? 'border-slate-500/45 text-slate-700 bg-white/60'
+                                : 'border-[#c62828]/40 text-[#c62828] bg-[#c62828]/[0.02]'
+                            }`}
+                          >
                             {num}
                           </div>
                           {isSelected && (
-                            <div className="absolute w-[3.5px] h-[29px] md:w-[3px] md:h-[25px] bg-[#1c1c1c] rounded-[1px] rotate-12 opacity-90 pointer-events-none" />
+                            <div
+                              className={`absolute w-[3.5px] h-[29px] md:w-[3px] md:h-[25px] rounded-[1px] rotate-12 opacity-90 pointer-events-none ${
+                                isUltraOn
+                                  ? 'bg-gradient-to-b from-cyan-500 via-indigo-600 to-fuchsia-500'
+                                  : 'bg-[#1c1c1c]'
+                              }`}
+                            />
                           )}
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Duplicate / Upgrade Inline Notice (3.3 & 3.3.1) */}
+                  {/* Duplicate / Upgrade Inline Notice */}
                   {(isNormalDoneBlocked ||
                     isNormalDoneUpgrade ||
+                    isNormalDoneUpgradeUltra ||
                     isPremiumDoneBlocked ||
+                    isPremiumDoneUpgradeUltra ||
+                    isUltraDoneBlocked ||
                     isIntraDup) && (
                     <div
                       className={`mt-2 rounded px-2 py-1.5 text-[0.66rem] leading-snug font-sans font-semibold border ${
-                        isNormalDoneUpgrade
+                        isNormalDoneUpgrade ||
+                        isNormalDoneUpgradeUltra ||
+                        isPremiumDoneUpgradeUltra
                           ? 'bg-amber-50 border-amber-400 text-amber-800'
-                          : isNormalDoneBlocked
+                          : isNormalDoneBlocked || isPremiumDoneBlocked
                             ? 'bg-amber-50/90 border-amber-300 text-amber-900'
                             : 'bg-red-50 border-red-300 text-red-700'
                       }`}
                     >
                       {isNormalDoneBlocked &&
-                        '이번 회차에 이미 분석한 조합입니다. PREMIUM ON 시 5 HON으로 업그레이드할 수 있습니다.'}
+                        '이번 회차에 이미 분석한 조합입니다. PRO(5 HON) 또는 U·PRO(구독자)로 업그레이드할 수 있습니다.'}
                       {isNormalDoneUpgrade &&
                         '기존 일반 분석을 PREMIUM으로 업그레이드합니다 (5 HON 차감).'}
+                      {isNormalDoneUpgradeUltra &&
+                        '기존 일반 분석을 U · PREMIUM 초고도화 분석으로 업그레이드합니다 (구독자 무료).'}
                       {isPremiumDoneBlocked &&
-                        '이번 회차에 이미 PREMIUM 분석까지 완료한 조합입니다.'}
+                        '이번 회차에 이미 PREMIUM 분석을 완료한 조합입니다. U·PRO(구독자)로 업그레이드할 수 있습니다.'}
+                      {isPremiumDoneUpgradeUltra &&
+                        '기존 PREMIUM 분석을 U · PREMIUM 초고도화 분석으로 업그레이드합니다 (구독자 무료).'}
+                      {isUltraDoneBlocked &&
+                        '이번 회차에 이미 U · PREMIUM 초고도화 분석까지 완료한 조합입니다.'}
                       {isIntraDup && '다른 게임 슬립과 번호 조합이 중복됩니다.'}
                     </div>
                   )}
@@ -904,7 +1122,11 @@ export function Analyze() {
                 {/* Slip Footer Controls */}
                 <div className="border-t border-dashed border-black/12 pt-2 flex flex-col gap-1.5 mt-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-[0.72rem] md:text-[0.65rem] font-bold text-[#c62828]">
+                    <span
+                      className={`text-[0.72rem] md:text-[0.65rem] font-bold ${
+                        isUltraOn ? 'text-slate-700' : 'text-[#c62828]'
+                      }`}
+                    >
                       반자동 채우기
                     </span>
                     <button
@@ -914,43 +1136,58 @@ export function Analyze() {
                       className={`text-white border-none rounded-[3px] px-2 py-0.5 text-[0.68rem] md:text-[0.6rem] font-bold ${
                         selectedNumbers.length === 6
                           ? 'bg-[#ccc] cursor-not-allowed'
-                          : 'bg-[#c62828] cursor-pointer'
+                          : isUltraOn
+                            ? 'bg-slate-700 cursor-pointer'
+                            : 'bg-[#c62828] cursor-pointer'
                       }`}
                     >
                       자동
                     </button>
                   </div>
 
-                  <div className="flex justify-between items-center">
-                    <span className="text-[0.72rem] md:text-[0.65rem] font-extrabold text-[#b45309]">
-                      PREMIUM
-                      {isNormalDoneBlocked || isNormalDoneUpgrade
-                        ? ' (5H)'
-                        : ''}
+                  {/* 3-Tier Mode Switcher */}
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[0.66rem] md:text-[0.6rem] font-extrabold text-slate-600">
+                      분석 등급
                     </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isPremiumOn}
-                      onClick={() => handleTogglePremiumForGame(gameIndex)}
-                      disabled={analyzing || isPremiumDoneBlocked}
-                      title={
-                        isPremiumDoneBlocked
-                          ? '이미 PREMIUM 분석이 완료된 조합입니다.'
-                          : isNormalDoneBlocked || isNormalDoneUpgrade
-                            ? 'ON 시 5 HON만 추가 차감하여 PREMIUM 분석으로 업그레이드합니다.'
-                            : 'ON 시 용지 선 연결 판독 + PREMIUM 정량 분석을 실행합니다.'
-                      }
-                      className={`border rounded-[3px] px-2 py-0.5 text-[0.66rem] md:text-[0.58rem] font-extrabold tracking-tight transition-all ${
-                        isPremiumDoneBlocked
-                          ? 'bg-[#e5e5e5] border-[#ccc] text-[#999] cursor-not-allowed'
-                          : isPremiumOn
-                            ? 'bg-linear-to-r from-[#d97706] to-[#f59e0b] border-[#b45309] text-white shadow-sm cursor-pointer'
-                            : 'bg-white border-[#d97706]/50 text-[#b45309] hover:bg-[#fef3c7] cursor-pointer'
-                      }`}
-                    >
-                      {isPremiumOn ? 'ON' : 'OFF'}
-                    </button>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: 'NORMAL', label: '일반' },
+                          { id: 'PREMIUM', label: 'PRO' },
+                          { id: 'ULTRA_PREMIUM', label: 'U·PRO' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = currentTier === opt.id;
+                        const disabledOpt =
+                          analyzing ||
+                          isUltraDoneBlocked ||
+                          (isPremiumDoneBlocked && opt.id === 'NORMAL');
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={disabledOpt}
+                            onClick={() =>
+                              handleSetTierForGame(gameIndex, opt.id)
+                            }
+                            className={`rounded-[3px] py-1 text-[0.62rem] md:text-[0.56rem] font-extrabold tracking-tight border transition-all ${
+                              disabledOpt
+                                ? 'bg-[#e5e5e5] border-[#ccc] text-[#999] cursor-not-allowed'
+                                : active
+                                  ? opt.id === 'ULTRA_PREMIUM'
+                                    ? 'ultra-premium-badge border-slate-400 shadow-xs cursor-pointer'
+                                    : opt.id === 'PREMIUM'
+                                      ? 'bg-linear-to-r from-[#d97706] to-[#f59e0b] border-[#b45309] text-white shadow-xs cursor-pointer'
+                                      : 'bg-[#3e2723] border-[#3e2723] text-white cursor-pointer'
+                                  : 'bg-white/90 border-slate-300 text-slate-600 hover:bg-white cursor-pointer'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="flex justify-between items-center">
@@ -1056,6 +1293,19 @@ export function Analyze() {
                     </span>
                   </div>
                 )}
+                {ultraEntries.length > 0 && (
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-main inline-flex items-center gap-1.5">
+                      <span className="ultra-premium-badge px-1.5 py-0.5 rounded-full text-[0.62rem]">
+                        U · PREMIUM
+                      </span>
+                      <span>초고도화 분석 ({ultraEntries.length}게임)</span>
+                    </span>
+                    <span className="font-bold text-primary-cyan tabular-nums">
+                      0 HON (구독자 전용)
+                    </span>
+                  </div>
+                )}
 
                 <div className="border-t border-glass-border my-1" />
 
@@ -1113,12 +1363,18 @@ export function Analyze() {
                     <CheckIcon size={13} />
                     <span>
                       {analyzedResults[currentAnalysisIndex]?.upgraded
-                        ? 'PREMIUM 업그레이드 자동 저장됨'
+                        ? analyzedResults[currentAnalysisIndex]?.isUltraPremium
+                          ? 'U · PREMIUM 업그레이드 자동 저장됨'
+                          : 'PREMIUM 업그레이드 자동 저장됨'
                         : '보관함에 자동 저장됨'}
                     </span>
                   </span>
-                  {analyzedResults[currentAnalysisIndex]?.isPremium && (
-                    <PremiumBadge />
+                  {analyzedResults[currentAnalysisIndex]?.isUltraPremium ? (
+                    <UltraPremiumBadge />
+                  ) : (
+                    analyzedResults[currentAnalysisIndex]?.isPremium && (
+                      <PremiumBadge />
+                    )
                   )}
                 </div>
 
@@ -1171,6 +1427,12 @@ export function Analyze() {
                 if (!current) return null;
                 return (
                   <div className="flex flex-col gap-5">
+                    {current.isUltraPremium && current.ultraAnalysis && (
+                      <UltraPremiumSlipAnalysisSection
+                        gameLabel={`GAME ${String.fromCharCode(65 + current.originalIndex)}`}
+                        ultraAnalysis={current.ultraAnalysis}
+                      />
+                    )}
                     {current.isPremium &&
                       current.geometry &&
                       current.insight && (
@@ -1179,6 +1441,9 @@ export function Analyze() {
                           numbers={current.numbers}
                           geometry={current.geometry}
                           insight={current.insight}
+                          tier={
+                            current.isUltraPremium ? 'ULTRA_PREMIUM' : 'PREMIUM'
+                          }
                         />
                       )}
                     <PersonalAnalysisCard
@@ -1231,7 +1496,9 @@ export function Analyze() {
         folders={archiveFolders}
         loading={archiveLoading}
         onClose={() => setShowMyPredictionPicker(false)}
-        onSelect={(nums, label) => handleApplyPickedNumbers(nums, label)}
+        onSelect={(nums, label, sourceTier) =>
+          handleApplyPickedNumbers(nums, label, sourceTier)
+        }
       />
 
       <LottoScanModal

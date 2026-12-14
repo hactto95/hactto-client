@@ -2,7 +2,8 @@ import {
   type AlgorithmOverviewItem,
   CHART_SERIES_COLORS,
 } from '../../utils/statsUtils';
-import { CrownIcon } from '../Archive/ArchiveIcons';
+import { type AlgorithmTier } from '../../utils';
+import { CrownIcon, UltraBadgeIcon } from '../Archive/ArchiveIcons';
 
 export type QuickPresetType = 'topAverage' | 'topMomentum' | 'mostStable';
 
@@ -10,7 +11,7 @@ interface AlgorithmSelectorPanelProps {
   items: AlgorithmOverviewItem[];
   comparedAlgorithms: string[];
   getDisplayName: (algoCode: string) => string;
-  isPremiumAlgo: (algoCode: string) => boolean;
+  getAlgoTier: (algoCode: string) => AlgorithmTier;
   onToggleAlgorithm: (algoCode: string) => void;
   onApplyPreset: (preset: QuickPresetType) => void;
 }
@@ -25,7 +26,7 @@ export function AlgorithmSelectorPanel({
   items,
   comparedAlgorithms,
   getDisplayName,
-  isPremiumAlgo,
+  getAlgoTier,
   onToggleAlgorithm,
   onApplyPreset,
 }: AlgorithmSelectorPanelProps) {
@@ -99,7 +100,16 @@ export function AlgorithmSelectorPanel({
               >
                 {isSelected ? '✓' : ''}
               </span>
-              {isPremiumAlgo(item.algorithm) && (
+              {getAlgoTier(item.algorithm) === 'ULTRA_PREMIUM' && (
+                <span
+                  title="U · PREMIUM"
+                  aria-label="U · PREMIUM"
+                  className="ultra-premium-badge-circle inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                >
+                  <UltraBadgeIcon size={9} />
+                </span>
+              )}
+              {getAlgoTier(item.algorithm) === 'PREMIUM' && (
                 <span
                   title="PREMIUM"
                   aria-label="PREMIUM"
@@ -109,9 +119,15 @@ export function AlgorithmSelectorPanel({
                 </span>
               )}
               <span>{getDisplayName(item.algorithm)}</span>
-              <span className="font-mono text-[0.7rem] opacity-80 tabular-nums">
-                {item.average.toFixed(1)}%
-              </span>
+              {item.sampleCount === 0 || item.episodeCount === 0 ? (
+                <span className="rounded-full bg-surface-hover px-1.5 py-0.5 text-[0.62rem] font-bold text-muted">
+                  집계 예정
+                </span>
+              ) : (
+                <span className="font-mono text-[0.7rem] opacity-80 tabular-nums">
+                  {item.average.toFixed(1)}%
+                </span>
+              )}
             </button>
           );
         })}
@@ -170,7 +186,16 @@ export function AlgorithmSelectorPanel({
                   {isSelected ? '✓' : ''}
                 </span>
                 <span className="inline-flex items-start gap-1.5 text-xs leading-snug font-bold break-keep text-main">
-                  {isPremiumAlgo(item.algorithm) && (
+                  {getAlgoTier(item.algorithm) === 'ULTRA_PREMIUM' && (
+                    <span
+                      title="U · PREMIUM"
+                      aria-label="U · PREMIUM"
+                      className="ultra-premium-badge-circle mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                    >
+                      <UltraBadgeIcon size={9} />
+                    </span>
+                  )}
+                  {getAlgoTier(item.algorithm) === 'PREMIUM' && (
                     <span
                       title="PREMIUM"
                       aria-label="PREMIUM"
@@ -185,21 +210,29 @@ export function AlgorithmSelectorPanel({
 
               {/* Row 2: Metrics */}
               <div className="flex items-center gap-2 pl-6 font-mono text-[0.7rem] tabular-nums">
-                <span className="font-semibold text-main">
-                  평균 {item.average.toFixed(1)}%
-                </span>
-                <span
-                  className={
-                    item.momentum > 0
-                      ? 'text-emerald-500'
-                      : item.momentum < 0
-                        ? 'text-rose-500'
-                        : 'text-muted'
-                  }
-                >
-                  {item.momentum >= 0 ? '+' : ''}
-                  {item.momentum.toFixed(1)}%p
-                </span>
+                {item.sampleCount === 0 || item.episodeCount === 0 ? (
+                  <span className="inline-flex items-center rounded-full border border-glass-border bg-surface px-2 py-0.5 font-sans text-[0.65rem] font-bold text-muted">
+                    집계 예정 · 다음 회차 평가 대기
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-main">
+                      평균 {item.average.toFixed(1)}%
+                    </span>
+                    <span
+                      className={
+                        item.momentum > 0
+                          ? 'text-emerald-500'
+                          : item.momentum < 0
+                            ? 'text-rose-500'
+                            : 'text-muted'
+                      }
+                    >
+                      {item.momentum >= 0 ? '+' : ''}
+                      {item.momentum.toFixed(1)}%p
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           );

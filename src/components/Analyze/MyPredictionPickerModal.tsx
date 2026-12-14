@@ -20,6 +20,8 @@ import {
 } from '../Archive/ArchiveIcons';
 import { CustomSelect } from '../CustomSelect';
 
+export type PickedSourceTier = 'NORMAL' | 'PREMIUM' | 'ULTRA_PREMIUM';
+
 interface MyPredictionPickerModalProps {
   isOpen: boolean;
   targetGameLabel: string;
@@ -27,7 +29,11 @@ interface MyPredictionPickerModalProps {
   folders: ArchiveFolder[];
   loading: boolean;
   onClose: () => void;
-  onSelect: (numbers: number[], label: string) => void;
+  onSelect: (
+    numbers: number[],
+    label: string,
+    sourceTier?: PickedSourceTier,
+  ) => void;
 }
 
 export const MyPredictionPickerModal: React.FC<
@@ -211,6 +217,18 @@ export const MyPredictionPickerModal: React.FC<
               const assignedFolders = item.folderIds
                 .map((fid) => folders.find((x) => x.id === fid))
                 .filter((f): f is ArchiveFolder => Boolean(f));
+              const isUltraItem =
+                Boolean(item.isUltraPremium) ||
+                item.algorithm?.tier === 'ULTRA_PREMIUM' ||
+                Boolean(item.algorithm?.type?.endsWith('_ULTRA_PREMIUM'));
+              const isPremiumItem =
+                !isUltraItem &&
+                (item.algorithm?.tier === 'PREMIUM' || Boolean(item.isPremium));
+              const sourceTier: PickedSourceTier = isUltraItem
+                ? 'ULTRA_PREMIUM'
+                : isPremiumItem
+                  ? 'PREMIUM'
+                  : 'NORMAL';
 
               return (
                 <button
@@ -218,10 +236,16 @@ export const MyPredictionPickerModal: React.FC<
                   type="button"
                   onClick={() => {
                     setFolderTooltip(null);
-                    onSelect(main6, title);
+                    onSelect(main6, title, sourceTier);
                     onClose();
                   }}
-                  className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-surface hover:bg-surface-hover border border-glass-border hover:border-primary-cyan/40 transition-all cursor-pointer text-left"
+                  className={`w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-surface hover:bg-surface-hover border transition-all cursor-pointer text-left ${
+                    isUltraItem
+                      ? 'border-slate-300/60 hover:border-cyan-400/60'
+                      : isPremiumItem
+                        ? 'border-amber-400/35 hover:border-amber-400/70'
+                        : 'border-glass-border hover:border-primary-cyan/40'
+                  }`}
                 >
                   <div className="flex items-center gap-1.5 min-w-0 flex-1">
                     <span className="px-1.5 py-0.5 rounded-md bg-card border border-glass-border text-[0.65rem] font-extrabold text-muted tabular-nums whitespace-nowrap shrink-0">
@@ -230,6 +254,7 @@ export const MyPredictionPickerModal: React.FC<
                     <ArchiveBadge
                       itemType={item.itemType}
                       isPremium={item.isPremium}
+                      isUltraPremium={isUltraItem}
                       compact
                     />
                     <span className="text-xs sm:text-sm font-bold text-main truncate">
