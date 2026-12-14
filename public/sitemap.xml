@@ -105,36 +105,18 @@
     <priority>0.9</priority>
   </url>
 
-  <!-- 플랫폼 소개 · FAQ · 독립 정책 페이지 -->
+  <!-- 플랫폼 소개 · FAQ -->
   <url>
     <loc>https://hactto.com/about</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://hactto.com/faq</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://hactto.com/terms</loc>
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://hactto.com/privacy</loc>
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://hactto.com/refund</loc>
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
   </url>
 
   <!-- 핵심 서비스 도구 및 커뮤니티 -->
@@ -194,14 +176,8 @@
   </url>
   <url>
     <loc>https://hactto.com/search</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://hactto.com/support</loc>
-    <lastmod>2026-12-12</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
   </url>
 </urlset>

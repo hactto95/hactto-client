@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
+import { ToolSeoGuide } from '../../components/ToolSeoGuide';
+import { TOOL_SEO_BY_PATH } from '../../data/toolSeoMeta';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -318,9 +320,9 @@ export function AnomalyDetection() {
   return (
     <div className="flex flex-col gap-6 pb-8 text-main">
       <SEO
-        title="로또 이상 감지 분석"
-        description="역대 로또 6/45 당첨번호의 고총합·번대수 밀집·극단 고저/홀짝 등 이상 회차 주기, 경험적 전이율·위험률(95% 신뢰구간) 및 종합 이상 점수 분석."
-        canonical="https://hactto.com/anomaly-detection"
+        title={TOOL_SEO_BY_PATH['/anomaly-detection'].title}
+        description={TOOL_SEO_BY_PATH['/anomaly-detection'].description}
+        canonical={TOOL_SEO_BY_PATH['/anomaly-detection'].canonical}
       />
 
       {/* 1. Header */}
@@ -1293,6 +1295,7 @@ export function AnomalyDetection() {
           </div>,
           document.body,
         )}
+      <ToolSeoGuide routePath="/anomaly-detection" />
     </div>
   );
 }

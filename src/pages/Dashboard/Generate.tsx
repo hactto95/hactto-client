@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { ToolSeoGuide } from '../../components/ToolSeoGuide';
+import { TOOL_SEO_BY_PATH } from '../../data/toolSeoMeta';
 import {
   API_BASE_URL,
   getAlgorithmDescription,
@@ -518,9 +520,9 @@ export function Generate() {
   return (
     <div className="flex flex-col">
       <SEO
-        title="AI 로또 예측번호 생성"
-        description="21개 AI·통계 알고리즘과 커스텀 가중치 필터로 나만의 맞춤형 로또 예측번호를 생성해 보세요."
-        canonical="https://hactto.com/generate"
+        title={TOOL_SEO_BY_PATH['/generate'].title}
+        description={TOOL_SEO_BY_PATH['/generate'].description}
+        canonical={TOOL_SEO_BY_PATH['/generate'].canonical}
       />
       <div className="mb-4">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-cyan/12 border border-primary-cyan/25 text-primary-cyan text-xs font-bold mb-2">
@@ -1271,6 +1273,7 @@ export function Generate() {
         }}
         initialHighlight={paymentModalHighlight}
       />
+      <ToolSeoGuide routePath="/generate" />
     </div>
   );
 }
