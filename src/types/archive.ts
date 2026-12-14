@@ -218,6 +218,7 @@ export interface ArchiveItemSummary {
     tier: string;
   } | null;
   isPremium: boolean;
+  isUltraPremium?: boolean;
   isScanned?: boolean;
   matchResult: ArchiveMatchResult | null;
   folderIds: number[];
@@ -239,19 +240,27 @@ export interface ArchiveItemDetail {
   algorithm?: string;
   algorithmName?: string;
   isPremium?: boolean;
+  isUltraPremium?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   geometry?: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   insight?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ultraAnalysis?: any;
   matchResult: ArchiveMatchResult | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   analysis: any;
 }
 
 export function isArchiveItemUltraPremium(
-  item?: Pick<ArchiveItemSummary, 'itemType' | 'algorithm'> | null,
+  item?: Pick<
+    ArchiveItemSummary,
+    'itemType' | 'algorithm' | 'isUltraPremium'
+  > | null,
 ): boolean {
-  if (!item || item.itemType !== 'ALGORITHM' || !item.algorithm) return false;
+  if (!item) return false;
+  if (item.isUltraPremium) return true;
+  if (item.itemType !== 'ALGORITHM' || !item.algorithm) return false;
   return (
     item.algorithm.tier === 'ULTRA_PREMIUM' ||
     item.algorithm.type.endsWith('_ULTRA_PREMIUM')

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { LottoBall } from './LottoBall';
 import { PremiumBadge } from './PremiumBadge';
+import { UltraPremiumBadge } from './UltraPremiumBadge';
 import {
   PremiumInsightCard,
   type PremiumInsightData,
@@ -51,6 +52,7 @@ export interface PremiumSlipAnalysisSectionProps {
   numbers: number[];
   geometry: SlipGeometryAnalysis;
   insight: PremiumInsightData;
+  tier?: 'PREMIUM' | 'ULTRA_PREMIUM';
 }
 
 type LineMode = 'sequential' | 'mst' | 'hull';
@@ -69,8 +71,9 @@ function numToCenter(num: number): { x: number; y: number } {
 
 export const PremiumSlipAnalysisSection: React.FC<
   PremiumSlipAnalysisSectionProps
-> = ({ gameLabel, numbers, geometry, insight }) => {
+> = ({ gameLabel, numbers, geometry, insight, tier = 'PREMIUM' }) => {
   const [lineMode, setLineMode] = useState<LineMode>('sequential');
+  const isUltra = tier === 'ULTRA_PREMIUM';
 
   const selectedSet = new Set(numbers);
 
@@ -102,15 +105,31 @@ export const PremiumSlipAnalysisSection: React.FC<
   return (
     <div className="flex flex-col gap-4 mb-5">
       {/* Selected Numbers & Shape Type Banner */}
-      <div className="rounded-2xl border border-amber-400/35 bg-gradient-to-br from-amber-500/10 via-surface/80 to-amber-500/5 p-4 sm:p-5 shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-amber-400/20">
+      <div
+        className={`rounded-2xl p-4 sm:p-5 shadow-lg ${
+          isUltra
+            ? 'ultra-premium-card'
+            : 'border border-amber-400/35 bg-gradient-to-br from-amber-500/10 via-surface/80 to-amber-500/5'
+        }`}
+      >
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b ${
+            isUltra ? 'border-slate-400/25' : 'border-amber-400/20'
+          }`}
+        >
           <div className="flex items-center gap-2 flex-wrap">
-            <PremiumBadge />
+            {isUltra ? <UltraPremiumBadge /> : <PremiumBadge />}
             <h3 className="font-display text-sm sm:text-base font-extrabold text-main m-0">
               {gameLabel} 로또용지 선 연결 패턴 판독 (7×7 격자)
             </h3>
           </div>
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-400/30 whitespace-nowrap shrink-0">
+          <span
+            className={`text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 ${
+              isUltra
+                ? 'ultra-premium-badge'
+                : 'bg-amber-500/15 text-amber-400 border border-amber-400/30'
+            }`}
+          >
             {geometry.shapeType}
           </span>
         </div>
@@ -428,7 +447,12 @@ export const PremiumSlipAnalysisSection: React.FC<
       {/* Quantitative PREMIUM Mathematical Report */}
       <PremiumInsightCard
         insight={insight}
-        algorithmName={`${gameLabel} PREMIUM 정량 분석`}
+        algorithmName={
+          isUltra
+            ? `${gameLabel} U · PREMIUM 정량 분석`
+            : `${gameLabel} PREMIUM 정량 분석`
+        }
+        tier={tier}
       />
     </div>
   );

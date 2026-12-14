@@ -18,6 +18,7 @@ import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
 import { PremiumInsightCard } from '../../components/PremiumInsightCard';
 import { getAlgorithmTier } from '../../utils';
 import { PremiumSlipAnalysisSection } from '../../components/PremiumSlipAnalysisModal';
+import { UltraPremiumSlipAnalysisSection } from '../../components/UltraPremiumSlipAnalysisSection';
 import {
   CustomFolderSidebar,
   type CustomFolderSelection,
@@ -1507,6 +1508,18 @@ export function History() {
                             numbers={detailData.numbers}
                             geometry={detailData.geometry}
                             insight={detailData.insight}
+                            tier={
+                              detailData.isUltraPremium
+                                ? 'ULTRA_PREMIUM'
+                                : 'PREMIUM'
+                            }
+                          />
+                        )}
+                      {detailData.isUltraPremium &&
+                        detailData.ultraAnalysis && (
+                          <UltraPremiumSlipAnalysisSection
+                            gameLabel={`제 ${detailData.episode}회차`}
+                            ultraAnalysis={detailData.ultraAnalysis}
                           />
                         )}
                       {detailData.analysis && (
