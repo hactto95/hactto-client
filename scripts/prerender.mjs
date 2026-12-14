@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDITORIAL_ARTICLES } from '../src/data/editorialContent.ts';
+import { LEGAL_DOCUMENT_LIST } from '../src/data/legalDocuments.ts';
+import { TOOL_SEO_PAGES } from '../src/data/toolSeoMeta.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -15,6 +17,10 @@ if (!fs.existsSync(templatePath)) {
 
 const templateHtml = fs.readFileSync(templatePath, 'utf8');
 
+// 0. Preserve clean SPA fallback shell (NO hardcoded canonical, NO root body)
+// Used by Nginx `try_files $uri $uri/index.html /_spa.html;` for non-prerendered dynamic routes.
+fs.writeFileSync(path.join(distDir, '_spa.html'), templateHtml, 'utf8');
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -24,7 +30,13 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function renderShell({ title, description, canonical, bodyHtml, structuredData }) {
+function renderShell({
+  title,
+  description,
+  canonical,
+  bodyHtml,
+  structuredData,
+}) {
   const fullTitle = title
     ? `${title} | Hactto - AI 기반 로또 분석`
     : 'Hactto - AI 기반 로또 분석';
@@ -49,6 +61,14 @@ function renderShell({ title, description, canonical, bodyHtml, structuredData }
   html = html.replace(
     /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
     `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:title" content="${escapeHtml(fullTitle)}" />`,
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
   );
 
   const extraHead = [
@@ -86,6 +106,8 @@ const navFooterLinks = `
     <a href="/faq">자주 묻는 질문</a>
     <a href="/generate">번호 생성기</a>
     <a href="/stats">통계 대시보드</a>
+    <a href="/ball-analysis">추첨 번호 분석</a>
+    <a href="/anomaly-detection">이상 감지 분석</a>
     <a href="/board">커뮤니티</a>
     <a href="/terms">이용약관</a>
     <a href="/privacy">개인정보처리방침</a>
@@ -241,39 +263,25 @@ for (const article of EDITORIAL_ARTICLES) {
   );
 }
 
-// 4. Standalone legal policy pages (/terms, /privacy, /refund)
-const legalPages = [
-  {
-    routePath: '/terms',
-    title: '이용약관',
-    description:
-      'Hactto(핵또) 서비스 이용약관, 회원의 권리와 의무, 통계 정보 면책 및 커뮤니티 운영 기준을 안내합니다.',
-    body: '본 약관은 핵또(Hactto)가 운영하는 로또 6/45 데이터 분석 플랫폼의 이용 조건과 권리·의무를 규정합니다. 회사가 제공하는 모든 통계, 14종 알고리즘 및 퀀트 지표는 정보 제공 목적이며 당첨을 보장하지 않습니다. 만 19세 이상 성인만 이용할 수 있으며, 당첨인증 게시판 이미지 위조 및 도용을 금지합니다.',
-  },
-  {
-    routePath: '/privacy',
-    title: '개인정보처리방침',
-    description:
-      'Hactto(핵또)의 개인정보 수집 항목, 이용 목적, 보유·파기 기간, Google AdSense 쿠키 안내 및 보호책임자 정보를 공개합니다.',
-    body: '핵또(Hactto)는 회원가입, 개인 번호 분석 이력 관리, 구독 결제 및 환불 응대, 어뷰징 방지를 위해 최소한의 개인정보만 수집합니다. 회원 탈퇴 시 법정 보관 기간을 제외한 데이터는 지체 없이 파기합니다. Google AdSense 맞춤형 광고 쿠키는 브라우저 또는 Google 광고 설정에서 거부할 수 있습니다. 개인정보 보호책임자: 김수완 (hactto95@gmail.com).',
-  },
-  {
-    routePath: '/refund',
-    title: '환불 규정',
-    description:
-      'Hactto 유료 구독 결제 취소, 7일 이내 청약철회, 중도 해지 시 일할 계산 환불 기준 및 신청 절차를 안내합니다.',
-    body: '결제일로부터 7일 이내에 유료 전용 기능을 사용하지 않은 경우 전액 환불이 가능합니다. 7일 경과 또는 유료 기능 이용 후 중도 해지 시 이용 일수와 결제 수수료를 공제한 잔여 금액을 합리적 기준에 따라 환불합니다. 고객지원(/support) 또는 이메일(hactto95@gmail.com)로 접수 시 영업일 기준 3일 이내 처리합니다.',
-  },
-];
-
-for (const legal of legalPages) {
-  const canonical = `https://hactto.com${legal.routePath}`;
+// 4. Standalone legal policy pages (/terms, /privacy, /refund) — SSOT full sections
+for (const legal of LEGAL_DOCUMENT_LIST) {
   const bodyHtml = `
     <main style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Pretendard,Inter,sans-serif;line-height:1.8;">
       <article>
-        <h1>Hactto ${escapeHtml(legal.title)}</h1>
-        <p>${escapeHtml(legal.description)}</p>
-        <p>${escapeHtml(legal.body)}</p>
+        <header>
+          <p>HACTTO POLICY · 시행 및 최종 갱신일 ${escapeHtml(legal.updatedAt)}</p>
+          <h1>Hactto ${escapeHtml(legal.title)}</h1>
+          <p>${escapeHtml(legal.description)}</p>
+        </header>
+        ${legal.sections
+          .map(
+            (sec) => `
+          <section style="margin-top:24px;">
+            <h2>${escapeHtml(sec.heading)}</h2>
+            ${sec.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
+          </section>`,
+          )
+          .join('\n')}
         ${navFooterLinks}
       </article>
     </main>
@@ -283,12 +291,65 @@ for (const legal of legalPages) {
     renderShell({
       title: legal.title,
       description: legal.description,
-      canonical,
+      canonical: legal.canonical,
       bodyHtml,
     }),
   );
 }
 
+// 5. Core interactive tool pages — SSOT metadata & analysis guide
+for (const tool of TOOL_SEO_PAGES) {
+  const bodyHtml = `
+    <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Pretendard,Inter,sans-serif;line-height:1.8;">
+      <header>
+        <h1>${escapeHtml(tool.heading)}</h1>
+        <p>${escapeHtml(tool.description)}</p>
+      </header>
+      <section style="margin-top:24px;">
+        <h2>${escapeHtml(tool.guideHeading)}</h2>
+        <p>${escapeHtml(tool.guideSummary)}</p>
+        <ul>
+          ${tool.highlights
+            .map(
+              (item) =>
+                `<li><strong>${escapeHtml(item.label)}</strong>: ${escapeHtml(item.detail)}</li>`,
+            )
+            .join('\n          ')}
+        </ul>
+      </section>
+      <nav aria-label="관련 분석 문서" style="margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;font-size:14px;">
+        ${tool.relatedLinks
+          .map(
+            (link) =>
+              `<a href="${escapeHtml(link.to)}">${escapeHtml(link.label)}</a>`,
+          )
+          .join('\n        ')}
+      </nav>
+      ${navFooterLinks}
+    </main>
+  `;
+
+  writeRoute(
+    tool.routePath,
+    renderShell({
+      title: tool.title,
+      description: tool.description,
+      canonical: tool.canonical,
+      bodyHtml,
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: `${tool.title} - Hactto`,
+        description: tool.description,
+        url: tool.canonical,
+        applicationCategory: 'UtilitiesApplication',
+        operatingSystem: 'Web',
+        inLanguage: 'ko-KR',
+      },
+    }),
+  );
+}
+
 console.log(
-  `PRERENDER COMPLETE: 1 root + 2 hubs + ${EDITORIAL_ARTICLES.length} articles + ${legalPages.length} legal pages generated.`,
+  `PRERENDER COMPLETE: 1 _spa.html + 1 root + 2 hubs + ${EDITORIAL_ARTICLES.length} articles + ${LEGAL_DOCUMENT_LIST.length} legal pages + ${TOOL_SEO_PAGES.length} tool pages generated.`,
 );
