@@ -6,12 +6,16 @@ import { useAuth } from '../../context/AuthContext';
 import {
   API_BASE_URL,
   getAlgorithmDescription,
+  getAlgorithmTier,
+  isAnyPremiumAlgorithm,
   isPremiumAlgorithm,
+  isUltraPremiumAlgorithm,
   parseAlgorithmName,
 } from '../../utils';
 
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { PremiumBadge } from '../../components/PremiumBadge';
+import { UltraPremiumBadge } from '../../components/UltraPremiumBadge';
 import {
   PremiumInsightCard,
   type PremiumInsightData,
@@ -71,15 +75,8 @@ export function Generate() {
   const [generatedInsight, setGeneratedInsight] =
     useState<PremiumInsightData | null>(null);
   const [premiumAccess, setPremiumAccess] = useState<{
-    gateEnabled: boolean;
     isSubscriber: boolean;
-    monthlyUsed?: number;
-    monthlyRemaining?: number;
-    monthlyLimit?: number;
     slipAnalysisHon?: number;
-    freeTrialUsed: number;
-    freeTrialRemaining: number;
-    freeTrialTotal: number;
   } | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentModalHighlight, setPaymentModalHighlight] = useState<
@@ -152,14 +149,26 @@ export function Generate() {
   const rawGroupedAlgorithms: Record<string, any[]> = {};
   algorithmTypes.forEach((algo) => {
     const type = typeof algo === 'object' ? algo.type : algo;
-    const groupKey = isPremiumAlgorithm(algo) ? 'PREMIUM' : getGroupKey(type);
+    const tier = getAlgorithmTier(algo);
+    const groupKey =
+      tier === 'ULTRA_PREMIUM'
+        ? 'ULTRA_PREMIUM'
+        : tier === 'PREMIUM'
+          ? 'PREMIUM'
+          : getGroupKey(type);
     if (!rawGroupedAlgorithms[groupKey]) {
       rawGroupedAlgorithms[groupKey] = [];
     }
     rawGroupedAlgorithms[groupKey].push(algo);
   });
 
-  const GROUP_ORDER = ['PREMIUM', 'WEIGHTS', 'FREQUENCY', 'BALANCE'];
+  const GROUP_ORDER = [
+    'ULTRA_PREMIUM',
+    'PREMIUM',
+    'WEIGHTS',
+    'FREQUENCY',
+    'BALANCE',
+  ];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const groupedAlgorithms: Record<string, any[]> = {};
   GROUP_ORDER.forEach((key) => {
@@ -387,7 +396,7 @@ export function Generate() {
     const canUseGuestTrial =
       !isAuthenticated &&
       Boolean(guestTrialToken) &&
-      !isPremiumAlgorithm(generatingAlgo);
+      !isAnyPremiumAlgorithm(generatingAlgo);
 
     const runGenerate = async () => {
       setGenerating(true);
@@ -437,7 +446,10 @@ export function Generate() {
             markGuestTrialUsed('generate');
             setGuestTrialTokenState(null);
           }
-          if (errorCode === 'PREMIUM_SUBSCRIPTION_REQUIRED') {
+          if (
+            errorCode === 'ULTRA_PREMIUM_SUBSCRIPTION_REQUIRED' ||
+            errorCode === 'PREMIUM_SUBSCRIPTION_REQUIRED'
+          ) {
             setPaymentModalHighlight('SUBSCRIPTION');
             setShowPaymentModal(true);
           } else if (errorCode === 'INSUFFICIENT_HON') {
@@ -478,7 +490,9 @@ export function Generate() {
     }
 
     const modalDetail =
-      !isAuthenticated && guestTrialToken && isPremiumAlgorithm(generatingAlgo)
+      !isAuthenticated &&
+      guestTrialToken &&
+      isAnyPremiumAlgorithm(generatingAlgo)
         ? PREMIUM_TRIAL_BLOCKED_MODAL
         : !isAuthenticated && isGuestTrialUsed('generate')
           ? TRIAL_EXHAUSTED_MODAL
@@ -487,14 +501,13 @@ export function Generate() {
     requireAuthAction(runGenerate, modalDetail);
   };
 
-  const monthlyRemainingCount =
-    premiumAccess?.monthlyRemaining ?? premiumAccess?.freeTrialRemaining ?? 10;
-  const monthlyLimitCount =
-    premiumAccess?.monthlyLimit ?? premiumAccess?.freeTrialTotal ?? 10;
-
   const selectedAlgoObj = algorithmTypes.find(
     (a) => (typeof a === 'object' ? a.type : a) === generatingAlgo,
   );
+  const selectedTier = getAlgorithmTier(selectedAlgoObj || generatingAlgo);
+  const isUltraSelected = selectedTier === 'ULTRA_PREMIUM';
+  const isPremiumSelected = selectedTier === 'PREMIUM';
+  const isSubscriber = Boolean(premiumAccess?.isSubscriber);
   const currentAlgoComplexity = selectedAlgoObj?.complexity || 0;
   const currentAlgoName =
     selectedAlgoObj?.name ||
@@ -556,9 +569,8 @@ export function Generate() {
                     선택된 알고리즘
                   </span>
                   <span className="font-semibold text-[0.95rem] text-main flex items-center gap-2 flex-wrap">
-                    {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) && (
-                      <PremiumBadge />
-                    )}
+                    {isUltraSelected && <UltraPremiumBadge />}
+                    {isPremiumSelected && <PremiumBadge />}
                     {parseAlgorithmName(
                       algorithmTypes.find(
                         (a) =>
@@ -567,10 +579,18 @@ export function Generate() {
                       ) || generatingAlgo,
                     )}
                     {generatingAlgo && (
-                      <span className="shrink-0 whitespace-nowrap text-[0.68rem] font-bold px-1.5 py-0.5 rounded bg-surface-hover text-muted border border-glass-border-strong">
-                        {currentAlgoComplexity > 0
-                          ? `${currentAlgoComplexity} HON`
-                          : getBadgeDetails(generatingAlgo).text}
+                      <span
+                        className={`shrink-0 whitespace-nowrap inline-flex items-center justify-center text-[0.68rem] font-bold leading-none px-2 py-1 rounded border ${
+                          isUltraSelected
+                            ? 'ultra-premium-badge border-slate-300/60'
+                            : 'bg-surface-hover text-muted border-glass-border-strong'
+                        }`}
+                      >
+                        {isUltraSelected
+                          ? '구독자 전용'
+                          : currentAlgoComplexity > 0
+                            ? `${currentAlgoComplexity} HON`
+                            : getBadgeDetails(generatingAlgo).text}
                       </span>
                     )}
                   </span>
@@ -605,12 +625,26 @@ export function Generate() {
                         {/* 그룹 헤더 */}
                         <div
                           className={`pt-1.5 px-3.5 pb-1 text-[0.72rem] font-bold uppercase tracking-[0.05em] border-b border-glass-border mb-1 flex items-center justify-between ${
-                            groupName === 'PREMIUM'
-                              ? 'text-amber-400'
-                              : 'text-primary-cyan'
+                            groupName === 'ULTRA_PREMIUM'
+                              ? 'text-slate-700 dark:text-slate-100'
+                              : groupName === 'PREMIUM'
+                                ? 'text-amber-400'
+                                : 'text-primary-cyan'
                           }`}
                         >
                           <span className="inline-flex items-center gap-1.5">
+                            {groupName === 'ULTRA_PREMIUM' && (
+                              <svg
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                className="text-violet-400 shrink-0"
+                                aria-hidden="true"
+                              >
+                                <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z" />
+                              </svg>
+                            )}
                             {groupName === 'PREMIUM' && (
                               <svg
                                 width="12"
@@ -623,17 +657,24 @@ export function Generate() {
                                 <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
                               </svg>
                             )}
-                            {groupName === 'PREMIUM'
-                              ? 'PREMIUM 고도화 수학·연결성 분석형'
-                              : groupName === 'WEIGHTS'
-                                ? '가중치 분석형'
-                                : groupName === 'FREQUENCY'
-                                  ? '빈도 분석형'
-                                  : '균형 분석형'}
+                            {groupName === 'ULTRA_PREMIUM'
+                              ? 'U · PREMIUM 구독자 전용 초고도화 분석형'
+                              : groupName === 'PREMIUM'
+                                ? 'PREMIUM 고도화 수학·연결성 분석형'
+                                : groupName === 'WEIGHTS'
+                                  ? '가중치 분석형'
+                                  : groupName === 'FREQUENCY'
+                                    ? '빈도 분석형'
+                                    : '균형 분석형'}
                           </span>
+                          {groupName === 'ULTRA_PREMIUM' && (
+                            <span className="inline-flex items-center justify-center text-[0.65rem] font-extrabold leading-none px-2 py-1 rounded-full ultra-premium-badge">
+                              구독자 전용
+                            </span>
+                          )}
                           {groupName === 'PREMIUM' && (
                             <span className="text-[0.65rem] text-amber-400/80 font-semibold">
-                              10~30 HON
+                              5~15 HON
                             </span>
                           )}
                         </div>
@@ -643,9 +684,13 @@ export function Generate() {
                             typeof algo === 'object' ? algo.type : algo;
                           const badge = getBadgeDetails(type);
                           const isSelected = generatingAlgo === type;
+                          const isUltra = isUltraPremiumAlgorithm(algo);
                           const isPrem = isPremiumAlgorithm(algo);
-                          const algoHon =
-                            typeof algo === 'object' && algo.complexity
+                          const algoHon = isUltra
+                            ? isSubscriber
+                              ? '구독 전용 · 무료'
+                              : '🔒 구독자 전용'
+                            : typeof algo === 'object' && algo.complexity
                               ? `${algo.complexity} HON`
                               : badge.text;
                           return (
@@ -653,7 +698,9 @@ export function Generate() {
                               key={type}
                               className={`custom-select-option ${isSelected ? 'selected' : ''} px-3.5 py-2.5 rounded-lg cursor-pointer transition-all duration-150 flex justify-between items-center text-left border-l-[3px] ${
                                 isSelected
-                                  ? 'border-l-yellow-400 bg-yellow-400/10'
+                                  ? isUltra
+                                    ? 'border-l-violet-400 bg-violet-400/10'
+                                    : 'border-l-yellow-400 bg-yellow-400/10'
                                   : 'border-l-transparent bg-transparent hover:bg-surface-hover hover:border-l-glass-border-strong'
                               }`}
                               onClick={() => {
@@ -672,18 +719,25 @@ export function Generate() {
                               <span
                                 className={`font-semibold text-[0.9rem] flex items-center gap-2 flex-wrap ${
                                   isSelected
-                                    ? 'text-yellow-600 dark:text-yellow-400'
+                                    ? isUltra
+                                      ? 'text-violet-600 dark:text-slate-100'
+                                      : 'text-yellow-600 dark:text-yellow-400'
                                     : 'text-main'
                                 }`}
                               >
+                                {isUltra && (
+                                  <UltraPremiumBadge showTooltip={false} />
+                                )}
                                 {isPrem && <PremiumBadge showTooltip={false} />}
                                 {parseAlgorithmName(algo)}
                               </span>
                               <span
-                                className={`text-[0.65rem] font-bold px-1.5 py-0.5 rounded whitespace-nowrap border ${
-                                  isPrem
-                                    ? 'bg-amber-500/15 text-amber-400 border-amber-400/35'
-                                    : 'bg-surface-hover text-muted border-glass-border-strong'
+                                className={`inline-flex items-center justify-center text-[0.65rem] font-bold leading-none px-2 py-1 rounded whitespace-nowrap border ${
+                                  isUltra
+                                    ? 'ultra-premium-badge border-slate-300/60'
+                                    : isPrem
+                                      ? 'bg-amber-500/15 text-amber-400 border-amber-400/35'
+                                      : 'bg-surface-hover text-muted border-glass-border-strong'
                                 }`}
                               >
                                 {algoHon}
@@ -879,18 +933,30 @@ export function Generate() {
               </>
             )}
 
-            {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) && (
+            {isUltraSelected && (
+              <div className="ultra-premium-card rounded-xl px-4 py-3 mb-4 text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <UltraPremiumBadge />
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-100">
+                    {isSubscriber
+                      ? '정기 구독자 전용 혜택 · U · PREMIUM 알고리즘 무제한 이용 가능'
+                      : 'U · PREMIUM은 정기 구독자 전용 알고리즘입니다 · 구독 후 무제한으로 이용해 보세요'}
+                  </span>
+                </div>
+                <span className="text-[0.68rem] text-dim">
+                  ※ 독립시행 기반 통계 탐색 도구이며 당첨을 보장하지 않습니다.
+                </span>
+              </div>
+            )}
+
+            {isPremiumSelected && (
               <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 mb-4 text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <PremiumBadge />
                   <span className="text-xs font-bold text-amber-400">
-                    {premiumAccess?.isSubscriber
+                    {isSubscriber
                       ? '정기 구독 혜택 적용 중 · 모든 PREMIUM 알고리즘 무제한 무료 이용 가능'
-                      : premiumAccess?.gateEnabled
-                        ? monthlyRemainingCount > 0
-                          ? `비구독자 월간 PREMIUM 한도 ${monthlyRemainingCount}/${monthlyLimitCount}회 남음 (매월 1일 초기화)`
-                          : `이번 달 PREMIUM 이용 한도(${monthlyLimitCount}회)를 모두 사용하셨습니다 · 정기 구독 시 무제한 무료`
-                        : '고도화 수학·연결성 심층 분석 알고리즘 (5~15 HON)'}
+                      : '고도화 수학·연결성 심층 분석 알고리즘 · 횟수 제한 없이 이용 가능'}
                   </span>
                 </div>
                 <span className="text-[0.68rem] text-dim">
@@ -900,7 +966,18 @@ export function Generate() {
             )}
 
             <p className="text-[0.8rem] text-dim text-center mb-3 mt-2">
-              {premiumAccess?.isSubscriber ? (
+              {isUltraSelected ? (
+                isSubscriber ? (
+                  <span className="text-slate-700 dark:text-slate-100 font-bold">
+                    구독자 전용 U · PREMIUM 혜택이 적용됩니다. (무제한 · 0 HON)
+                  </span>
+                ) : (
+                  <span className="text-violet-500 dark:text-violet-300 font-bold">
+                    U · PREMIUM 알고리즘은 월간/연간 정기 구독 시 이용
+                    가능합니다.
+                  </span>
+                )
+              ) : isSubscriber ? (
                 <span className="text-amber-400 font-bold">
                   구독자 무제한 무료 혜택이 적용됩니다. (0 HON)
                 </span>
@@ -911,22 +988,11 @@ export function Generate() {
                     {currentAlgoComplexity} HON
                   </span>
                   이 차감됩니다.
-                  {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) &&
-                    premiumAccess?.gateEnabled &&
-                    monthlyRemainingCount > 0 && (
-                      <span className="text-amber-400 font-semibold ml-1.5">
-                        (이번 달 잔여 {monthlyRemainingCount}/
-                        {monthlyLimitCount}회)
-                      </span>
-                    )}
                 </>
               )}
             </p>
 
-            {isPremiumAlgorithm(selectedAlgoObj || generatingAlgo) &&
-            premiumAccess?.gateEnabled &&
-            !premiumAccess.isSubscriber &&
-            monthlyRemainingCount === 0 ? (
+            {isUltraSelected && !isSubscriber ? (
               <button
                 className="btn-neon btn-cyan h-12"
                 onClick={() => {
@@ -936,7 +1002,7 @@ export function Generate() {
                   });
                 }}
               >
-                월간/연간 구독하고 무제한 이용하기
+                구독하고 U · PREMIUM 이용하기
               </button>
             ) : (
               <button
@@ -945,7 +1011,7 @@ export function Generate() {
                   if (
                     !isAuthenticated &&
                     guestTrialToken &&
-                    !isPremiumAlgorithm(generatingAlgo)
+                    !isAnyPremiumAlgorithm(generatingAlgo)
                   ) {
                     setShowGenerateConfirmModal(true);
                     return;
@@ -953,7 +1019,7 @@ export function Generate() {
                   const modalDetail =
                     !isAuthenticated &&
                     guestTrialToken &&
-                    isPremiumAlgorithm(generatingAlgo)
+                    isAnyPremiumAlgorithm(generatingAlgo)
                       ? PREMIUM_TRIAL_BLOCKED_MODAL
                       : !isAuthenticated && isGuestTrialUsed('generate')
                         ? TRIAL_EXHAUSTED_MODAL
@@ -968,7 +1034,7 @@ export function Generate() {
                   ? '최적 조합 연산 중...'
                   : !isAuthenticated &&
                       guestTrialToken &&
-                      !isPremiumAlgorithm(generatingAlgo)
+                      !isAnyPremiumAlgorithm(generatingAlgo)
                     ? '1회 무료 체험 번호 생성하기'
                     : '예측번호 생성하기'}
               </button>
@@ -1020,26 +1086,30 @@ export function Generate() {
                 <div className="flex justify-between items-center text-[0.85rem]">
                   <span className="text-muted">차감 예정 HON</span>
                   <span className="font-bold text-primary-cyan">
-                    -{currentAlgoComplexity} HON
+                    {isSubscriber
+                      ? isUltraSelected
+                        ? '구독자 전용 (0 HON)'
+                        : '0 HON (구독자 무료)'
+                      : `-${currentAlgoComplexity} HON`}
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-[0.85rem] border-t border-glass-border/40 pt-2">
                   <span className="text-muted">차감 후 잔여 HON</span>
                   <span
                     className={`font-bold ${
-                      totalHon < currentAlgoComplexity
+                      !isSubscriber && totalHon < currentAlgoComplexity
                         ? 'text-error'
                         : 'text-main'
                     }`}
                   >
-                    {Math.max(
-                      0,
-                      totalHon - currentAlgoComplexity,
+                    {(isSubscriber
+                      ? totalHon
+                      : Math.max(0, totalHon - currentAlgoComplexity)
                     ).toLocaleString()}{' '}
                     HON
                   </span>
                 </div>
-                {totalHon < currentAlgoComplexity && (
+                {!isSubscriber && totalHon < currentAlgoComplexity && (
                   <p className="text-[0.75rem] text-error font-medium mt-1 mb-0 text-center">
                     ※ 보유 HON이 부족합니다.
                   </p>
@@ -1126,6 +1196,7 @@ export function Generate() {
                     <PremiumInsightCard
                       insight={generatedInsight}
                       algorithmName={currentAlgoName}
+                      tier={selectedTier}
                     />
                   )}
                   <LottoAnalysisCard

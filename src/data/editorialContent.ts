@@ -344,6 +344,160 @@ export const EDITORIAL_ARTICLES: EditorialArticle[] = [
     relatedSlugs: ['weights-max-min', 'balance-sum', 'backtest-methodology'],
   },
   {
+    slug: 'ultra-anomaly-regime',
+    routePath: '/algorithms/ultra-anomaly-regime',
+    category: 'algorithms',
+    categoryLabel: '알고리즘 백서',
+    title: 'U · PREMIUM 이상 감지 상태 적응형(Anomaly Regime) 알고리즘 백서',
+    subtitle:
+      '7종 이상 패턴·복합 Z-Score·마르코프 전이·Hazard 위험률로 현재 회차 국면을 판별해 소프트 페널티를 동적 조절하는 구독자 전용 초고도화 탐색 엔진',
+    description:
+      'Hactto U · PREMIUM 이상 감지 상태 적응형 알고리즘(ANOMALY_REGIME_ULTRA_PREMIUM)의 7종 이상 태그, 4그룹 복합 Z-Score, 마르코프·Hazard 3단계 국면 판별, 연속 소프트 페널티 수식과 해석 방법을 상세히 공개합니다.',
+    readingTimeMinutes: 7,
+    updatedAt: '2026-12-14',
+    keywords: [
+      'U · PREMIUM',
+      '이상 감지 알고리즘',
+      '마르코프 전이',
+      'Hazard 위험률',
+      '복합 Z-Score',
+      '소프트 페널티',
+    ],
+    sections: [
+      {
+        id: 'overview',
+        heading:
+          '1. 설계 철학: 정적 가중치에서 국면 적응형(Regime-Adaptive)으로',
+        paragraphs: [
+          '기존의 통계·프리미엄 알고리즘은 역대 전체 또는 최근 고정 구간의 확률·연결 구조에 동일한 규칙을 적용합니다. 반면 이상 감지 상태 적응형(ANOMALY_REGIME_ULTRA_PREMIUM) 알고리즘은 번호 조합을 탐색하기 전에 먼저 직전 회차와 누적 이변 주기를 진단하여 현재 회차의 통계적 국면(Regime)을 판별합니다.',
+          '이 모델은 Hactto 이상 감지 대시보드(/anomaly-detection)와 100% 동일한 고정 이론 모수(THEORETICAL_PARAMS) 및 7종 이상 태그 기준을 서버 도메인 코어에 그대로 통합하여, 화면에서 확인한 이상 징후 지표와 번호 탐색 근거가 일관되게 연결되도록 설계되었습니다.',
+        ],
+      },
+      {
+        id: 'seven-tags-and-zscore',
+        heading: '2. 7종 이상 태그와 4개 직교 그룹 복합 Z-Score',
+        paragraphs: [
+          '후보 조합(6개 번호)의 구조적 극단성은 로또 6/45 이론 모집단 모수(합계 평균 138·표준편차 31.14, 고저·홀짝 차이 평균 1.87, 번호대 HHI 평균 0.289, AC 평균 7.75)를 기준으로 표준화됩니다. 합계와 고저비 간의 다중공선성을 줄이기 위해 4개 직교 그룹(크기·홀짝·공간분산·간격복잡도)의 제곱평균제곱근(RMS)으로 compositeZ를 산출합니다.',
+        ],
+        bullets: [
+          'HIGH_SUM (총합 >= 180) / LOW_SUM (총합 <= 95): 합계 분포의 양 극단 꼬리 구간',
+          'DECADE_CLUSTER: 단일 10번대 구간 4개 이상 또는 빈 구간 2개 이상 & 최대 구간 3개 이상',
+          'EXTREME_HIGH_LOW (고저 6:0 / 0:6) · EXTREME_ODD_EVEN (홀짝 6:0 / 0:6)',
+          'LOW_AC (AC <= 4) · CONSECUTIVE_CLUSTER (3연번 이상 또는 2연번 쌍 2개 이상)',
+        ],
+        formulaNote:
+          'compositeZ = sqrt((g_magnitude^2 + g_parity^2 + g_spatial^2 + g_spacing^2) / 4) | 공식 이상(Anomaly): 태그 >= 2개 또는 compositeZ >= 2.0',
+      },
+      {
+        id: 'regime-switching',
+        heading: '3. 마르코프 전이 & Hazard 갭 기반 3단계 국면 판별',
+        paragraphs: [
+          '전체 당첨 이력에서 직전 회차 상태(정상 또는 이상)에 따른 조건부 전이 확률(Markov Transition)과 마지막 공식 이상 회차 이후 경과 회차(currentGap) 구간별 조건부 위험률(Adaptive Hazard Bin)을 계산합니다. 이를 바탕으로 현재 회차를 3개 국면 중 하나로 결정적으로 분류합니다.',
+        ],
+        bullets: [
+          '정상 회귀 국면 (regimeCode = 0, NORMAL_REVERSION): 직전 회차가 공식 이상이었거나 현재 갭 위험률이 기준율 미만일 때. 이상 패턴 소프트 회피 강도를 높여 통계적 중심 분포(compositeZ <= 1.2)를 집중 탐색합니다.',
+          '균형 주의 국면 (regimeCode = 1, CAUTION_BALANCED): 기준율 부근의 중립 구간. 과도한 극단치만 부드럽게 완화하면서 PMI·Lift 연결 구조를 균형 있게 탐색합니다.',
+          '이변 경계 국면 (regimeCode = 2, EXTREME_ALERT): 이변 미출현 갭이 6회 이상이고 현재 구간 위험률 또는 마르코프 전이율이 기준율 대비 1.12배 이상일 때. 경계 다양성(compositeZ 1.1~1.9)을 허용해 희소 조합 탐색 폭을 넓힙니다.',
+        ],
+      },
+      {
+        id: 'soft-penalty',
+        heading: '4. 하드 배제가 아닌 연속 소프트 페널티와 어닐링 결합',
+        paragraphs: [
+          '7종 이상 태그를 0%로 강제 차단하면 조합 공간이 인위적으로 절단되는 부작용이 생깁니다. 이를 방지하기 위해 ANOMALY_REGIME_ULTRA_PREMIUM은 연속 지수 감쇠 형태의 소프트 가중치 exp(-lambda * penalty)를 적용하며, 시간 감쇠 동반출현 모델(PMI·Lift·주변확률) 에너지와 결합해 600스텝 시뮬레이티드 어닐링으로 최적 조합을 정제합니다.',
+        ],
+        formulaNote:
+          'E(S) = -(MarginalPrior(S) + PairPMI_Lift(S) + alpha_regime * ln(SoftAnomalyWeight(S)) - StructuralPenalty(S))',
+      },
+      {
+        id: 'interpretation-and-disclaimer',
+        heading: '5. 리포트 해석 가이드 및 독립시행 유의사항',
+        paragraphs: [
+          '생성 결과 리포트에는 현재 회차 국면 판별 코드(regimeCode), 이변 미출현 경과 갭(currentAnomalyGap), 현재 구간 위험률(anomalyHazardRate), 마르코프 전이 확률(markovAnomalyProb), 최종 조합의 복합 Z-Score(candidateCompositeZ)와 소프트 레짐 적합 가중(softPenaltyMultiplier)이 투명하게 공개됩니다.',
+          '로또 6/45의 모든 추첨은 물리적 독립시행(i.i.d.)이며, 과거의 이변 주기나 마르코프 전이 통계가 다음 회차의 물리적 당첨 확률을 높이지는 않습니다. 본 알고리즘은 이상 감지 지표를 조합 탐색 기준으로 체계화한 구독자 전용 고급 통계 탐색 도구로 활용해 주시기 바랍니다.',
+        ],
+      },
+    ],
+    relatedSlugs: [
+      'ultra-temporal-resonance',
+      'anomaly-detection',
+      'balance-sum',
+    ],
+  },
+  {
+    slug: 'ultra-temporal-resonance',
+    routePath: '/algorithms/ultra-temporal-resonance',
+    category: 'algorithms',
+    categoryLabel: '알고리즘 백서',
+    title:
+      'U · PREMIUM 시계열 위상·이월 공명(Temporal Resonance) 알고리즘 백서',
+    subtitle:
+      '번호별 생존분석(Hazard)·다중 시간창 EWMA(5/15/50회)·이월수/이웃수 전이행렬·주기성 공명을 단일 시간축으로 통합한 구독자 전용 초고도화 탐색 엔진',
+    description:
+      'Hactto U · PREMIUM 시계열 위상·이월 공명 알고리즘(TEMPORAL_RESONANCE_ULTRA_PREMIUM)의 생존 임계 비율, 다중 시간창 모멘텀, 이월·이웃 전이 확률, 자기상관 위상 공명 수식과 해석 가이드를 공개합니다.',
+    readingTimeMinutes: 7,
+    updatedAt: '2026-12-14',
+    keywords: [
+      'U · PREMIUM',
+      '시계열 공명 알고리즘',
+      '생존분석 Hazard',
+      '다중 시간창 EWMA',
+      '이월수 이웃수 전이',
+      '자기상관 위상',
+    ],
+    sections: [
+      {
+        id: 'overview',
+        heading: '1. 설계 철학: 정적 누적 빈도에서 시간축 동역학으로',
+        paragraphs: [
+          '기존의 빈도·상관·스펙트럴 모델은 전체 추첨 이력을 하나의 정적인 행렬로 압축해 번호 간 동반출현 강도를 측정합니다. 반면 시계열 위상·이월 공명(TEMPORAL_RESONANCE_ULTRA_PREMIUM) 알고리즘은 각 번호가 시간축 위에서 어떤 주기·가속도·연속 전이 흐름을 보이고 있는지에 집중합니다.',
+          '거시적 회차 국면을 진단하는 이상 감지 상태 적응형(ANOMALY_REGIME)과 상호보완을 이루도록 설계되어, 두 U · PREMIUM 엔진을 함께 비교하면 거시 국면과 미시 시간축 동역학을 입체적으로 탐색할 수 있습니다.',
+        ],
+      },
+      {
+        id: 'survival-hazard',
+        heading: '2. 번호별 생존분석(Hazard Overdue Ratio)',
+        paragraphs: [
+          '로또 6/45에서 개별 번호의 이론 평균 출현 주기는 45 / 6 = 7.5회입니다. 본 엔진은 1~45번 각 번호의 역대 실제 평균 출현 주기와 현재 미출현 경과 회차(currentGap)의 비율(overdueRatio)을 산출한 뒤, 과도한 극단치 쏠림을 막기 위해 완만한 Weibull형 곡선으로 정규화된 생존 압력 점수를 부여합니다.',
+        ],
+        formulaNote:
+          'overdueRatio(b) = currentGap(b) / empiricalAvgCycle(b) | hazardScore(b) = min(2.2, max(0.15, overdueRatio(b))^0.75)',
+      },
+      {
+        id: 'ewma-and-transitions',
+        heading: '3. 다중 시간창 EWMA(5/15/50회)와 이월수·이웃수 전이행렬',
+        paragraphs: [
+          '단일 최근 구간(예: 최근 5회)만 보면 단기 노이즈에 과적합되기 쉽고, 장기 구간만 보면 최근 흐름 변화가 둔감해집니다. 이를 균형화하기 위해 단기(5회)·중기(15회)·장기(50회) 지수가중 이동평균(EWMA)을 고정 표준 가중치(0.5 / 0.3 / 0.2)로 결합합니다.',
+          '여기에 역대 연속 회차 데이터에서 경험적으로 추정된 이월수(Carryover, 직전 회차 본번호 재출현) 및 이웃수(±1 Neighbor) 전이 확률을 반영하되, 조합 전체에서 이월수(0~2개)·이웃수(1~3개)가 현실적 분포를 벗어나지 않도록 소프트 정규화를 적용합니다.',
+        ],
+        bullets: [
+          '다중 시간창 모멘텀: EWMA_5 * 0.5 + EWMA_15 * 0.3 + EWMA_50 * 0.2',
+          '이월수 전이: 직전 회차 본번호 6개에 경험적 이월 전이 확률 가중 반영 (2개 초과 시 소프트 감쇠)',
+          '이웃수(±1) 전이: 직전 번호와 ±1 인접한 번호에 경험적 이웃 전이 확률 반영 (3개 초과 시 소프트 감쇠)',
+        ],
+      },
+      {
+        id: 'phase-resonance',
+        heading: '4. 자기상관 위상 공명(Phase Resonance) 및 고정 가중합 최적화',
+        paragraphs: [
+          '최근 120회차의 번호별 이진 출현 시계열에서 래그(lag) 2~15회 구간의 조건부 재출현율(자기상관 공명)을 계산합니다. 현재 시점에서 정확히 lag회 전에 출현했던 번호가 과거에도 해당 간격으로 반복 출현한 경험 비율이 높을수록 위상 공명 점수가 상승합니다.',
+          '최종 번호 점수는 과적합과 하이퍼파라미터 폭발을 방지하기 위해 4개 축의 고정 표준 가중치(생존분석 30% + 다중 EWMA 25% + 이월/이웃 전이 25% + 위상 공명 20%)로 통합되며, 동반출현 PMI·Lift 및 구조 균형 제약과 함께 600스텝 어닐링으로 최종 6수를 도출합니다.',
+        ],
+        formulaNote:
+          'W_temporal(b) = 0.30 * Hazard(b) + 0.25 * EWMA_multi(b) + 0.25 * Transition(b) + 0.20 * PhaseResonance(b)',
+      },
+      {
+        id: 'interpretation-and-disclaimer',
+        heading: '5. 리포트 해석 가이드 및 독립시행 유의사항',
+        paragraphs: [
+          '생성 리포트에서는 평균 생존 임계 비율(avgOverdueRatio), 다중 시간창 모멘텀(ewmaMomentumScore), 직전 회차 이월수(carryoverCount), 직전 회차 이웃수(neighborCount), 시계열 위상 공명도(phaseResonanceScore) 5대 시계열 지표를 직관적인 한국어 설명과 함께 확인할 수 있습니다.',
+          '모든 로또 추첨은 독립시행이므로 과거의 출현 주기나 이월·위상 패턴이 미래 당첨을 보장하지 않습니다. 본 알고리즘은 시간축 통계 지표를 정교하게 조합·시각화하여 번호 선택의 탐색 기준을 제공하는 구독자 전용 분석 도구입니다.',
+        ],
+      },
+    ],
+    relatedSlugs: ['ultra-anomaly-regime', 'frequency-pair', 'quant-metrics'],
+  },
+  {
     slug: 'quant-metrics',
     routePath: '/guide/quant-metrics',
     category: 'guides',
@@ -632,6 +786,7 @@ export const EDITORIAL_ARTICLES: EditorialArticle[] = [
       },
     ],
     relatedSlugs: [
+      'ultra-anomaly-regime',
       'quant-metrics',
       'lotto-probability',
       'backtest-methodology',

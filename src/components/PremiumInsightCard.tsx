@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { LottoBall } from './LottoBall';
 import { PremiumBadge } from './PremiumBadge';
-import { PREMIUM_METRIC_LABELS } from '../utils';
+import { UltraPremiumBadge } from './UltraPremiumBadge';
+import { type AlgorithmTier, PREMIUM_METRIC_LABELS } from '../utils';
 
 export interface PremiumPairStrength {
   pair: [number, number];
@@ -18,6 +19,7 @@ export interface PremiumInsightData {
 interface PremiumInsightCardProps {
   insight: PremiumInsightData;
   algorithmName?: string;
+  tier?: AlgorithmTier;
   className?: string;
 }
 
@@ -172,10 +174,12 @@ const MetricTooltipPill: React.FC<MetricTooltipPillProps> = ({
 export const PremiumInsightCard: React.FC<PremiumInsightCardProps> = ({
   insight,
   algorithmName,
+  tier = 'PREMIUM',
   className = '',
 }) => {
   if (!insight || typeof insight.connectivityScore !== 'number') return null;
 
+  const isUltra = tier === 'ULTRA_PREMIUM';
   const score = Math.max(
     0,
     Math.min(100, Math.round(insight.connectivityScore)),
@@ -184,25 +188,61 @@ export const PremiumInsightCard: React.FC<PremiumInsightCardProps> = ({
     ? insight.topPairs.slice(0, 3)
     : [];
   const metricEntries = Object.entries(insight.metrics || {});
+  const regimeCode = insight.metrics?.regimeCode;
+  const regimeLabel =
+    regimeCode === 0
+      ? '정상 회귀 국면 (이상 패턴 소프트 회피)'
+      : regimeCode === 2
+        ? '이변 경계 국면 (경계 다양성 가중)'
+        : regimeCode === 1
+          ? '균형 주의 국면 (중립 소프트 정규화)'
+          : null;
 
   return (
     <div
-      className={`rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-surface/70 to-amber-500/5 p-4 sm:p-5 shadow-lg ${className}`}
+      className={`rounded-2xl p-4 sm:p-5 shadow-lg ${
+        isUltra
+          ? 'ultra-premium-card'
+          : 'border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-surface/70 to-amber-500/5'
+      } ${className}`}
     >
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-amber-400/20">
-        <div className="flex items-center gap-2">
-          <PremiumBadge />
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b ${
+          isUltra ? 'border-slate-300/30' : 'border-amber-400/20'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {isUltra ? <UltraPremiumBadge /> : <PremiumBadge />}
           <h4 className="font-display text-sm sm:text-base font-extrabold text-main m-0">
-            수학적 연결 구조 분석 리포트
+            {isUltra
+              ? '초고도화 레짐·시계열 심층 탐색 리포트'
+              : '수학적 연결 구조 분석 리포트'}
           </h4>
         </div>
         {algorithmName && (
-          <span className="text-xs font-semibold text-amber-400/90">
+          <span
+            className={`text-xs font-semibold ${
+              isUltra
+                ? 'text-slate-600 dark:text-slate-200'
+                : 'text-amber-400/90'
+            }`}
+          >
             {algorithmName}
           </span>
         )}
       </div>
+
+      {isUltra && regimeLabel && (
+        <div className="mb-4 px-3.5 py-2 rounded-xl bg-card/75 border border-slate-300/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-main">
+            현재 회차 국면 판별: {regimeLabel}
+          </span>
+          <span className="text-[0.68rem] text-dim">
+            독립시행 통계 탐색 참고 지표 · 당첨 보장 아님
+          </span>
+        </div>
+      )}
 
       {/* Main Grid: Connectivity Gauge + Top 3 Co-occurrence Pairs */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-4">
@@ -217,7 +257,13 @@ export const PremiumInsightCard: React.FC<PremiumInsightCardProps> = ({
             </span>
           </div>
           <div className="flex items-baseline gap-2 my-1">
-            <span className="font-display text-3xl font-black text-amber-400">
+            <span
+              className={`font-display text-3xl font-black ${
+                isUltra
+                  ? 'text-slate-700 dark:text-slate-100'
+                  : 'text-amber-400'
+              }`}
+            >
               {score}
             </span>
             <span className="text-xs font-bold text-dim whitespace-nowrap">
@@ -226,7 +272,11 @@ export const PremiumInsightCard: React.FC<PremiumInsightCardProps> = ({
           </div>
           <div className="w-full h-2.5 rounded-full bg-surface overflow-hidden border border-glass-border my-2">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-500"
+              className={`h-full rounded-full transition-all duration-500 ${
+                isUltra
+                  ? 'ultra-premium-progress'
+                  : 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300'
+              }`}
               style={{ width: `${score}%` }}
             />
           </div>

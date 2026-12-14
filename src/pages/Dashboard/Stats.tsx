@@ -5,7 +5,7 @@ import {
   API_BASE_URL,
   parseAlgorithmName,
   getBallStyle,
-  isPremiumAlgorithm,
+  isAnyPremiumAlgorithm,
 } from '../../utils';
 import {
   type AlgorithmOverviewItem,
@@ -70,7 +70,7 @@ export function Stats() {
 
   const isPremiumAlgo = useCallback(
     (algoCode: string) =>
-      isPremiumAlgorithm(
+      isAnyPremiumAlgorithm(
         algorithmTypes.find((a) => a.type === algoCode) || algoCode,
       ),
     [algorithmTypes],

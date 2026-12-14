@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { SEO } from '../../components/SEO';
+import { UltraPremiumBadge } from '../../components/UltraPremiumBadge';
 import {
   EDITORIAL_ARTICLES,
   getEditorialsByCategory,
@@ -22,14 +23,14 @@ const HUB_META: Record<
   }
 > = {
   algorithms: {
-    title: '로또 통계 알고리즘 백서',
-    heading: 'Hactto 14종 로또 통계 알고리즘 백서',
+    title: '로또 통계 · U · PREMIUM 알고리즘 백서',
+    heading: 'Hactto 로또 통계 · U · PREMIUM 알고리즘 백서',
     description:
-      '밸런스(총합·홀짝), 빈도(페어·트리플), 가중치(열번호·냉번호·통합) 3대 계열 14종 알고리즘의 수학적 원리와 필터링 구조를 투명하게 공개합니다.',
+      '밸런스·빈도·가중치 14종 기본 모델과 구독자 전용 초고도화 U · PREMIUM(이상 감지 상태 적응형·시계열 위상 공명형) 알고리즘의 수학적 원리와 필터링 구조를 투명하게 공개합니다.',
     canonical: 'https://hactto.com/algorithms',
     badge: 'ALGORITHM WHITEPAPER',
     intro:
-      'Hactto 번호 생성 엔진에 탑재된 모든 통계 모델은 확률론과 역대 당첨 데이터 집계에 기반합니다. 각 알고리즘의 수식, 설계 의도, 장단점과 독립시행 관점의 한계를 문서별로 상세히 확인하실 수 있습니다.',
+      'Hactto 번호 생성 엔진에 탑재된 기본 통계 모델과 구독자 전용 U · PREMIUM 초고도화 엔진은 확률론과 역대 당첨 데이터 집계에 기반합니다. 각 알고리즘의 수식, 설계 의도, 장단점과 독립시행 관점의 한계를 문서별로 상세히 확인하실 수 있습니다.',
   },
   guides: {
     title: '로또 퀀트·확률 데이터 분석 가이드',
@@ -116,7 +117,7 @@ export function EditorialHubPage({ category }: EditorialHubPageProps) {
           >
             {category === 'algorithms'
               ? '퀀트·확률 분석 가이드 보기'
-              : '14종 알고리즘 백서 보기'}
+              : '알고리즘 백서 보기'}
           </Link>
         </div>
       </header>
@@ -131,11 +132,18 @@ export function EditorialHubPage({ category }: EditorialHubPageProps) {
             className="bento-card flex flex-col justify-between p-6 transition-transform duration-200 hover:-translate-y-0.5"
           >
             <div>
-              <div className="flex items-center justify-between text-xs text-dim">
-                <span className="font-semibold text-primary-cyan">
-                  {article.categoryLabel}
+              <div className="flex items-center justify-between gap-2 text-xs text-dim">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-primary-cyan">
+                    {article.categoryLabel}
+                  </span>
+                  {article.slug.startsWith('ultra-') && (
+                    <UltraPremiumBadge showTooltip={false} />
+                  )}
+                </div>
+                <span className="shrink-0">
+                  읽기 약 {article.readingTimeMinutes}분
                 </span>
-                <span>읽기 약 {article.readingTimeMinutes}분</span>
               </div>
               <h2 className="mt-3 text-lg font-bold leading-snug text-main">
                 <Link

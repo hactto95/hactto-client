@@ -5,6 +5,7 @@ import {
   getArchiveDefaultTitle,
   getFolderColorStyle,
   getFolderPathLabel,
+  isArchiveItemUltraPremium,
   type ArchiveFolder,
   type ArchiveItemSummary,
 } from '../../types/archive';
@@ -343,6 +344,7 @@ export const ArchiveListItem: React.FC<ArchiveListItemProps> = ({
                 <ArchiveBadge
                   itemType={item.itemType}
                   isPremium={item.isPremium}
+                  isUltraPremium={isArchiveItemUltraPremium(item)}
                   isScanned={item.isScanned}
                   compact
                 />
