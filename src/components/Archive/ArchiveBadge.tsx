@@ -1,10 +1,16 @@
 import React from 'react';
-import { CrownIcon, ScanChartIcon, SparklesIcon } from './ArchiveIcons';
+import {
+  CrownIcon,
+  ScanChartIcon,
+  SparklesIcon,
+  UltraBadgeIcon,
+} from './ArchiveIcons';
 import type { ArchiveItemType } from '../../types/archive';
 
 interface ArchiveBadgeProps {
   itemType: ArchiveItemType;
   isPremium?: boolean;
+  isUltraPremium?: boolean;
   isScanned?: boolean;
   compact?: boolean;
 }
@@ -12,6 +18,7 @@ interface ArchiveBadgeProps {
 export const ArchiveBadge: React.FC<ArchiveBadgeProps> = ({
   itemType,
   isPremium = false,
+  isUltraPremium = false,
   isScanned = false,
   compact = false,
 }) => {
@@ -56,16 +63,28 @@ export const ArchiveBadge: React.FC<ArchiveBadgeProps> = ({
         )}
         <span>{isAlgorithm ? '생성' : showScanned ? '스캔' : '분석'}</span>
       </span>
-      {isPremium && (
+      {isUltraPremium ? (
         <span
-          title="PREMIUM"
-          aria-label="PREMIUM"
-          className={`inline-flex items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500 shrink-0 ${
+          title="U · PREMIUM"
+          aria-label="U · PREMIUM"
+          className={`ultra-premium-badge-circle inline-flex items-center justify-center rounded-full shrink-0 ${
             compact ? 'h-5 w-5' : 'h-5.5 w-5.5'
           }`}
         >
-          <CrownIcon size={compact ? 11 : 12} />
+          <UltraBadgeIcon size={compact ? 11 : 12} />
         </span>
+      ) : (
+        isPremium && (
+          <span
+            title="PREMIUM"
+            aria-label="PREMIUM"
+            className={`inline-flex items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500 shrink-0 ${
+              compact ? 'h-5 w-5' : 'h-5.5 w-5.5'
+            }`}
+          >
+            <CrownIcon size={compact ? 11 : 12} />
+          </span>
+        )
       )}
     </span>
   );

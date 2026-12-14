@@ -248,6 +248,16 @@ export interface ArchiveItemDetail {
   analysis: any;
 }
 
+export function isArchiveItemUltraPremium(
+  item?: Pick<ArchiveItemSummary, 'itemType' | 'algorithm'> | null,
+): boolean {
+  if (!item || item.itemType !== 'ALGORITHM' || !item.algorithm) return false;
+  return (
+    item.algorithm.tier === 'ULTRA_PREMIUM' ||
+    item.algorithm.type.endsWith('_ULTRA_PREMIUM')
+  );
+}
+
 export function getArchiveDefaultTitle(item: ArchiveItemSummary): string {
   if (item.itemType === 'ALGORITHM') {
     const rawName = item.algorithm?.name ?? '알고리즘 추첨';
