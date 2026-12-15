@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -197,7 +198,7 @@ export function Board() {
   );
   const [sort, setSort] = useState<BoardSort>(initialSort);
   const [page, setPage] = useState<number>(initialPage);
-  const PAGE_LIMIT = 10;
+  const PAGE_LIMIT = 9;
   const [totalPosts, setTotalPosts] = useState<number>(0);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
     try {
@@ -207,6 +208,10 @@ export function Board() {
       return true;
     }
   });
+  const sidebarRef = useRef<HTMLDivElement | null>(null);
+  const [lockedBoardHeight, setLockedBoardHeight] = useState<number | null>(
+    null,
+  );
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((prev) => {
       const next = !prev;
@@ -223,6 +228,21 @@ export function Board() {
     null,
   );
   const [highlightsLoading, setHighlightsLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    const wrapper = sidebarRef.current;
+    const aside = wrapper?.firstElementChild as HTMLElement | null;
+    if (!sidebarOpen || !aside) return;
+    const measure = () => {
+      const h = Math.round(aside.getBoundingClientRect().height);
+      if (h > 0) setLockedBoardHeight(h);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(aside);
+    return () => ro.disconnect();
+  }, [sidebarOpen, highlights]);
   const [rankFilter, setRankFilter] = useState<string>('');
   const [roundFilter, setRoundFilter] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -415,7 +435,16 @@ export function Board() {
       if (res.ok) {
         const data = await res.json();
         setPosts(data.data || []);
-        setTotalPosts(data.meta?.total ?? (data.data?.length || 0));
+        const serverTotal = data.meta?.total;
+        if (typeof serverTotal === 'number') {
+          setTotalPosts(serverTotal);
+        } else if (!q && !ai && !r && !rd && highlights?.categoryCounts) {
+          setTotalPosts(
+            highlights.categoryCounts[cat] ?? (data.data?.length || 0),
+          );
+        } else {
+          setTotalPosts(data.data?.length || 0);
+        }
       }
     } catch (e) {
       console.error(e);
@@ -843,6 +872,7 @@ export function Board() {
         setPreviewImageUrl('');
         setIsWriting(false);
         fetchPosts();
+        fetchHighlights();
         // Navigate to the newly created post
         if (created?.data) {
           setActivePost(created.data);
@@ -2589,7 +2619,12 @@ export function Board() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
             <div
-              className={`${sidebarOpen ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col justify-between h-full`}
+              style={
+                !sidebarOpen && lockedBoardHeight
+                  ? { minHeight: `${lockedBoardHeight}px` }
+                  : undefined
+              }
+              className={`${sidebarOpen ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col justify-between h-full ${!sidebarOpen && !lockedBoardHeight ? 'lg:min-h-[860px]' : ''}`}
             >
               <div className="flex-1">
                 {loading ? (
@@ -2669,14 +2704,13 @@ export function Board() {
                           }}
                           onOpenPost={(id) => fetchPostDetail(id)}
                         />
-                        {(idx + 1) % 8 === 0 && (
-                          <div className="rounded-xl border border-glass-border/60 bg-card/60 px-3 py-2">
-                            <AdSenseBanner
-                              slotKey="board_in_feed"
-                              format="fluid"
-                              isYearlySubscribed={isYearlySubscribed}
-                            />
-                          </div>
+                        {idx === 4 && (
+                          <AdSenseBanner
+                            slotKey="board_in_feed"
+                            format="fluid"
+                            variant="boardRow"
+                            isYearlySubscribed={isYearlySubscribed}
+                          />
                         )}
                       </React.Fragment>
                     ))}
@@ -2700,7 +2734,7 @@ export function Board() {
             </div>
 
             {sidebarOpen && (
-              <div className="lg:col-span-4">
+              <div ref={sidebarRef} className="lg:col-span-4">
                 <BoardSidebar
                   highlights={highlights}
                   loading={highlightsLoading}
@@ -2727,6 +2761,14 @@ export function Board() {
                 />
               </div>
             )}
+          </div>
+
+          <div className="mt-1">
+            <AdSenseBanner
+              slotKey="board_in_feed"
+              format="fluid"
+              isYearlySubscribed={isYearlySubscribed}
+            />
           </div>
         </div>
       )}

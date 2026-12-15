@@ -17,6 +17,7 @@ interface AdSenseBannerProps {
   fallbackVariant?: 'default' | 'minigame';
   isYearlySubscribed?: boolean;
   showHouseFallbackInReview?: boolean;
+  variant?: 'default' | 'boardRow';
 }
 
 declare global {
@@ -138,9 +139,52 @@ const AdFallback: React.FC<{
   );
 };
 
-const HacttoYoutubePromoBanner: React.FC<{ compact?: boolean }> = ({
-  compact = false,
-}) => {
+const HacttoYoutubePromoBanner: React.FC<{
+  compact?: boolean;
+  boardRow?: boolean;
+}> = ({ compact = false, boardRow = false }) => {
+  if (boardRow) {
+    return (
+      <a
+        href="https://www.youtube.com/@hactto95"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group flex w-full items-center justify-between gap-3 rounded-xl border border-rose-500/25 bg-linear-to-r from-card/90 via-card/90 to-rose-500/[0.08] px-3.5 py-2.5 sm:px-4 sm:py-3 no-underline transition-all duration-150 hover:border-rose-500/50 hover:shadow-xs"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-600 text-white shadow-xs transition-transform duration-150 group-hover:scale-105">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+            </svg>
+          </div>
+          <div className="min-w-0 text-left flex flex-col gap-0.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="shrink-0 rounded-md border border-rose-500/35 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-bold leading-none text-rose-400">
+                AD · YOUTUBE
+              </span>
+              <span className="truncate text-[0.93rem] sm:text-[0.96rem] font-semibold tracking-tight text-main group-hover:text-rose-400 transition-colors">
+                HACTTO95 유튜브에서 매주 로또 데이터 분석 쇼츠 보기
+              </span>
+            </div>
+            <span className="text-[11.5px] text-dim truncate">
+              공식 채널 · 역대 패턴 백테스트 &amp; 회차별 퀀트 요약
+            </span>
+          </div>
+        </div>
+
+        <span className="shrink-0 whitespace-nowrap rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-bold text-white transition-colors group-hover:bg-rose-500">
+          채널 보기 →
+        </span>
+      </a>
+    );
+  }
+
   return (
     <a
       href="https://www.youtube.com/@hactto95"
@@ -197,7 +241,9 @@ export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
   style,
   fallbackVariant = 'default',
   isYearlySubscribed = false,
+  variant = 'default',
 }) => {
+  const isBoardRow = variant === 'boardRow';
   const { adSlotFlags } = useApp();
   const isSlotEnabledByAdmin = adSlotFlags[slotKey] !== false;
   const config = AD_SLOTS[slotKey];
@@ -298,6 +344,9 @@ export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
     if (isSideRail) {
       return <AdFallback format={resolvedFormat} variant={fallbackVariant} />;
     }
+    if (isBoardRow) {
+      return <HacttoYoutubePromoBanner boardRow />;
+    }
     return (
       <div
         style={{
@@ -336,12 +385,16 @@ export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
       ref={containerRef}
       style={{
         marginTop:
-          config.safeMarginTopPx > 0
+          !isBoardRow && config.safeMarginTopPx > 0
             ? `${config.safeMarginTopPx}px`
             : undefined,
-        minHeight: `${config.minHeightPx}px`,
+        minHeight: isBoardRow ? '64px' : `${config.minHeightPx}px`,
       }}
-      className="relative flex w-full flex-col items-center justify-center border-t border-glass-border/60 pt-2"
+      className={
+        isBoardRow
+          ? 'relative flex w-full flex-col items-center justify-center rounded-xl border border-glass-border/80 bg-card/80 px-3.5 py-2'
+          : 'relative flex w-full flex-col items-center justify-center border-t border-glass-border/60 pt-2'
+      }
     >
       <span className="mb-1.5 text-[0.65rem] font-medium tracking-wider text-dim uppercase">
         Advertisement
