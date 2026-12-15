@@ -112,10 +112,12 @@ export type PaymentStatus =
   | 'FAILED';
 
 export interface SubscriptionStatus {
-  plan: 'MONTHLY' | 'YEARLY';
+  plan: 'MONTHLY' | 'YEARLY' | 'UNLIMITED';
   status: 'ACTIVE' | 'CANCELLED' | 'EXPIRED';
   startsAt?: string;
   endsAt?: string;
+  creditBalance?: number;
+  freeUntil?: string | null;
 }
 
 export interface LotteryBallStat {

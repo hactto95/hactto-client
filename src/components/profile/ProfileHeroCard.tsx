@@ -1,4 +1,5 @@
 import { AvatarUpload } from '../AvatarUpload';
+import { UltraBadgeIcon } from '../Archive/ArchiveIcons';
 
 interface ProfileHeroCardProps {
   nickname: string;
@@ -84,17 +85,36 @@ export function ProfileHeroCard({
               {nickname}
             </div>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[0.7rem] font-bold border ${
+              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.7rem] font-extrabold tracking-wide border select-none ${
                 isSubscribed
-                  ? 'bg-primary-purple/15 text-primary-purple border-primary-purple/35'
-                  : 'bg-canvas/70 text-dim border-glass-border'
+                  ? isYearly
+                    ? 'ultra-premium-badge'
+                    : 'bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-500/20 text-amber-400 border-amber-400/40 shadow-xs'
+                  : 'bg-canvas/70 text-dim border-glass-border font-bold'
               }`}
             >
-              {isSubscribed
-                ? isYearly
-                  ? '연간 무제한'
-                  : '월간 무제한'
-                : '일반 회원'}
+              {isSubscribed &&
+                (isYearly ? (
+                  <UltraBadgeIcon size={10} className="shrink-0 opacity-95" />
+                ) : (
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    className="text-amber-400 shrink-0"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+                  </svg>
+                ))}
+              <span>
+                {isSubscribed
+                  ? isYearly
+                    ? '연간 무제한'
+                    : '월간 무제한'
+                  : '일반 회원'}
+              </span>
             </span>
           </div>
 

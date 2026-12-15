@@ -399,7 +399,9 @@ export function UserDetailModal({
       (subscription.status === 'CANCELLED' &&
         subscription.endsAt &&
         new Date(subscription.endsAt) > new Date()));
-  const isYearly = isSubscribed && subscription.plan === 'YEARLY';
+  const isYearly =
+    isSubscribed &&
+    (subscription.plan === 'YEARLY' || subscription.plan === 'UNLIMITED');
 
   const filteredEvents = events.filter((e) => {
     if (historyTab === 'FREE') return e.freeAmount !== 0;

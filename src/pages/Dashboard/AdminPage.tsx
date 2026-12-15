@@ -1911,36 +1911,227 @@ function AdminDashboardContent() {
                         </p>
 
                         {inq.type === 'REFUND' && inq.paymentInfo && (
-                          <div className="bg-surface border border-glass-border rounded-md py-2 px-3 mb-2.5 text-xs flex flex-col gap-1">
-                            <div>
-                              <strong>연동 결제 ID:</strong>{' '}
-                              {inq.paymentInfo.paymentId}
-                            </div>
-                            <div>
-                              <strong>결제 금액:</strong>{' '}
-                              {inq.paymentInfo.amount?.toLocaleString()}원 (
-                              {new Date(
-                                inq.paymentInfo.createdAt,
-                              ).toLocaleDateString()}
-                              )
-                            </div>
-                            <div>
-                              <strong>충전된 HON:</strong>{' '}
-                              {inq.paymentInfo.chargedHon} HON
-                            </div>
-                            <div>
-                              <strong>현재 보유 HON:</strong>{' '}
-                              {inq.paymentInfo.currentBalance} HON
-                            </div>
-                            <div className="text-primary-cyan font-bold">
-                              <strong>예상 환불 금액:</strong>{' '}
-                              {inq.paymentInfo.calculatedRefundAmount?.toLocaleString()}
-                              원
-                            </div>
-                            <div className="text-[0.68rem] text-dim mt-0.5">
-                              * 가입 이벤트로 지급된 50 HON은 보유 HON에서
-                              제외된 상태로 계산되었습니다.
-                            </div>
+                          <div className="bg-surface border border-glass-border rounded-lg p-3 mb-2.5 text-xs flex flex-col gap-2">
+                            {inq.paymentInfo.noRefundReason ? (
+                              <>
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[0.68rem] font-bold text-amber-500 dark:text-amber-300">
+                                    환불 대상 없음
+                                  </span>
+                                  <span className="text-[0.72rem] text-dim">
+                                    보유 HON: 유료{' '}
+                                    {(
+                                      inq.paymentInfo.currentPaidHon ?? 0
+                                    ).toLocaleString()}{' '}
+                                    / 무료{' '}
+                                    {(
+                                      inq.paymentInfo.currentFreeHon ?? 0
+                                    ).toLocaleString()}
+                                  </span>
+                                </div>
+                                <div className="text-amber-500 dark:text-amber-300 font-semibold">
+                                  {inq.paymentInfo.noRefundReason}
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                {/* 상단 헤더: 환불 유형 + 상품명 + 결제일 */}
+                                <div className="flex items-center justify-between gap-2 flex-wrap border-b border-glass-border/70 pb-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span
+                                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[0.68rem] font-bold border ${
+                                        inq.paymentInfo.refundType ===
+                                        'SUBSCRIPTION'
+                                          ? 'bg-primary-purple/15 text-primary-purple border-primary-purple/35'
+                                          : 'bg-primary-cyan/15 text-primary-cyan border-primary-cyan/35'
+                                      }`}
+                                    >
+                                      {inq.paymentInfo.refundType ===
+                                      'SUBSCRIPTION'
+                                        ? '정기구독 환불'
+                                        : 'HON 단건 환불'}
+                                    </span>
+                                    <strong className="text-main">
+                                      {inq.paymentInfo.orderName ||
+                                        inq.paymentInfo.productType ||
+                                        '-'}
+                                    </strong>
+                                  </div>
+                                  <span className="text-[0.7rem] text-dim font-mono">
+                                    {inq.paymentInfo.createdAt
+                                      ? new Date(
+                                          inq.paymentInfo.createdAt,
+                                        ).toLocaleDateString('ko-KR')
+                                      : '-'}{' '}
+                                    · ID: {inq.paymentInfo.paymentId}
+                                  </span>
+                                </div>
+
+                                {/* 상세 산정 항목 그리드 */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[0.75rem]">
+                                  <div className="flex justify-between gap-2">
+                                    <span className="text-dim">
+                                      실제 현금 결제액
+                                    </span>
+                                    <span className="font-semibold text-main">
+                                      {(
+                                        inq.paymentInfo.amount ?? 0
+                                      ).toLocaleString()}
+                                      원
+                                    </span>
+                                  </div>
+
+                                  {(inq.paymentInfo.discountAmount ?? 0) >
+                                    0 && (
+                                    <div className="flex justify-between gap-2">
+                                      <span className="text-dim">
+                                        전환 유료 HON 할인
+                                      </span>
+                                      <span className="font-semibold text-amber-400">
+                                        {(
+                                          inq.paymentInfo.discountAmount ?? 0
+                                        ).toLocaleString()}
+                                        원 (
+                                        {(
+                                          inq.paymentInfo.convertedPaidHon ?? 0
+                                        ).toLocaleString()}{' '}
+                                        HON)
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  <div className="flex justify-between gap-2">
+                                    <span className="text-dim">
+                                      환불 산정 기준 원금
+                                    </span>
+                                    <span className="font-semibold text-main">
+                                      {(
+                                        inq.paymentInfo.baseAmount ??
+                                        inq.paymentInfo.amount ??
+                                        0
+                                      ).toLocaleString()}
+                                      원
+                                    </span>
+                                  </div>
+
+                                  {inq.paymentInfo.refundType ===
+                                    'SUBSCRIPTION' && (
+                                    <div className="flex justify-between gap-2">
+                                      <span className="text-dim">
+                                        결제 경과일
+                                      </span>
+                                      <span className="font-semibold text-main">
+                                        {inq.paymentInfo.daysSincePayment ?? 0}
+                                        일 경과 (
+                                        {inq.paymentInfo.isWithin7Days
+                                          ? '7일 이내'
+                                          : '7일 경과'}
+                                        )
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  <div className="flex justify-between gap-2">
+                                    <span className="text-dim">
+                                      위약금 공제 (10%)
+                                    </span>
+                                    <span className="font-semibold text-error">
+                                      {(inq.paymentInfo.penaltyAmount ?? 0) ===
+                                      0
+                                        ? '0원 (면제)'
+                                        : `-${(inq.paymentInfo.penaltyAmount ?? 0).toLocaleString()}원`}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex justify-between gap-2">
+                                    <span className="text-dim">
+                                      사용분 공제
+                                    </span>
+                                    <span className="font-semibold text-error">
+                                      {(inq.paymentInfo.usedValue ?? 0) === 0
+                                        ? '0원 (미사용)'
+                                        : `-${(inq.paymentInfo.usedValue ?? 0).toLocaleString()}원`}
+                                    </span>
+                                  </div>
+
+                                  {inq.paymentInfo.refundType ===
+                                  'SUBSCRIPTION' ? (
+                                    <div className="sm:col-span-2 text-[0.72rem] text-muted bg-canvas/50 rounded px-2 py-1">
+                                      사용 내역: 알고리즘 예측{' '}
+                                      {inq.paymentInfo.predictionCount ?? 0}건 (
+                                      {(
+                                        inq.paymentInfo.predictionUsedWon ?? 0
+                                      ).toLocaleString()}
+                                      원) · 개인 분석{' '}
+                                      {inq.paymentInfo.personalAnalysisCount ??
+                                        0}
+                                      건 (
+                                      {(
+                                        inq.paymentInfo
+                                          .personalAnalysisUsedWon ?? 0
+                                      ).toLocaleString()}
+                                      원)
+                                    </div>
+                                  ) : (
+                                    <div className="sm:col-span-2 text-[0.72rem] text-muted bg-canvas/50 rounded px-2 py-1">
+                                      활성 충전 로트:{' '}
+                                      {(
+                                        inq.paymentInfo.chargedHon ?? 0
+                                      ).toLocaleString()}{' '}
+                                      HON 중 사용{' '}
+                                      {(
+                                        inq.paymentInfo.usedHon ?? 0
+                                      ).toLocaleString()}{' '}
+                                      HON (× 50원) · 현재 보유 유료{' '}
+                                      {(
+                                        inq.paymentInfo.currentPaidHon ?? 0
+                                      ).toLocaleString()}{' '}
+                                      HON / 무료{' '}
+                                      {(
+                                        inq.paymentInfo.currentFreeHon ?? 0
+                                      ).toLocaleString()}{' '}
+                                      HON
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* 계산식 요약 */}
+                                {inq.paymentInfo.formulaSummary && (
+                                  <div className="rounded border border-glass-border/80 bg-canvas/70 px-2.5 py-1.5 text-[0.72rem] font-mono text-muted">
+                                    {inq.paymentInfo.formulaSummary}
+                                  </div>
+                                )}
+
+                                {/* 최종 예상 환불 결과 */}
+                                <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-glass-border/70">
+                                  <div className="flex items-center gap-3 flex-wrap">
+                                    <span className="text-primary-cyan font-extrabold text-[0.82rem]">
+                                      예상 현금 환불:{' '}
+                                      {(
+                                        inq.paymentInfo
+                                          .calculatedRefundAmount ?? 0
+                                      ).toLocaleString()}
+                                      원
+                                    </span>
+                                    {(inq.paymentInfo.restoredPaidHon ?? 0) >
+                                      0 && (
+                                      <span className="text-amber-400 font-extrabold text-[0.82rem]">
+                                        + 유료 HON 복구:{' '}
+                                        {(
+                                          inq.paymentInfo.restoredPaidHon ?? 0
+                                        ).toLocaleString()}{' '}
+                                        HON
+                                      </span>
+                                    )}
+                                  </div>
+                                  {!inq.paymentInfo.refundable && (
+                                    <span className="text-[0.7rem] font-bold text-error">
+                                      ※ 환불 가능액 0원 (거절 처리 권장)
+                                    </span>
+                                  )}
+                                </div>
+                              </>
+                            )}
                           </div>
                         )}
 

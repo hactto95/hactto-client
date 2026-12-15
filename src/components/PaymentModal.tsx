@@ -9,6 +9,60 @@ import { Alert } from './Alert';
 import { RefundPolicyModal } from './RefundPolicyModal';
 import { UpgradeConfirmModal } from './UpgradeConfirmModal';
 import { SubscriptionCancelModal } from './SubscriptionCancelModal';
+import { UltraBadgeIcon } from './Archive/ArchiveIcons';
+
+type PaymentProductType =
+  | 'HON_30'
+  | 'HON_100'
+  | 'HON_200'
+  | 'SUB_MONTHLY'
+  | 'SUB_YEARLY';
+
+interface SubscriptionBillingSchedule {
+  plan: 'MONTHLY' | 'YEARLY';
+  originalAmount: number;
+  discountApplied: number;
+  immediatePayAmount: number;
+  freeCycles: number;
+  freeUntil: string | null;
+  nextDiscountedPaymentAt: string | null;
+  nextDiscountedAmount: number | null;
+  regularBillingStartsAt: string;
+  remainingCreditWon: number;
+  endsAt: string;
+  nextPaymentAt: string;
+}
+
+interface SubscriptionPreviewData {
+  paymentMode: 'EVENT' | 'LIVE';
+  paidHon: number;
+  matchedHon: number;
+  honDiscountWon: number;
+  guards: {
+    hasActiveRefund: boolean;
+    canBuyHon: boolean;
+    canBuyMonthly: boolean;
+    canBuyYearly: boolean;
+    blockedReasons: {
+      hon?: string;
+      monthly?: string;
+      yearly?: string;
+    };
+  };
+  monthly: SubscriptionBillingSchedule;
+  yearly: SubscriptionBillingSchedule;
+}
+
+function formatKoreanDate(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+}
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -38,6 +92,7 @@ export function PaymentModal({
 
   const [hasActiveRefund, setHasActiveRefund] = useState<boolean>(false);
   const [paymentMode, setPaymentMode] = useState<'EVENT' | 'LIVE'>('EVENT');
+  const [preview, setPreview] = useState<SubscriptionPreviewData | null>(null);
   const [highlight, setHighlight] = useState<
     'HON' | 'SUBSCRIPTION' | undefined
   >(initialHighlight);
@@ -90,6 +145,7 @@ export function PaymentModal({
 
   useEffect(() => {
     if (isOpen && user) {
+      let cancelled = false;
       const checkRefundInquiries = async () => {
         try {
           const res = await authFetch(
@@ -103,17 +159,71 @@ export function PaymentModal({
               (inq: { status: string; refundStatus?: string }) =>
                 inq.status === 'PENDING' || inq.refundStatus === 'PROPOSED',
             );
-            setHasActiveRefund(active);
+            if (!cancelled) setHasActiveRefund(active);
           }
         } catch (err) {
           console.error('Failed to check refund inquiries:', err);
         }
       };
+
+      const fetchSubscriptionPreview = async () => {
+        try {
+          const res = await authFetch(
+            `${API_BASE_URL}/payments/subscription-preview`,
+          );
+          if (res.ok) {
+            const json = await res.json();
+            const data = (json?.data || json) as SubscriptionPreviewData;
+            if (!cancelled && data && data.monthly && data.yearly) {
+              setPreview(data);
+              if (data.paymentMode === 'EVENT' || data.paymentMode === 'LIVE') {
+                setPaymentMode(data.paymentMode);
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Failed to fetch subscription preview:', err);
+        }
+      };
+
       checkRefundInquiries();
+      fetchSubscriptionPreview();
+      return () => {
+        cancelled = true;
+      };
     }
   }, [isOpen, user]);
 
   if (!isOpen) return null;
+
+  const isCancelScheduledActive = Boolean(
+    subscription?.status === 'CANCELLED' &&
+    (!subscription.endsAt || new Date(subscription.endsAt) > new Date()),
+  );
+  const isEffectiveSubscription =
+    subscription?.status === 'ACTIVE' || isCancelScheduledActive;
+
+  const effectiveHasActiveRefund =
+    hasActiveRefund || Boolean(preview?.guards.hasActiveRefund);
+  const canBuyHon = preview
+    ? preview.guards.canBuyHon && !hasActiveRefund
+    : !effectiveHasActiveRefund && !isEffectiveSubscription;
+  const canBuyMonthly = preview
+    ? preview.guards.canBuyMonthly && !hasActiveRefund
+    : !effectiveHasActiveRefund && !isEffectiveSubscription;
+  const canBuyYearly = preview
+    ? preview.guards.canBuyYearly && !hasActiveRefund
+    : !effectiveHasActiveRefund &&
+      !isCancelScheduledActive &&
+      subscription?.plan !== 'YEARLY' &&
+      subscription?.plan !== 'UNLIMITED';
+
+  const monthlySchedule = preview?.monthly;
+  const yearlySchedule = preview?.yearly;
+  const monthlyPayAmount = monthlySchedule?.immediatePayAmount ?? 12000;
+  const yearlyPayAmount = yearlySchedule?.immediatePayAmount ?? 100000;
+  const honDiscountWon = preview?.honDiscountWon ?? 0;
+  const displayPaidHon = preview?.paidHon ?? paidHon;
 
   const handleCancelSubscription = async () => {
     if (cancelling) return;
@@ -148,6 +258,7 @@ export function PaymentModal({
   const handlePayment = async (
     amount: number,
     orderName: string,
+    productType: PaymentProductType,
     bypassConfirm = false,
   ) => {
     if (purchasing) return;
@@ -155,7 +266,7 @@ export function PaymentModal({
     // 월간 구독 -> 연간 구독 변경 시 확인 메세지 안내
     if (
       !bypassConfirm &&
-      amount === 100000 &&
+      productType === 'SUB_YEARLY' &&
       subscription?.plan === 'MONTHLY' &&
       subscription.status === 'ACTIVE'
     ) {
@@ -175,6 +286,7 @@ export function PaymentModal({
           amount,
           orderId,
           orderName,
+          productType,
         }),
       });
 
@@ -212,7 +324,11 @@ export function PaymentModal({
         await checkIpStatus();
         showAlert(
           'success',
-          `${orderName} 무료 체험 결제가 완료되었습니다! (이벤트 종료 시 추가된 HON과 구독권은 취소됩니다.)`,
+          paymentMode === 'EVENT'
+            ? `${orderName} 무료 체험 결제가 완료되었습니다! (이벤트 종료 시 추가된 HON과 구독권은 취소됩니다.)`
+            : amount === 0
+              ? `유료 HON 할인 전환으로 ${orderName}이(가) 시작되었습니다!`
+              : `${orderName} 결제가 완료되었습니다!`,
         );
         onSuccess();
         onClose();
@@ -374,10 +490,19 @@ export function PaymentModal({
                 <line x1="12" y1="8" x2="12.01" y2="8" />
               </svg>
               <span>
-                현재 {subscription.plan === 'YEARLY' ? '연간' : '월간'} 무제한
-                구독이 활성화되어 있어 HON 추가 결제가 불가능합니다.
-                {subscription.plan === 'YEARLY' &&
-                  ' (연간 구독 중에는 월간 구독 결제도 불가합니다)'}
+                현재{' '}
+                {subscription.plan === 'YEARLY'
+                  ? '연간'
+                  : subscription.plan === 'UNLIMITED'
+                    ? '무제한'
+                    : '월간'}{' '}
+                구독이 활성화되어 있어 하위 모델(HON 단건 충전
+                {subscription.plan === 'YEARLY'
+                  ? ' 및 월간 구독'
+                  : subscription.plan === 'UNLIMITED'
+                    ? ' 및 유료 구독'
+                    : ''}
+                ) 결제가 제한됩니다.
               </span>
             </div>
             {subscription.endsAt && (
@@ -389,10 +514,9 @@ export function PaymentModal({
           </div>
         )}
 
-        {paymentMode === 'LIVE' &&
-          subscription?.status !== 'ACTIVE' &&
-          paidHon > 0 && (
-            <div className="mb-5 px-4 py-3 bg-amber-500/10 border border-amber-500/25 rounded-lg text-amber-600 dark:text-yellow-400 text-[0.85rem] font-semibold flex items-center gap-2">
+        {isCancelScheduledActive && (
+          <div className="mb-5 px-4 py-3 bg-blue-500/10 border border-blue-500/25 rounded-lg text-blue-600 dark:text-blue-400 text-[0.85rem] font-semibold flex flex-col items-start gap-1">
+            <div className="flex items-center gap-2">
               <svg
                 width="16"
                 height="16"
@@ -404,16 +528,52 @@ export function PaymentModal({
                 strokeLinejoin="round"
                 className="shrink-0"
               >
-                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-                <path d="M9 18h6" />
-                <path d="M10 22h4" />
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="16" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12.01" y2="8" />
               </svg>
               <span>
-                보유하고 계신 충전/유료 HON({paidHon} HON)은 정기 구독을
-                취소/만료하신 후에 언제든 다시 이어서 이용하실 수 있습니다.
+                해지 예약된 구독권이 만료일까지 유효하므로, 유효기간 만료 전에는
+                HON 단건 충전 및 신규 구독 결제가 제한됩니다.
               </span>
             </div>
-          )}
+            {subscription?.endsAt && (
+              <div className="text-[0.78rem] text-muted pl-6">
+                구독 만료 예정일:{' '}
+                {new Date(subscription.endsAt).toLocaleDateString('ko-KR')}
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isEffectiveSubscription && honDiscountWon > 0 && (
+          <div className="mb-5 px-4 py-3 bg-amber-500/10 border border-amber-500/25 rounded-lg text-amber-600 dark:text-yellow-400 text-[0.85rem] font-semibold flex items-center gap-2">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="shrink-0"
+            >
+              <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+              <path d="M9 18h6" />
+              <path d="M10 22h4" />
+            </svg>
+            <span>
+              보유 중인 유료 HON({displayPaidHon.toLocaleString()} HON)의 결제
+              원가{' '}
+              <strong className="underline">
+                {honDiscountWon.toLocaleString()}원
+              </strong>
+              이 월간·연간 구독 결제 시 자동 할인(크레딧 전환)됩니다.
+              {paymentMode === 'EVENT' && ' (체험 이벤트 HON 기준 시뮬레이션)'}
+            </span>
+          </div>
+        )}
 
         {/* 3열 카드 그리드 레이아웃 */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-5 mt-2.5">
@@ -436,12 +596,13 @@ export function PaymentModal({
               {/* 1,000원 -> 30혼 가로 미니 카드 */}
               <div
                 onClick={() =>
-                  !hasActiveRefund &&
-                  subscription?.status !== 'ACTIVE' &&
-                  handlePayment(1000, '30 HON 충전')
+                  canBuyHon && handlePayment(1000, '30 HON 충전', 'HON_30')
+                }
+                title={
+                  canBuyHon ? undefined : preview?.guards.blockedReasons.hon
                 }
                 className={`flex justify-between items-center px-4 py-3 bg-surface border border-glass-border rounded-lg transition-all duration-200 flex-1 ${
-                  hasActiveRefund || subscription?.status === 'ACTIVE'
+                  !canBuyHon
                     ? 'cursor-not-allowed opacity-40'
                     : 'cursor-pointer opacity-100 hover:border-primary-cyan hover:bg-primary-cyan/5'
                 }`}
@@ -470,12 +631,13 @@ export function PaymentModal({
               {/* 3,000원 -> 100혼 가로 미니 카드 */}
               <div
                 onClick={() =>
-                  !hasActiveRefund &&
-                  subscription?.status !== 'ACTIVE' &&
-                  handlePayment(3000, '100 HON 충전')
+                  canBuyHon && handlePayment(3000, '100 HON 충전', 'HON_100')
+                }
+                title={
+                  canBuyHon ? undefined : preview?.guards.blockedReasons.hon
                 }
                 className={`flex justify-between items-center px-4 py-3 bg-surface border border-glass-border rounded-lg transition-all duration-200 flex-1 ${
-                  hasActiveRefund || subscription?.status === 'ACTIVE'
+                  !canBuyHon
                     ? 'cursor-not-allowed opacity-40'
                     : 'cursor-pointer opacity-100 hover:border-primary-cyan hover:bg-primary-cyan/5'
                 }`}
@@ -504,12 +666,13 @@ export function PaymentModal({
               {/* 5,000원 -> 200혼 가로 미니 카드 */}
               <div
                 onClick={() =>
-                  !hasActiveRefund &&
-                  subscription?.status !== 'ACTIVE' &&
-                  handlePayment(5000, '200 HON 충전')
+                  canBuyHon && handlePayment(5000, '200 HON 충전', 'HON_200')
+                }
+                title={
+                  canBuyHon ? undefined : preview?.guards.blockedReasons.hon
                 }
                 className={`flex justify-between items-center gap-2 px-3.5 py-3 bg-surface border border-glass-border rounded-lg transition-all duration-200 flex-1 ${
-                  hasActiveRefund || subscription?.status === 'ACTIVE'
+                  !canBuyHon
                     ? 'cursor-not-allowed opacity-40'
                     : 'cursor-pointer opacity-100 hover:border-primary-cyan hover:bg-primary-cyan/5'
                 }`}
@@ -550,28 +713,117 @@ export function PaymentModal({
             </div>
           </div>
 
-          {/* 2번째 열: 월간 무제한 이용권 */}
+          {/* 2번째 열: 월간 무제한 이용권 (알고리즘 PREMIUM 골드 크라운 테마) */}
           <div
-            className={`glass-card py-5 px-4 sm:py-6 sm:px-5 border border-glass-border bg-surface flex flex-col h-full min-h-0 lg:min-h-[450px] overflow-visible max-h-none transition-shadow duration-500 ${
+            className={`glass-card py-5 px-4 sm:py-6 sm:px-5 border border-amber-400/30 bg-amber-500/[0.04] flex flex-col h-full min-h-0 lg:min-h-[450px] overflow-visible max-h-none transition-shadow duration-500 ${
               highlight === 'SUBSCRIPTION'
-                ? 'shadow-[0_0_0_2px_var(--primary-purple),0_0_20px_4px_var(--primary-purple-glow)]'
+                ? 'shadow-[0_0_0_2px_#f59e0b,0_0_20px_4px_rgba(245,158,11,0.35)]'
                 : 'shadow-none'
             }`}
           >
-            <h4 className="text-[1.1rem] text-primary-purple m-0 mb-2">
-              월간 무제한 구독
-            </h4>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h4 className="text-[1.1rem] text-amber-500 dark:text-amber-400 m-0">
+                월간 무제한 구독
+              </h4>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.68rem] font-extrabold tracking-wide whitespace-nowrap shrink-0 bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-500/20 text-amber-400 border border-amber-400/40 select-none shadow-xs">
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="text-amber-400 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+                </svg>
+                <span>PRO</span>
+              </span>
+            </div>
             <p className="text-[0.8rem] text-dim m-0 mb-3.5">
               번거로운 충전 없이 한 달 동안 무제한 분석이 가능합니다.
             </p>
             <div className="text-[0.8rem] text-main flex flex-col gap-2 mb-[15px] text-left">
               <div className="flex gap-1.5 items-center">
-                <span className="text-primary-purple">✓</span>
+                <span className="text-amber-500 dark:text-amber-400">✓</span>
                 <span>실시간 알고리즘 무제한 분석</span>
               </div>
             </div>
-            <div className="text-[1.6rem] font-bold text-main my-[15px]">
-              12,000 원 <span className="text-[0.8rem] text-dim">/ 월</span>
+            <div className="my-[15px] flex flex-col gap-1 text-left">
+              {canBuyMonthly &&
+              monthlySchedule &&
+              monthlySchedule.discountApplied > 0 ? (
+                <>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[0.95rem] line-through text-dim font-normal">
+                      12,000 원
+                    </span>
+                    <span className="text-[0.72rem] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-500 dark:text-amber-400">
+                      유료 HON -
+                      {monthlySchedule.discountApplied.toLocaleString()}원
+                    </span>
+                  </div>
+                  <div className="text-[1.6rem] font-bold text-main flex items-baseline gap-1">
+                    <span>{monthlyPayAmount.toLocaleString()} 원</span>
+                    <span className="text-[0.8rem] text-dim">
+                      {monthlyPayAmount === 0 ? '/ 오늘 결제' : '/ 첫 달'}
+                    </span>
+                  </div>
+                  {monthlySchedule.freeCycles > 0 ? (
+                    <div className="mt-2 rounded-lg border border-amber-400/30 bg-amber-500/10 p-2.5 text-[0.74rem] leading-relaxed text-main space-y-1">
+                      <div className="font-bold text-amber-500 dark:text-amber-400">
+                        과금 일정 안내
+                      </div>
+                      <div>
+                        •{' '}
+                        <strong>
+                          {formatKoreanDate(monthlySchedule.freeUntil)}
+                        </strong>
+                        까지 <strong>무료 이용</strong> (
+                        {monthlySchedule.freeCycles}
+                        개월)
+                      </div>
+                      {monthlySchedule.nextDiscountedPaymentAt &&
+                        monthlySchedule.nextDiscountedAmount !== null && (
+                          <div>
+                            •{' '}
+                            <strong>
+                              {formatKoreanDate(
+                                monthlySchedule.nextDiscountedPaymentAt,
+                              )}
+                            </strong>
+                            에{' '}
+                            <strong>
+                              {monthlySchedule.nextDiscountedAmount.toLocaleString()}
+                              원
+                            </strong>{' '}
+                            할인가 결제 (잔여{' '}
+                            {monthlySchedule.remainingCreditWon.toLocaleString()}
+                            원 차감)
+                          </div>
+                        )}
+                      <div>
+                        •{' '}
+                        <strong>
+                          {formatKoreanDate(
+                            monthlySchedule.regularBillingStartsAt,
+                          )}
+                        </strong>
+                        부터 정상가 <strong>12,000원/월</strong> 과금
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[0.74rem] text-dim mt-1">
+                      다음 결제일(
+                      {formatKoreanDate(monthlySchedule.regularBillingStartsAt)}
+                      )부터 정상가 12,000원/월 과금
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-[1.6rem] font-bold text-main">
+                  12,000 원 <span className="text-[0.8rem] text-dim">/ 월</span>
+                </div>
+              )}
             </div>
 
             {subscription?.plan === 'MONTHLY' &&
@@ -619,33 +871,32 @@ export function PaymentModal({
               </div>
             ) : (
               <button
-                onClick={() => handlePayment(12000, '월간 무제한 구독')}
-                disabled={
-                  purchasing ||
-                  hasActiveRefund ||
-                  (subscription?.status === 'ACTIVE' &&
-                    subscription?.plan === 'YEARLY') ||
-                  (subscription?.status === 'CANCELLED' &&
-                    (!subscription.endsAt ||
-                      new Date(subscription.endsAt) > new Date()))
+                onClick={() =>
+                  handlePayment(
+                    monthlyPayAmount,
+                    '월간 무제한 구독',
+                    'SUB_MONTHLY',
+                  )
                 }
-                className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold text-[0.9rem] py-3.5 px-4 rounded-full border-none transition-all duration-200 ${
-                  hasActiveRefund ||
-                  (subscription?.status === 'ACTIVE' &&
-                    subscription?.plan === 'YEARLY') ||
-                  (subscription?.status === 'CANCELLED' &&
-                    (!subscription.endsAt ||
-                      new Date(subscription.endsAt) > new Date()))
-                    ? 'bg-surface text-dim cursor-not-allowed shadow-none opacity-50'
-                    : 'bg-linear-to-br from-primary-purple to-purple-500 text-white cursor-pointer shadow-[0_4px_20px_rgba(168,85,247,0.35)] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(168,85,247,0.55)] opacity-100'
+                disabled={purchasing || !canBuyMonthly}
+                className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-bold text-[0.9rem] py-3.5 px-4 rounded-full transition-all duration-200 ${
+                  !canBuyMonthly
+                    ? 'bg-surface border border-glass-border text-dim cursor-not-allowed shadow-none opacity-50'
+                    : 'bg-gradient-to-r from-amber-500/25 via-yellow-400/25 to-amber-500/25 text-amber-500 dark:text-amber-300 border border-amber-400/55 cursor-pointer shadow-[0_4px_18px_rgba(245,158,11,0.22)] hover:-translate-y-0.5 hover:border-amber-400/85 hover:from-amber-500/35 hover:to-amber-500/35 opacity-100'
                 }`}
               >
                 <span>
-                  {subscription?.status === 'CANCELLED' &&
-                  (!subscription.endsAt ||
-                    new Date(subscription.endsAt) > new Date())
+                  {isCancelScheduledActive
                     ? '기존 구독 만료 후 구매 가능'
-                    : '월간 무제한 시작하기'}
+                    : !canBuyMonthly && subscription?.plan === 'YEARLY'
+                      ? '연간 구독 이용 중'
+                      : !canBuyMonthly && subscription?.plan === 'UNLIMITED'
+                        ? '무제한 구독 이용 중'
+                        : monthlySchedule && monthlySchedule.discountApplied > 0
+                          ? monthlyPayAmount === 0
+                            ? '0원으로 무료 시작하기'
+                            : `${monthlyPayAmount.toLocaleString()}원으로 시작하기`
+                          : '월간 무제한 시작하기'}
                 </span>
                 <svg
                   width="15"
@@ -667,31 +918,35 @@ export function PaymentModal({
             </p>
           </div>
 
-          {/* 3번째 열: 연간 무제한 이용권 */}
+          {/* 3번째 열: 연간 무제한 이용권 (알고리즘 ULTRA_PREMIUM 홀로그램 프리즘 테마) */}
           <div
-            className={`glass-card relative py-5 px-4 sm:py-6 sm:px-5 border border-yellow-500/25 bg-yellow-500/5 flex flex-col h-full min-h-0 lg:min-h-[450px] overflow-visible max-h-none transition-shadow duration-500 ${
+            className={`glass-card ultra-premium-card relative py-5 px-4 sm:py-6 sm:px-5 flex flex-col h-full min-h-0 lg:min-h-[450px] overflow-visible max-h-none transition-shadow duration-500 ${
               highlight === 'SUBSCRIPTION'
-                ? 'shadow-[0_0_0_2px_#eab308,0_0_20px_4px_rgba(234,179,8,0.4)]'
+                ? 'shadow-[0_0_0_2px_#c084fc,0_0_24px_4px_rgba(192,132,252,0.4)]'
                 : 'shadow-none'
             }`}
           >
-            <div className="absolute top-[15px] right-[15px] bg-yellow-500/12 border border-yellow-500 text-yellow-600 dark:text-yellow-500 text-[0.68rem] font-bold px-2 py-[3px] rounded-full shadow-[0_0_10px_rgba(234,179,8,0.2)] tracking-wide">
-              BEST
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h4 className="text-[1.1rem] text-slate-800 dark:text-slate-100 m-0">
+                연간 무제한 구독
+              </h4>
+              <span className="ultra-premium-badge inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[0.68rem] font-extrabold leading-none tracking-wide whitespace-nowrap shrink-0 select-none">
+                <UltraBadgeIcon size={11} className="shrink-0 opacity-95" />
+                <span className="leading-none translate-y-[0.5px]">
+                  YEAR PRO
+                </span>
+              </span>
             </div>
-
-            <h4 className="text-[1.1rem] text-yellow-600 dark:text-yellow-500 m-0 mb-2">
-              연간 무제한 구독
-            </h4>
             <p className="text-[0.8rem] text-dim m-0 mb-3.5">
               1년 요금 일시 선결제로 30% 정가 절감 효과를 보실 수 있습니다.
             </p>
             <div className="text-[0.8rem] text-main flex flex-col gap-2 mb-[15px] text-left">
               <div className="flex gap-1.5 items-center">
-                <span className="text-yellow-600 dark:text-yellow-500">✓</span>
+                <span className="text-violet-500 dark:text-violet-300">✓</span>
                 <span>실시간 알고리즘 무제한 분석 (1년)</span>
               </div>
               <div className="flex gap-1.5 items-center">
-                <span className="text-yellow-600 dark:text-yellow-500">✓</span>
+                <span className="text-violet-500 dark:text-violet-300">✓</span>
                 <span className="inline-flex items-center gap-1 font-semibold">
                   <span>
                     광고 제거{' '}
@@ -699,35 +954,99 @@ export function PaymentModal({
                       (무료 체험 기간 중 광고 표출)
                     </span>
                   </span>
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="shrink-0 text-yellow-500"
-                  >
-                    <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-                  </svg>
+                  <UltraBadgeIcon
+                    size={12}
+                    className="shrink-0 text-violet-400"
+                  />
                 </span>
               </div>
             </div>
             <div className="my-[15px] flex flex-col gap-1 text-left">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[1.05rem] line-through text-dim font-normal">
-                  120,000 원
-                </span>
-                <span className="text-yellow-600 dark:text-yellow-500 text-[0.95rem] font-bold">
-                  ➔
-                </span>
-              </div>
-              <div className="text-[1.8rem] font-bold text-main flex items-baseline gap-1">
-                <span>100,000 원</span>
-                <span className="text-[0.85rem] text-dim">/ 년</span>
-              </div>
+              {canBuyYearly &&
+              yearlySchedule &&
+              yearlySchedule.discountApplied > 0 ? (
+                <>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[0.95rem] line-through text-dim font-normal">
+                      100,000 원
+                    </span>
+                    <span className="ultra-premium-badge text-[0.72rem] font-extrabold px-2 py-0.5 rounded-full">
+                      유료 HON -
+                      {yearlySchedule.discountApplied.toLocaleString()}원
+                    </span>
+                  </div>
+                  <div className="text-[1.8rem] font-bold text-main flex items-baseline gap-1">
+                    <span>{yearlyPayAmount.toLocaleString()} 원</span>
+                    <span className="text-[0.85rem] text-dim">
+                      {yearlyPayAmount === 0 ? '/ 오늘 결제' : '/ 첫 해'}
+                    </span>
+                  </div>
+                  {yearlySchedule.freeCycles > 0 ? (
+                    <div className="mt-2 rounded-lg border border-slate-300/40 dark:border-slate-200/25 bg-violet-500/8 p-2.5 text-[0.74rem] leading-relaxed text-main space-y-1">
+                      <div className="font-bold text-violet-500 dark:text-violet-300">
+                        과금 일정 안내
+                      </div>
+                      <div>
+                        •{' '}
+                        <strong>
+                          {formatKoreanDate(yearlySchedule.freeUntil)}
+                        </strong>
+                        까지 <strong>무료 이용</strong> (
+                        {yearlySchedule.freeCycles}년)
+                      </div>
+                      {yearlySchedule.nextDiscountedPaymentAt &&
+                        yearlySchedule.nextDiscountedAmount !== null && (
+                          <div>
+                            •{' '}
+                            <strong>
+                              {formatKoreanDate(
+                                yearlySchedule.nextDiscountedPaymentAt,
+                              )}
+                            </strong>
+                            에{' '}
+                            <strong>
+                              {yearlySchedule.nextDiscountedAmount.toLocaleString()}
+                              원
+                            </strong>{' '}
+                            할인가 결제 (잔여{' '}
+                            {yearlySchedule.remainingCreditWon.toLocaleString()}
+                            원 차감)
+                          </div>
+                        )}
+                      <div>
+                        •{' '}
+                        <strong>
+                          {formatKoreanDate(
+                            yearlySchedule.regularBillingStartsAt,
+                          )}
+                        </strong>
+                        부터 정상가 <strong>100,000원/년</strong> 과금
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[0.74rem] text-dim mt-1">
+                      다음 결제일(
+                      {formatKoreanDate(yearlySchedule.regularBillingStartsAt)}
+                      )부터 정상가 100,000원/년 과금
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[1.05rem] line-through text-dim font-normal">
+                      120,000 원
+                    </span>
+                    <span className="text-violet-500 dark:text-violet-300 text-[0.95rem] font-bold">
+                      ➔
+                    </span>
+                  </div>
+                  <div className="text-[1.8rem] font-bold text-main flex items-baseline gap-1">
+                    <span>100,000 원</span>
+                    <span className="text-[0.85rem] text-dim">/ 년</span>
+                  </div>
+                </>
+              )}
             </div>
 
             {subscription?.plan === 'YEARLY' &&
@@ -775,29 +1094,30 @@ export function PaymentModal({
               </div>
             ) : (
               <button
-                onClick={() => handlePayment(100000, '연간 무제한 구독')}
-                disabled={
-                  purchasing ||
-                  hasActiveRefund ||
-                  (subscription?.status === 'CANCELLED' &&
-                    (!subscription.endsAt ||
-                      new Date(subscription.endsAt) > new Date()))
+                onClick={() =>
+                  handlePayment(
+                    yearlyPayAmount,
+                    '연간 무제한 구독',
+                    'SUB_YEARLY',
+                  )
                 }
-                className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-bold text-[0.9rem] py-3.5 px-4 rounded-full border-none transition-all duration-200 ${
-                  hasActiveRefund ||
-                  (subscription?.status === 'CANCELLED' &&
-                    (!subscription.endsAt ||
-                      new Date(subscription.endsAt) > new Date()))
-                    ? 'bg-surface text-dim cursor-not-allowed shadow-none opacity-50'
-                    : 'bg-linear-to-br from-yellow-500 to-yellow-600 text-slate-950 cursor-pointer shadow-[0_4px_20px_rgba(234,179,8,0.35)] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(234,179,8,0.55)] opacity-100'
+                disabled={purchasing || !canBuyYearly}
+                className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-extrabold text-[0.9rem] py-3.5 px-4 rounded-full transition-all duration-200 ${
+                  !canBuyYearly
+                    ? 'bg-surface border border-glass-border text-dim cursor-not-allowed shadow-none opacity-50'
+                    : 'ultra-premium-badge cursor-pointer hover:-translate-y-0.5 hover:brightness-105 opacity-100'
                 }`}
               >
                 <span>
-                  {subscription?.status === 'CANCELLED' &&
-                  (!subscription.endsAt ||
-                    new Date(subscription.endsAt) > new Date())
+                  {isCancelScheduledActive
                     ? '기존 구독 만료 후 구매 가능'
-                    : '연간 패스로 30% 절약하기'}
+                    : !canBuyYearly && subscription?.plan === 'UNLIMITED'
+                      ? '무제한 구독 이용 중'
+                      : yearlySchedule && yearlySchedule.discountApplied > 0
+                        ? yearlyPayAmount === 0
+                          ? '0원으로 연간 패스 시작하기'
+                          : `${yearlyPayAmount.toLocaleString()}원으로 시작하기`
+                        : '연간 패스로 30% 절약하기'}
                 </span>
                 <svg
                   width="15"
@@ -831,7 +1151,12 @@ export function PaymentModal({
           onClose={() => setShowUpgradeConfirmModal(false)}
           onConfirm={() => {
             setShowUpgradeConfirmModal(false);
-            handlePayment(100000, '연간 무제한 구독', true);
+            handlePayment(
+              yearlyPayAmount,
+              '연간 무제한 구독',
+              'SUB_YEARLY',
+              true,
+            );
           }}
           subscriptionEndsAt={subscription?.endsAt}
         />
