@@ -1596,10 +1596,65 @@ export function Board() {
 
       {isWriting ? (
         <div className="bento-card p-4 sm:p-6">
-          <h4 className="m-0 mb-4 text-main text-left">
-            {editingPostId ? '게시글 수정' : '새 글 작성'}
-          </h4>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h4 className="m-0 text-main text-left">
+              {editingPostId ? '게시글 수정' : '새 글 작성'}
+            </h4>
+            {editingPostId && (
+              <span className="inline-flex items-center rounded-full border border-glass-border bg-surface px-2.5 py-0.5 text-[0.76rem] font-semibold text-muted">
+                {category === 'WINNING'
+                  ? '당첨 인증'
+                  : category === 'KNOWHOW'
+                    ? '노하우 공유'
+                    : '자유 게시판'}
+              </span>
+            )}
+          </div>
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            {!editingPostId && (
+              <div className="flex flex-wrap items-center gap-2 text-left">
+                <span className="text-[0.8rem] font-semibold text-dim shrink-0">
+                  게시판 선택
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'FREE', label: '자유 게시판' },
+                      { id: 'KNOWHOW', label: '노하우 공유' },
+                      { id: 'WINNING', label: '당첨 인증' },
+                    ] as const
+                  ).map((opt) => {
+                    const isSelected = category === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          if (category === opt.id) return;
+                          setCategory(opt.id);
+                          setWinningImageUrl('');
+                          setLottoRank(null);
+                          setLottoRound(null);
+                          setLottoIdentifier(null);
+                          setLottoError(null);
+                          setPreviewImageUrl('');
+                          setImageFiles([]);
+                        }}
+                        className={`cursor-pointer rounded-full border px-3 py-1 text-[0.78rem] font-bold transition-all ${
+                          isSelected
+                            ? opt.id === 'WINNING'
+                              ? 'border-amber-400/60 bg-amber-500/15 text-amber-500 dark:text-amber-300'
+                              : 'border-primary-cyan/60 bg-primary-cyan/15 text-primary-cyan'
+                            : 'border-glass-border bg-surface text-muted hover:border-glass-border-strong hover:text-main'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {category === 'WINNING' && uploadUI}
             {category === 'WINNING' && (
               <p className="m-0 rounded-lg border border-glass-border bg-surface/50 px-3 py-2 text-left text-[0.76rem] leading-relaxed text-muted">
