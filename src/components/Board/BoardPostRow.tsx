@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { ArchiveBoxIcon } from '../Archive/ArchiveIcons';
 import { MiniLottoBalls } from './MiniLottoBalls';
 import type { BoardCategoryFilter, BoardPostSummary } from '../../types/board';
@@ -77,8 +77,6 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
   onOpenNicknameMenu,
   previewSlot,
 }) => {
-  const [mobileBallsExpanded, setMobileBallsExpanded] = useState(false);
-
   const excerpt = useMemo(() => extractExcerpt(post.content), [post.content]);
 
   const thumbnailUrl =
@@ -187,8 +185,8 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
               </h3>
             </div>
 
-            {/* Row 2: Compact Meta (Avatar + Author + Date + Optional 1-line Excerpt) */}
-            <div className="flex items-center gap-2 min-w-0 text-[11.5px] text-muted">
+            {/* Row 2: Compact Meta (Avatar + Author + Date + Inline Archive Balls OR 1-line Excerpt) */}
+            <div className="flex items-center gap-2 min-w-0 h-5 text-[11.5px] text-muted">
               <span className="inline-flex items-center gap-1.5 shrink-0">
                 {post.isAi ? (
                   <span className="inline-flex items-center gap-1.5">
@@ -246,7 +244,36 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
                 {formatCompactDate(post.createdAt)}
               </span>
 
-              {excerpt && !post.archivePreview && (
+              {previewSlot ? (
+                <>
+                  <span className="text-glass-border-strong shrink-0">·</span>
+                  <span className="min-w-0 truncate">{previewSlot}</span>
+                </>
+              ) : post.archivePreview ? (
+                <>
+                  <span className="text-glass-border-strong shrink-0">·</span>
+                  <span className="hidden sm:inline-flex items-center min-w-0 overflow-hidden">
+                    <MiniLottoBalls
+                      numbers={post.archivePreview.numbers}
+                      episode={post.archivePreview.episode}
+                      totalLinksCount={Math.max(1, archiveCount)}
+                      size="sm"
+                    />
+                  </span>
+                  <span className="sm:hidden inline-flex items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2 py-0.5 text-[10px] font-bold text-primary-cyan shrink-0">
+                    <ArchiveBoxIcon size={10} />
+                    조합 {Math.max(1, archiveCount)}개
+                  </span>
+                </>
+              ) : archiveCount > 0 ? (
+                <>
+                  <span className="text-glass-border-strong shrink-0">·</span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2 py-0.5 text-[10px] font-bold text-primary-cyan shrink-0">
+                    <ArchiveBoxIcon size={10} />
+                    조합 {archiveCount}개
+                  </span>
+                </>
+              ) : excerpt ? (
                 <>
                   <span className="hidden md:inline text-glass-border-strong shrink-0">
                     ·
@@ -255,58 +282,8 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
                     {excerpt}
                   </span>
                 </>
-              )}
+              ) : null}
             </div>
-
-            {/* Optional Compact Inline Archive Preview (Only when archive-linked) */}
-            {previewSlot ? (
-              <div className="pt-0.5">{previewSlot}</div>
-            ) : post.archivePreview ? (
-              <div className="pt-0.5">
-                <div className="hidden sm:inline-flex items-center rounded-lg border border-glass-border/60 bg-surface/60 px-2 py-1">
-                  <MiniLottoBalls
-                    numbers={post.archivePreview.numbers}
-                    episode={post.archivePreview.episode}
-                    totalLinksCount={Math.max(1, archiveCount)}
-                  />
-                </div>
-                <div className="sm:hidden">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMobileBallsExpanded((prev) => !prev);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2 py-0.5 text-[10.5px] font-bold text-primary-cyan cursor-pointer"
-                  >
-                    <ArchiveBoxIcon size={10} />
-                    <span>
-                      조합 {Math.max(1, archiveCount)}개{' '}
-                      {mobileBallsExpanded ? '접기' : '보기'}
-                    </span>
-                  </button>
-                  {mobileBallsExpanded && (
-                    <div
-                      className="mt-1.5 rounded-lg border border-glass-border/60 bg-surface/60 p-1.5"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <MiniLottoBalls
-                        numbers={post.archivePreview.numbers}
-                        episode={post.archivePreview.episode}
-                        totalLinksCount={Math.max(1, archiveCount)}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : archiveCount > 0 ? (
-              <div className="pt-0.5">
-                <span className="inline-flex items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2 py-0.5 text-[10.5px] font-bold text-primary-cyan">
-                  <ArchiveBoxIcon size={10} />
-                  조합 {archiveCount}개
-                </span>
-              </div>
-            ) : null}
           </div>
 
           {/* Right Side: Optional 40px Thumbnail + Compact SVG Metrics */}
