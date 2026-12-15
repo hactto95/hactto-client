@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SEO } from '../../components/SEO';
@@ -14,19 +15,28 @@ import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
 import { UserProfileModal } from '../../components/UserProfileModal';
 import { AiBadge } from '../../components/AiBadge';
-import { CustomSelect } from '../../components/CustomSelect';
 import { AiKnowhowMetaCard } from '../../components/AiKnowhowMetaCard';
 import { AiQuantReportView } from '../../components/AiQuantReportView';
 import { parseAiPostMetadata } from '../../types/aiPostMetadata';
 import type { ArchiveItemSummary } from '../../types/archive';
 import type {
+  BoardArchivePreview,
+  BoardCategoryFilter,
   BoardContentFormat,
+  BoardHighlightsData,
+  BoardSort,
+  BoardViewMode,
   PostArchiveLinkItem,
 } from '../../types/board';
 import { ArchiveLinkPickerModal } from '../../components/Board/ArchiveLinkPickerModal';
 import { PostArchiveLinkCard } from '../../components/Board/PostArchiveLinkCard';
 import BoardContentViewer from '../../components/Board/BoardContentViewer';
 import { plainTextToBoardHtml } from '../../components/Board/boardSanitizer';
+import { BoardToolbar } from '../../components/Board/BoardToolbar';
+import { BoardPostRow } from '../../components/Board/BoardPostRow';
+import { BoardWinningGalleryCard } from '../../components/Board/BoardWinningGalleryCard';
+import { BoardSidebar } from '../../components/Board/BoardSidebar';
+import { BoardPagination } from '../../components/Board/BoardPagination';
 import { ArchiveBoxIcon } from '../../components/Archive/ArchiveIcons';
 import { AdSenseBanner } from '../../components/AdSenseBanner';
 
@@ -71,6 +81,7 @@ interface Post {
   aiMetadata?: string | null;
   comments?: PostComment[];
   archiveLinks?: PostArchiveLinkItem[];
+  archivePreview?: BoardArchivePreview | null;
   attachments?: {
     id: number;
     imageUrl: string;
@@ -156,11 +167,62 @@ export function Board() {
   const { user } = useAuth();
   const userId = user?.id;
   const { isAuthenticated } = useAuth();
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [category, setCategory] = useState<'FREE' | 'KNOWHOW' | 'WINNING'>(
-    'FREE',
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialCategoryParam = searchParams.get('category');
+  const initialCategory: BoardCategoryFilter =
+    initialCategoryParam === 'FREE' ||
+    initialCategoryParam === 'KNOWHOW' ||
+    initialCategoryParam === 'WINNING' ||
+    initialCategoryParam === 'ALL'
+      ? initialCategoryParam
+      : 'ALL';
+  const initialSortParam = searchParams.get('sort');
+  const initialSort: BoardSort =
+    initialSortParam === 'likes' || initialSortParam === 'views'
+      ? initialSortParam
+      : 'latest';
+  const initialPage = Math.max(
+    1,
+    parseInt(searchParams.get('page') || '1', 10) || 1,
   );
-  const [sort, setSort] = useState<'latest' | 'likes' | 'views'>('latest');
+  const initialView: BoardViewMode =
+    searchParams.get('view') === 'gallery' ? 'gallery' : 'list';
+
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [category, setCategory] =
+    useState<BoardCategoryFilter>(initialCategory);
+  const [aiOnly, setAiOnly] = useState<boolean>(
+    searchParams.get('aiOnly') === 'true',
+  );
+  const [sort, setSort] = useState<BoardSort>(initialSort);
+  const [page, setPage] = useState<number>(initialPage);
+  const PAGE_LIMIT = 10;
+  const [totalPosts, setTotalPosts] = useState<number>(0);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('hactto_board_sidebar_open');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hactto_board_sidebar_open', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+  const [viewMode, setViewMode] = useState<BoardViewMode>(initialView);
+  const [highlights, setHighlights] = useState<BoardHighlightsData | null>(
+    null,
+  );
+  const [highlightsLoading, setHighlightsLoading] = useState<boolean>(false);
   const [rankFilter, setRankFilter] = useState<string>('');
   const [roundFilter, setRoundFilter] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -299,6 +361,21 @@ export function Board() {
     }
   };
 
+  const fetchHighlights = useCallback(async () => {
+    setHighlightsLoading(true);
+    try {
+      const res = await authFetch(`${API_BASE_URL}/user/board/highlights`, {});
+      if (res.ok) {
+        const data = await res.json();
+        setHighlights(data.data || null);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setHighlightsLoading(false);
+    }
+  }, []);
+
   const fetchPosts = async (
     cat = category,
     s = sort,
@@ -306,10 +383,22 @@ export function Board() {
     rd = roundFilter,
     q = activeSearchQuery,
     t = activeSearchTarget,
+    p = page,
+    ai = aiOnly,
   ) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ category: cat, sort: s });
+      const params = new URLSearchParams({
+        sort: s,
+        page: String(p),
+        limit: String(PAGE_LIMIT),
+      });
+      if (cat && cat !== 'ALL') {
+        params.append('category', cat);
+      }
+      if (ai) {
+        params.append('aiOnly', 'true');
+      }
       if (cat === 'WINNING') {
         if (r) params.append('rank', r);
         if (rd) params.append('round', rd);
@@ -326,6 +415,7 @@ export function Board() {
       if (res.ok) {
         const data = await res.json();
         setPosts(data.data || []);
+        setTotalPosts(data.meta?.total ?? (data.data?.length || 0));
       }
     } catch (e) {
       console.error(e);
@@ -335,7 +425,30 @@ export function Board() {
     }
   };
 
-  const fetchPostDetail = async (id: number) => {
+  const updateUrlParams = useCallback(
+    (
+      updates: Record<string, string | null | undefined>,
+      options?: { replace?: boolean },
+    ) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(updates)) {
+            if (v === null || v === undefined || v === '') {
+              next.delete(k);
+            } else {
+              next.set(k, v);
+            }
+          }
+          return next;
+        },
+        { replace: options?.replace ?? false },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const fetchPostDetail = async (id: number, syncUrl = true) => {
     try {
       const localUserId = userId || localStorage.getItem('userId');
       const url = localUserId
@@ -345,6 +458,9 @@ export function Board() {
       if (res.ok) {
         const data = await res.json();
         setActivePost(data.data);
+        if (syncUrl) {
+          updateUrlParams({ post: String(id) });
+        }
         if (data.data && typeof data.data.viewCount === 'number') {
           setPosts((prev) =>
             prev.map((p) =>
@@ -359,6 +475,22 @@ export function Board() {
   };
 
   useEffect(() => {
+    fetchHighlights();
+  }, [fetchHighlights]);
+
+  useEffect(() => {
+    const postParam = searchParams.get('post');
+    if (postParam) {
+      const parsedId = parseInt(postParam, 10);
+      if (!Number.isNaN(parsedId) && activePost?.id !== parsedId) {
+        fetchPostDetail(parsedId, false);
+      }
+    } else if (activePost) {
+      setActivePost(null);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     fetchPosts(
       category,
       sort,
@@ -366,6 +498,8 @@ export function Board() {
       roundFilter,
       activeSearchQuery,
       activeSearchTarget,
+      page,
+      aiOnly,
     );
   }, [
     category,
@@ -374,6 +508,8 @@ export function Board() {
     roundFilter,
     activeSearchQuery,
     activeSearchTarget,
+    page,
+    aiOnly,
   ]);
 
   const handleImageUpload = async (
@@ -604,6 +740,7 @@ export function Board() {
           setLottoRound(null);
           setLottoIdentifier(null);
           fetchPosts();
+          fetchHighlights();
           // Stay on the updated post
           if (updated?.data) {
             setActivePost(updated.data);
@@ -764,6 +901,7 @@ export function Board() {
             showAlert('success', '삭제되었습니다.');
             setActivePost(null);
             fetchPosts();
+            fetchHighlights();
           } else {
             showAlert('error', '삭제 권한이 없거나 실패했습니다.');
           }
@@ -936,6 +1074,7 @@ export function Board() {
             showAlert('success', '선택한 글이 삭제되었습니다.');
             setSelectedPostIds([]);
             fetchPosts();
+            fetchHighlights();
           } else {
             showAlert('error', '삭제 권한이 없거나 실패했습니다.');
           }
@@ -1300,322 +1439,130 @@ export function Board() {
         description="AI 주간 브리핑, 퀀트 분석 리포트, 로또 노하우 및 당첨 인증을 사용자들과 공유하는 Hactto 커뮤니티."
         canonical="https://hactto.com/board"
       />
-      <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-main tracking-tight m-0 mb-4">
-          커뮤니티 게시판
-        </h1>
-        <div className="flex justify-between items-center flex-wrap gap-3">
-          <div className="flex gap-2 items-center flex-wrap">
-            {(['FREE', 'KNOWHOW', 'WINNING'] as const).map((cat) => (
-              <button
-                key={cat}
-                onClick={() => {
-                  setCategory(cat);
-                  setIsWriting(false);
-                  setEditingPostId(null);
-                  setActivePost(null);
-                  setWinningImageUrl('');
-                  setLottoRank(null);
-                  setLottoRound(null);
-                  setLottoIdentifier(null);
-                  setLottoError(null);
-                  setPreviewImageUrl('');
-                  setImageFiles([]);
-                  setSelectedArchiveLinks([]);
-                  setIsArchivePickerOpen(false);
-                  setTitle('');
-                  setContent('');
-                }}
-                className={`min-h-[40px] sm:min-h-[44px] py-2 px-4 rounded-xl text-sm font-bold cursor-pointer border transition-all duration-150 whitespace-nowrap shrink-0 inline-flex items-center justify-center ${
-                  category === cat
-                    ? 'border-primary-cyan bg-primary-cyan text-white shadow-xs'
-                    : 'border-glass-border bg-card text-muted hover:text-main hover:bg-surface'
-                }`}
-              >
-                {cat === 'FREE'
-                  ? '자유'
-                  : cat === 'KNOWHOW'
-                    ? '노하우'
-                    : '당첨 인증'}
-              </button>
-            ))}
-
-            {!isWriting && !activePost && isAuthenticated && (
-              <button
-                onClick={() => {
-                  setMyPostsOnly(!myPostsOnly);
-                  setSelectedPostIds([]);
-                }}
-                className={`flex items-center gap-1 min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] py-1.5 px-3 rounded-2xl cursor-pointer font-semibold transition-all duration-200 ml-1 select-none border whitespace-nowrap shrink-0 ${
-                  myPostsOnly
-                    ? 'bg-primary-cyan/12 border-primary-cyan text-primary-cyan'
-                    : 'bg-surface border-glass-border text-muted hover:text-main'
-                }`}
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-                내가 쓴 글
-              </button>
-            )}
-
-            {myPostsOnly && !isWriting && !activePost && (
-              <>
-                <label
-                  className={`flex items-center gap-1.5 min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] text-main ml-1 cursor-pointer select-none py-1.5 px-3 rounded-2xl transition-all duration-200 border whitespace-nowrap shrink-0 ${
-                    filteredPosts.length > 0 &&
-                    selectedPostIds.length === filteredPosts.length
-                      ? 'bg-primary-cyan/15 border-primary-cyan'
-                      : 'bg-surface border-glass-border'
-                  }`}
-                >
-                  <div
-                    className={`w-3.5 h-3.5 rounded flex items-center justify-center transition-all duration-200 ${
-                      filteredPosts.length > 0 &&
-                      selectedPostIds.length === filteredPosts.length
-                        ? 'border-none bg-primary-cyan'
-                        : 'border border-glass-border-strong bg-transparent'
-                    }`}
-                  >
-                    {filteredPosts.length > 0 &&
-                      selectedPostIds.length === filteredPosts.length && (
-                        <svg
-                          width="10"
-                          height="10"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="#000"
-                          strokeWidth="4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                      )}
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={
-                      filteredPosts.length > 0 &&
-                      selectedPostIds.length === filteredPosts.length
-                    }
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedPostIds(filteredPosts.map((p) => p.id));
-                      } else {
-                        setSelectedPostIds([]);
-                      }
-                    }}
-                    className="hidden"
-                  />
-                  전체 선택
-                </label>
-                <button
-                  onClick={handleBulkDelete}
-                  disabled={selectedPostIds.length === 0}
-                  className={`flex items-center gap-1 min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] py-1.5 px-3 rounded-2xl font-semibold transition-all duration-200 ml-1 select-none border whitespace-nowrap shrink-0 ${
-                    selectedPostIds.length > 0
-                      ? 'bg-error/15 border-error/50 text-error cursor-pointer opacity-100'
-                      : 'bg-surface border-glass-border text-muted cursor-not-allowed opacity-50'
-                  }`}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="mr-1"
-                  >
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                    <line x1="10" y1="11" x2="10" y2="17"></line>
-                    <line x1="14" y1="11" x2="14" y2="17"></line>
-                  </svg>
-                  선택 삭제 ({selectedPostIds.length})
-                </button>
-              </>
-            )}
-          </div>
-
-          {!isWriting && !activePost && isAuthenticated && (
-            <button
-              onClick={() => {
-                setIsWriting(true);
-                setEditingPostId(null);
-                setTitle('');
-                setContent('');
-                setImageFiles([]);
-                setExistingAttachments([]);
-                setSelectedArchiveLinks([]);
-                setIsArchivePickerOpen(false);
-                setWinningImageUrl('');
-                setLottoRank(null);
-                setLottoRound(null);
-                setLottoIdentifier(null);
-                setLottoError(null);
-                setPreviewImageUrl('');
-              }}
-              className="min-h-[40px] sm:min-h-[44px] py-2 px-4 rounded-xl border border-glass-border-strong bg-surface text-main font-bold cursor-pointer transition-all duration-300 hover:bg-surface-hover hover:border-primary-cyan whitespace-nowrap shrink-0 inline-flex items-center justify-center"
-            >
-              글쓰기
-            </button>
-          )}
-        </div>
-
-        {!isWriting && !activePost && (
-          <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pb-1 border-b border-glass-border">
-            <div className="flex items-center gap-1 sm:gap-2">
-              <button
-                onClick={() => setSort('latest')}
-                className={`bg-transparent border-none min-h-[40px] sm:min-h-[44px] px-1.5 text-xs sm:text-[0.85rem] cursor-pointer transition-colors whitespace-nowrap shrink-0 inline-flex items-center ${
-                  sort === 'latest'
-                    ? 'text-primary-cyan font-bold'
-                    : 'text-muted font-normal hover:text-main'
-                }`}
-              >
-                최신순
-              </button>
-              <span className="text-glass-border-strong text-xs">|</span>
-              <button
-                onClick={() => setSort('likes')}
-                className={`bg-transparent border-none min-h-[40px] sm:min-h-[44px] px-1.5 text-xs sm:text-[0.85rem] cursor-pointer transition-colors whitespace-nowrap shrink-0 inline-flex items-center ${
-                  sort === 'likes'
-                    ? 'text-primary-cyan font-bold'
-                    : 'text-muted font-normal hover:text-main'
-                }`}
-              >
-                좋아요순
-              </button>
-              <span className="text-glass-border-strong text-xs">|</span>
-              <button
-                onClick={() => setSort('views')}
-                className={`bg-transparent border-none min-h-[40px] sm:min-h-[44px] px-1.5 text-xs sm:text-[0.85rem] cursor-pointer transition-colors whitespace-nowrap shrink-0 inline-flex items-center ${
-                  sort === 'views'
-                    ? 'text-primary-cyan font-bold'
-                    : 'text-muted font-normal hover:text-main'
-                }`}
-              >
-                조회순
-              </button>
-            </div>
-
-            {(roundFilter || rankFilter || activeSearchQuery) && (
-              <button
-                onClick={() => {
-                  setRoundFilter('');
-                  setRankFilter('');
-                  setSearchQuery('');
-                  setActiveSearchQuery('');
-                }}
-                className="min-h-[40px] sm:min-h-[44px] text-xs sm:text-[0.82rem] text-muted hover:text-primary-cyan flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
-                </svg>
-                필터 초기화
-              </button>
-            )}
-          </div>
-        )}
-
-        {!isWriting && !activePost && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setActiveSearchQuery(searchQuery);
-              setActiveSearchTarget(searchTarget);
-            }}
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2 mt-3"
-          >
-            {category === 'WINNING' && (
-              <>
-                <CustomSelect
-                  value={rankFilter}
-                  onChange={(val) => setRankFilter(val)}
-                  className="shrink-0"
-                  minWidth={108}
-                  buttonClassName="min-h-[40px] sm:min-h-[44px] px-3 text-[0.88rem] rounded-xl font-medium"
-                  options={[
-                    { value: '', label: '등수 전체' },
-                    { value: '1', label: '1등' },
-                    { value: '2', label: '2등' },
-                    { value: '3', label: '3등' },
-                    { value: '4', label: '4등' },
-                    { value: '5', label: '5등' },
-                  ]}
-                />
-
-                <div className="relative shrink-0 w-28 sm:w-32">
-                  <input
-                    type="number"
-                    placeholder="회차 (예: 1150)"
-                    className="input-glow no-spin min-h-[40px] sm:min-h-[44px] w-full py-2 px-3 text-[0.88rem] rounded-xl bg-input border border-glass-border text-main placeholder:text-muted/80"
-                    value={roundFilter}
-                    onChange={(e) => setRoundFilter(e.target.value)}
-                  />
-                </div>
-              </>
-            )}
-
-            <CustomSelect
-              value={searchTarget}
-              onChange={(val) => setSearchTarget(val)}
-              className="shrink-0"
-              minWidth={94}
-              buttonClassName="min-h-[40px] sm:min-h-[44px] px-3 text-[0.88rem] rounded-xl text-primary-cyan font-bold"
-              options={[
-                { value: 'all', label: '전체' },
-                { value: 'title', label: '제목' },
-                { value: 'content', label: '내용' },
-                { value: 'author', label: '작성자' },
-              ]}
-            />
-
-            <input
-              type="text"
-              placeholder={
-                searchTarget === 'all'
-                  ? '검색어를 입력하세요'
-                  : `${searchTarget === 'title' ? '제목' : searchTarget === 'content' ? '내용' : '작성자'} 검색`
-              }
-              className="input-glow flex-1 min-w-0 min-h-[40px] sm:min-h-[44px] py-2 px-3.5 text-[0.88rem] rounded-xl bg-input border border-glass-border text-main placeholder:text-muted/80"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-
-            <button
-              type="submit"
-              className="min-h-[40px] sm:min-h-[44px] px-5 rounded-xl border border-primary-cyan/40 bg-primary-cyan/15 text-primary-cyan font-bold cursor-pointer transition-all duration-200 hover:bg-primary-cyan hover:text-white whitespace-nowrap shrink-0 text-sm shadow-xs"
-            >
-              검색
-            </button>
-          </form>
-        )}
-      </div>
+      <BoardToolbar
+        category={category}
+        categoryCounts={highlights?.categoryCounts}
+        aiOnly={aiOnly}
+        sort={sort}
+        viewMode={viewMode}
+        searchQuery={searchQuery}
+        searchTarget={searchTarget}
+        activeSearchQuery={activeSearchQuery}
+        rankFilter={rankFilter}
+        roundFilter={roundFilter}
+        myPostsOnly={myPostsOnly}
+        isAuthenticated={isAuthenticated}
+        isWritingOrDetail={Boolean(isWriting || activePost)}
+        filteredCount={filteredPosts.length}
+        selectedPostIds={selectedPostIds}
+        onSelectCategory={(cat) => {
+          setCategory(cat);
+          setPage(1);
+          setIsWriting(false);
+          setEditingPostId(null);
+          setActivePost(null);
+          setWinningImageUrl('');
+          setLottoRank(null);
+          setLottoRound(null);
+          setLottoIdentifier(null);
+          setLottoError(null);
+          setPreviewImageUrl('');
+          setImageFiles([]);
+          setSelectedArchiveLinks([]);
+          setIsArchivePickerOpen(false);
+          setTitle('');
+          setContent('');
+          updateUrlParams(
+            {
+              category: cat === 'ALL' ? null : cat,
+              page: null,
+              post: null,
+            },
+            { replace: true },
+          );
+        }}
+        onToggleAiOnly={() => {
+          const next = !aiOnly;
+          setAiOnly(next);
+          setPage(1);
+          updateUrlParams(
+            { aiOnly: next ? 'true' : null, page: null },
+            { replace: true },
+          );
+        }}
+        onChangeSort={(nextSort) => {
+          setSort(nextSort);
+          setPage(1);
+          updateUrlParams(
+            { sort: nextSort === 'latest' ? null : nextSort, page: null },
+            { replace: true },
+          );
+        }}
+        onChangeViewMode={(mode) => {
+          setViewMode(mode);
+          updateUrlParams(
+            { view: mode === 'list' ? null : mode },
+            { replace: true },
+          );
+        }}
+        onChangeSearchQuery={setSearchQuery}
+        onChangeSearchTarget={setSearchTarget}
+        onSubmitSearch={() => {
+          setActiveSearchQuery(searchQuery);
+          setActiveSearchTarget(searchTarget);
+          setPage(1);
+        }}
+        onChangeRankFilter={(val) => {
+          setRankFilter(val);
+          setPage(1);
+        }}
+        onChangeRoundFilter={(val) => {
+          setRoundFilter(val);
+          setPage(1);
+        }}
+        onResetFilters={() => {
+          setRoundFilter('');
+          setRankFilter('');
+          setSearchQuery('');
+          setActiveSearchQuery('');
+          setAiOnly(false);
+          setPage(1);
+          updateUrlParams({ aiOnly: null, page: null }, { replace: true });
+        }}
+        onToggleMyPostsOnly={() => {
+          setMyPostsOnly(!myPostsOnly);
+          setSelectedPostIds([]);
+        }}
+        onToggleSelectAll={(checked) => {
+          if (checked) {
+            setSelectedPostIds(filteredPosts.map((p) => p.id));
+          } else {
+            setSelectedPostIds([]);
+          }
+        }}
+        onBulkDelete={handleBulkDelete}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={toggleSidebar}
+        onStartWrite={() => {
+          if (category === 'ALL') {
+            setCategory('FREE');
+          }
+          setIsWriting(true);
+          setEditingPostId(null);
+          setTitle('');
+          setContent('');
+          setImageFiles([]);
+          setExistingAttachments([]);
+          setSelectedArchiveLinks([]);
+          setIsArchivePickerOpen(false);
+          setWinningImageUrl('');
+          setLottoRank(null);
+          setLottoRound(null);
+          setLottoIdentifier(null);
+          setLottoError(null);
+          setPreviewImageUrl('');
+        }}
+      />
 
       {isWriting ? (
         <div className="bento-card p-4 sm:p-6">
@@ -2177,6 +2124,7 @@ export function Board() {
               onClick={() => {
                 setShowAttachmentDropdown(false);
                 setActivePost(null);
+                updateUrlParams({ post: null });
               }}
               className="min-h-[40px] sm:min-h-[44px] bg-transparent border border-glass-border text-muted py-1.5 px-3 rounded-lg text-xs sm:text-sm font-medium cursor-pointer hover:text-main hover:bg-surface-hover whitespace-nowrap shrink-0 self-start"
             >
@@ -2614,263 +2562,172 @@ export function Board() {
           </div>
         </div>
       ) : (
-        <div className="bento-card p-3 sm:p-4">
-          {loading ? (
-            <p className="text-center text-muted py-8">불러오는 중...</p>
-          ) : filteredPosts.length === 0 ? (
-            <p className="text-center text-muted py-10">
-              게시글이 존재하지 않습니다.
-            </p>
-          ) : (
-            <div className="flex flex-col">
-              {filteredPosts.map((post, idx) => (
-                <React.Fragment key={post.id}>
-                  <div className="flex items-center py-3 px-2 sm:px-4 border-b border-glass-border">
-                    {myPostsOnly && (
-                      <label className="mr-4 flex items-center cursor-pointer">
-                        <div
-                          className={`w-[18px] h-[18px] rounded-md flex items-center justify-center transition-all duration-200 ${
-                            selectedPostIds.includes(post.id)
-                              ? 'border-none bg-primary-cyan'
-                              : 'border border-glass-border-strong bg-surface'
-                          }`}
-                        >
-                          {selectedPostIds.includes(post.id) && (
-                            <svg
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="#000"
-                              strokeWidth="4"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                          )}
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={selectedPostIds.includes(post.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedPostIds((prev) => [...prev, post.id]);
+        <div className="flex flex-col gap-3">
+          <BoardSidebar
+            highlights={highlights}
+            loading={highlightsLoading}
+            variant="mobile"
+            onOpenPost={(id) => fetchPostDetail(id)}
+            onSelectAiFilter={() => {
+              setAiOnly(true);
+              setPage(1);
+              updateUrlParams(
+                { aiOnly: 'true', page: null },
+                { replace: true },
+              );
+            }}
+            onSelectWinningCategory={() => {
+              setCategory('WINNING');
+              setAiOnly(false);
+              setPage(1);
+              updateUrlParams(
+                { category: 'WINNING', aiOnly: null, page: null },
+                { replace: true },
+              );
+            }}
+          />
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+            <div
+              className={`${sidebarOpen ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col justify-between h-full`}
+            >
+              <div className="flex-1">
+                {loading ? (
+                  <div
+                    className="flex flex-col gap-2"
+                    aria-busy="true"
+                    aria-label="게시글 목록 로딩 중"
+                  >
+                    {[1, 2, 3, 4, 5, 6].map((n) => (
+                      <div
+                        key={n}
+                        className="rounded-xl border border-glass-border bg-card/75 px-4 py-3 animate-pulse space-y-2"
+                      >
+                        <div className="h-4 w-3/4 rounded bg-surface" />
+                        <div className="h-3 w-1/3 rounded bg-surface" />
+                      </div>
+                    ))}
+                  </div>
+                ) : filteredPosts.length === 0 ? (
+                  <div className="rounded-2xl border border-glass-border bg-card/75 flex flex-col items-center justify-center gap-2 py-16 px-4 text-center">
+                    <p className="m-0 text-sm font-semibold text-muted">
+                      조건에 맞는 게시글이 없습니다.
+                    </p>
+                    {(activeSearchQuery ||
+                      aiOnly ||
+                      rankFilter ||
+                      roundFilter) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoundFilter('');
+                          setRankFilter('');
+                          setSearchQuery('');
+                          setActiveSearchQuery('');
+                          setAiOnly(false);
+                          setPage(1);
+                          updateUrlParams(
+                            { aiOnly: null, page: null },
+                            { replace: true },
+                          );
+                        }}
+                        className="btn-outline mt-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        필터 초기화
+                      </button>
+                    )}
+                  </div>
+                ) : category === 'WINNING' && viewMode === 'gallery' ? (
+                  <div
+                    className={`grid grid-cols-1 sm:grid-cols-2 ${sidebarOpen ? '' : 'lg:grid-cols-3'} gap-4`}
+                  >
+                    {filteredPosts.map((post) => (
+                      <BoardWinningGalleryCard
+                        key={post.id}
+                        post={post}
+                        onOpenPost={(id) => fetchPostDetail(id)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {filteredPosts.map((post, idx) => (
+                      <React.Fragment key={post.id}>
+                        <BoardPostRow
+                          post={post}
+                          activeCategory={category}
+                          myPostsOnly={myPostsOnly}
+                          isSelected={selectedPostIds.includes(post.id)}
+                          onToggleSelect={(postId, checked) => {
+                            if (checked) {
+                              setSelectedPostIds((prev) => [...prev, postId]);
                             } else {
                               setSelectedPostIds((prev) =>
-                                prev.filter((id) => id !== post.id),
+                                prev.filter((id) => id !== postId),
                               );
                             }
                           }}
-                          className="hidden"
+                          onOpenPost={(id) => fetchPostDetail(id)}
                         />
-                      </label>
-                    )}
-                    <div
-                      onClick={() => fetchPostDetail(post.id)}
-                      className="flex justify-between items-center flex-1 min-w-0 cursor-pointer gap-2"
-                    >
-                      <div className="text-left flex-1 min-w-0">
-                        <span className="flex flex-wrap items-center gap-1.5 text-main text-[0.98rem] sm:text-base font-semibold leading-snug break-keep text-left">
-                          {post.category === 'WINNING' &&
-                            post.lottoRank &&
-                            post.lottoRank <= 5 && (
-                              <>
-                                <span
-                                  className={`badge badge-rank-${post.lottoRank} py-0.5 px-1.5 text-[0.7rem] mr-1`}
-                                >
-                                  {post.lottoRound
-                                    ? `${post.lottoRound}회 `
-                                    : ''}
-                                  {post.lottoRank}등
-                                </span>
-                                {post.verificationType === 'ONLINE_OCR' ? (
-                                  <span
-                                    title="동행복권 온라인 구매 내역 OCR 판독 결과이며 공식 QR 인증 통계에는 포함되지 않습니다."
-                                    className="rounded border border-slate-400/35 bg-slate-500/15 px-1.5 py-0.5 text-[0.65rem] font-semibold text-muted"
-                                  >
-                                    온라인 공유
-                                  </span>
-                                ) : (
-                                  <span
-                                    title="동행복권 공식 QR코드로 검증된 당첨 인증입니다."
-                                    className="rounded border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 text-[0.65rem] font-semibold text-emerald-500"
-                                  >
-                                    QR 인증
-                                  </span>
-                                )}
-                              </>
-                            )}
-                          {post.title}
-                          {(() => {
-                            const hasAttachment =
-                              (post.attachments &&
-                                post.attachments.length > 0) ||
-                              !!post.imageUrl;
-                            const hasContentImage =
-                              /!\[.*?\]\(.*?\)|<img.*?src=['"].*?['"]/i.test(
-                                post.content,
-                              );
-                            if (!hasAttachment && !hasContentImage) return null;
-                            return (
-                              <span className="list-attachment-icon inline-flex gap-1 items-center">
-                                {hasAttachment && (
-                                  <svg
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.5"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  >
-                                    <title>첨부파일</title>
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                    <polyline points="14 2 14 8 20 8"></polyline>
-                                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                                    <polyline points="10 9 9 9 8 9"></polyline>
-                                  </svg>
-                                )}
-                                {hasContentImage && (
-                                  <svg
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.5"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  >
-                                    <title>본문 이미지</title>
-                                    <rect
-                                      x="3"
-                                      y="3"
-                                      width="18"
-                                      height="18"
-                                      rx="2"
-                                      ry="2"
-                                    ></rect>
-                                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                    <polyline points="21 15 16 10 5 21"></polyline>
-                                  </svg>
-                                )}
-                              </span>
-                            );
-                          })()}
-                        </span>
-                        <div className="text-xs sm:text-[0.82rem] text-muted mt-1.5 text-left flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                          <span className="min-w-0">
-                            {post.isAi ? (
-                              <AiBadge className="mr-1" />
-                            ) : post.isAdmin ? (
-                              <span className="bg-gradient-to-br from-[#FFD700] to-[#F7931A] bg-clip-text text-transparent font-bold mr-1 whitespace-nowrap">
-                                [M] 관리자
-                              </span>
-                            ) : (
-                              <div className="flex items-center gap-1 min-w-0">
-                                <div
-                                  className="w-4 h-4 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[10px] shrink-0"
-                                  style={
-                                    post.user?.avatarUrl
-                                      ? {
-                                          backgroundImage: `url(${post.user.avatarUrl})`,
-                                        }
-                                      : undefined
-                                  }
-                                >
-                                  {!post.user?.avatarUrl &&
-                                    (post.user?.nickname?.charAt(0) ||
-                                      post.userId.charAt(0))}
-                                </div>
-                                <span className="truncate max-w-[120px] sm:max-w-none">
-                                  {post.user?.nickname ||
-                                    post.userId.substring(0, 8)}
-                                </span>
-                              </div>
-                            )}
-                          </span>
-                          <span>|</span>
-                          <span className="whitespace-nowrap shrink-0">
-                            {new Date(post.createdAt).toLocaleDateString()}
-                          </span>
-                          {(post._count?.archiveLinks ?? 0) > 0 && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-cyan/12 text-primary-cyan border border-primary-cyan/25 text-[0.7rem] font-bold whitespace-nowrap shrink-0">
-                              <ArchiveBoxIcon size={11} />
-                              보관함 {post._count?.archiveLinks}
-                            </span>
-                          )}
-                          <span
-                            className="flex items-center gap-0.5 ml-auto text-muted whitespace-nowrap shrink-0"
-                            title="조회수"
-                          >
-                            <svg
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                              <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                            {(post.viewCount ?? 0).toLocaleString()}
-                          </span>
-                          <span className="flex items-center gap-0.5 text-primary-cyan whitespace-nowrap shrink-0">
-                            <svg
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-                            </svg>
-                            {post._count?.likes || 0}
-                          </span>
-                          <span className="flex items-center gap-0.5 text-main whitespace-nowrap shrink-0">
-                            <svg
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                            </svg>
-                            {post._count?.comments || 0}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="text-[0.8rem] text-muted pl-1 sm:pl-3 whitespace-nowrap shrink-0">
-                        ➔
-                      </span>
-                    </div>
+                        {(idx + 1) % 8 === 0 && (
+                          <div className="rounded-xl border border-glass-border/60 bg-card/60 px-3 py-2">
+                            <AdSenseBanner
+                              slotKey="board_in_feed"
+                              format="fluid"
+                              isYearlySubscribed={isYearlySubscribed}
+                            />
+                          </div>
+                        )}
+                      </React.Fragment>
+                    ))}
                   </div>
-                  {(idx + 1) % 8 === 0 && (
-                    <div className="py-2">
-                      <AdSenseBanner
-                        slotKey="board_in_feed"
-                        format="fluid"
-                        isYearlySubscribed={isYearlySubscribed}
-                      />
-                    </div>
-                  )}
-                </React.Fragment>
-              ))}
+                )}
+              </div>
+
+              <BoardPagination
+                page={page}
+                limit={PAGE_LIMIT}
+                total={myPostsOnly ? filteredPosts.length : totalPosts}
+                onChangePage={(nextPage) => {
+                  setPage(nextPage);
+                  updateUrlParams(
+                    { page: nextPage <= 1 ? null : String(nextPage) },
+                    { replace: false },
+                  );
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
             </div>
-          )}
+
+            {sidebarOpen && (
+              <div className="lg:col-span-4">
+                <BoardSidebar
+                  highlights={highlights}
+                  loading={highlightsLoading}
+                  variant="desktop"
+                  onCollapseDesktop={toggleSidebar}
+                  onOpenPost={(id) => fetchPostDetail(id)}
+                  onSelectAiFilter={() => {
+                    setAiOnly(true);
+                    setPage(1);
+                    updateUrlParams(
+                      { aiOnly: 'true', page: null },
+                      { replace: true },
+                    );
+                  }}
+                  onSelectWinningCategory={() => {
+                    setCategory('WINNING');
+                    setAiOnly(false);
+                    setPage(1);
+                    updateUrlParams(
+                      { category: 'WINNING', aiOnly: null, page: null },
+                      { replace: true },
+                    );
+                  }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
