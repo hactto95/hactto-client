@@ -624,17 +624,29 @@ export function PaymentModal({
                   purchasing ||
                   hasActiveRefund ||
                   (subscription?.status === 'ACTIVE' &&
-                    subscription?.plan === 'YEARLY')
+                    subscription?.plan === 'YEARLY') ||
+                  (subscription?.status === 'CANCELLED' &&
+                    (!subscription.endsAt ||
+                      new Date(subscription.endsAt) > new Date()))
                 }
                 className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold text-[0.9rem] py-3.5 px-4 rounded-full border-none transition-all duration-200 ${
                   hasActiveRefund ||
                   (subscription?.status === 'ACTIVE' &&
-                    subscription?.plan === 'YEARLY')
+                    subscription?.plan === 'YEARLY') ||
+                  (subscription?.status === 'CANCELLED' &&
+                    (!subscription.endsAt ||
+                      new Date(subscription.endsAt) > new Date()))
                     ? 'bg-surface text-dim cursor-not-allowed shadow-none opacity-50'
                     : 'bg-linear-to-br from-primary-purple to-purple-500 text-white cursor-pointer shadow-[0_4px_20px_rgba(168,85,247,0.35)] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(168,85,247,0.55)] opacity-100'
                 }`}
               >
-                <span>월간 무제한 시작하기</span>
+                <span>
+                  {subscription?.status === 'CANCELLED' &&
+                  (!subscription.endsAt ||
+                    new Date(subscription.endsAt) > new Date())
+                    ? '기존 구독 만료 후 구매 가능'
+                    : '월간 무제한 시작하기'}
+                </span>
                 <svg
                   width="15"
                   height="15"
@@ -764,14 +776,29 @@ export function PaymentModal({
             ) : (
               <button
                 onClick={() => handlePayment(100000, '연간 무제한 구독')}
-                disabled={purchasing || hasActiveRefund}
+                disabled={
+                  purchasing ||
+                  hasActiveRefund ||
+                  (subscription?.status === 'CANCELLED' &&
+                    (!subscription.endsAt ||
+                      new Date(subscription.endsAt) > new Date()))
+                }
                 className={`w-full mt-auto inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-bold text-[0.9rem] py-3.5 px-4 rounded-full border-none transition-all duration-200 ${
-                  hasActiveRefund
+                  hasActiveRefund ||
+                  (subscription?.status === 'CANCELLED' &&
+                    (!subscription.endsAt ||
+                      new Date(subscription.endsAt) > new Date()))
                     ? 'bg-surface text-dim cursor-not-allowed shadow-none opacity-50'
                     : 'bg-linear-to-br from-yellow-500 to-yellow-600 text-slate-950 cursor-pointer shadow-[0_4px_20px_rgba(234,179,8,0.35)] hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(234,179,8,0.55)] opacity-100'
                 }`}
               >
-                <span>연간 패스로 30% 절약하기</span>
+                <span>
+                  {subscription?.status === 'CANCELLED' &&
+                  (!subscription.endsAt ||
+                    new Date(subscription.endsAt) > new Date())
+                    ? '기존 구독 만료 후 구매 가능'
+                    : '연간 패스로 30% 절약하기'}
+                </span>
                 <svg
                   width="15"
                   height="15"

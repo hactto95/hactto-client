@@ -15,6 +15,7 @@ import {
 } from '../../utils/lottoKpiSummary';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
+import { HomeCommunitySection } from '../../components/HomeCommunitySection';
 import { NextDrawCountdownBadge } from '../../components/NextDrawCountdownBadge';
 import type { WinningNumber } from '../../types';
 import { SEO } from '../../components/SEO';
@@ -467,6 +468,9 @@ export function Home() {
           </button>
         </div>
       )}
+
+      {/* Community Highlights Bento Section */}
+      <HomeCommunitySection />
 
       {/* Bottom Feature Highlights Bento Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
