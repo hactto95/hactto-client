@@ -398,31 +398,101 @@ export function Layout() {
             {!isAdminMode &&
               (isAuthenticated ? (
                 <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      trackFunnelEvent('header_hon_badge_click', {
-                        hasSubscription: subscription?.status === 'ACTIVE',
-                        totalHon: freeHon + paidHon,
-                      });
-                      setPaymentTarget(undefined);
-                      setShowPaymentModal(true);
-                    }}
-                    title="HON 잔액 및 무료 체험 구독 상점 열기"
-                    className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-1.5 text-[0.76rem] sm:text-[0.8rem] font-bold text-primary-cyan whitespace-nowrap transition-all hover:bg-primary-cyan/20"
-                  >
-                    {subscription?.status === 'ACTIVE' ? (
-                      <span className="rounded-md bg-primary-purple px-1.5 py-0.5 text-[0.65rem] font-extrabold text-white">
-                        {subscription.plan === 'YEARLY' ? 'YEAR PRO' : 'PRO'}
-                      </span>
-                    ) : (
-                      <span className="text-[0.72rem] font-extrabold">H</span>
-                    )}
-                    <span>{(freeHon + paidHon).toLocaleString()}</span>
-                    <span className="hidden sm:inline text-[0.7rem] opacity-80">
-                      {subscription?.status === 'ACTIVE' ? '구독중' : '충전'}
-                    </span>
-                  </button>
+                  {(() => {
+                    const isSubActive = subscription?.status === 'ACTIVE';
+                    const isSubCancelScheduled = Boolean(
+                      subscription?.status === 'CANCELLED' &&
+                      (!subscription.endsAt ||
+                        new Date(subscription.endsAt) > new Date()),
+                    );
+                    const hasSub = isSubActive || isSubCancelScheduled;
+                    const isYearly = subscription?.plan === 'YEARLY';
+                    const expiryLabel = subscription?.endsAt
+                      ? new Date(subscription.endsAt).toLocaleDateString(
+                          'ko-KR',
+                        )
+                      : '';
+
+                    const badgeTitle = isSubActive
+                      ? isYearly
+                        ? 'YEAR PRO 연간 구독중 · 관리 열기'
+                        : 'PRO 월간 구독중 · 관리 열기'
+                      : isSubCancelScheduled
+                        ? `${isYearly ? 'YEAR PRO' : 'PRO'} 해지 예약됨${expiryLabel ? ` (${expiryLabel} 만료)` : ''} · 관리 열기`
+                        : 'HON 잔액 및 무료 체험 구독 상점 열기';
+
+                    const badgeClass = isSubActive
+                      ? isYearly
+                        ? 'border-amber-400/45 bg-gradient-to-r from-amber-500/20 via-amber-400/12 to-yellow-500/15 text-amber-300 hover:border-amber-400/75 hover:bg-amber-500/25'
+                        : 'border-primary-purple/45 bg-primary-purple/15 text-primary-purple hover:border-primary-purple/75 hover:bg-primary-purple/25'
+                      : isSubCancelScheduled
+                        ? isYearly
+                          ? 'border-dashed border-amber-400/50 bg-amber-500/10 text-amber-300/90 hover:border-amber-400/80'
+                          : 'border-dashed border-primary-purple/50 bg-primary-purple/10 text-primary-purple/90 hover:border-primary-purple/80'
+                        : 'border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan hover:bg-primary-cyan/20';
+
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          trackFunnelEvent('header_hon_badge_click', {
+                            hasSubscription: hasSub,
+                            totalHon: freeHon + paidHon,
+                          });
+                          setPaymentTarget(undefined);
+                          setShowPaymentModal(true);
+                        }}
+                        title={badgeTitle}
+                        className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.76rem] sm:text-[0.8rem] font-extrabold tracking-tight whitespace-nowrap transition-all ${badgeClass}`}
+                      >
+                        {hasSub ? (
+                          <>
+                            {isYearly ? (
+                              <svg
+                                width="13"
+                                height="13"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+                              </svg>
+                            ) : (
+                              <svg
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                              </svg>
+                            )}
+                            <span>{isYearly ? 'YEAR PRO' : 'PRO'}</span>
+                            {isSubCancelScheduled && (
+                              <span className="rounded-full bg-error/15 border border-error/35 px-1.5 py-0.5 text-[10px] font-bold leading-none text-error">
+                                해지예약
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-[0.72rem] font-extrabold">
+                              H
+                            </span>
+                            <span>{(freeHon + paidHon).toLocaleString()}</span>
+                            <span className="hidden sm:inline text-[0.7rem] opacity-80">
+                              충전
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })()}
 
                   <button
                     type="button"
