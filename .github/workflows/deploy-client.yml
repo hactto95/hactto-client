@@ -65,23 +65,24 @@ jobs:
             LEGACY_DIR="/var/www/html/hactto-client"
             NEW_RELEASE="${RELEASES_DIR}/${RELEASE_ID}"
 
-            mkdir -p "${RELEASES_DIR}"
+            sudo mkdir -p "${RELEASES_DIR}"
+            sudo chown -R ubuntu:ubuntu "${RELEASES_DIR}"
             rm -rf "${NEW_RELEASE}"
             mkdir -p "${NEW_RELEASE}"
             tar -xzf /tmp/hactto-client-dist.tar.gz -C "${NEW_RELEASE}"
             rm -f /tmp/hactto-client-dist.tar.gz
 
             # Atomic symlink swap for Nginx root /var/www/html/hactto-client-current
-            ln -sfn "${NEW_RELEASE}" "${CURRENT_LINK}"
+            sudo ln -sfn "${NEW_RELEASE}" "${CURRENT_LINK}"
 
             # Bridge: if legacy /var/www/html/hactto-client is still a real directory,
             # copy assets first (preserving old hashed chunks), then sync HTML/routes.
             if [ -d "${LEGACY_DIR}" ] && [ ! -L "${LEGACY_DIR}" ]; then
               if [ -d "${NEW_RELEASE}/assets" ]; then
-                mkdir -p "${LEGACY_DIR}/assets"
-                cp -a "${NEW_RELEASE}/assets/." "${LEGACY_DIR}/assets/"
+                sudo mkdir -p "${LEGACY_DIR}/assets"
+                sudo cp -a "${NEW_RELEASE}/assets/." "${LEGACY_DIR}/assets/"
               fi
-              cp -a "${NEW_RELEASE}/." "${LEGACY_DIR}/"
+              sudo cp -a "${NEW_RELEASE}/." "${LEGACY_DIR}/"
             fi
 
             # Retain latest 5 releases for instant rollback
