@@ -10,6 +10,7 @@ import {
   getLottoBallColorClass,
   parseLottoMessageTokens,
 } from '../../utils/lottoMessageParser';
+import { UltraBadgeIcon } from '../Archive/ArchiveIcons';
 import {
   AiBotIcon,
   ChatBubbleIcon,
@@ -39,15 +40,26 @@ function SubscriptionBadge({ plan }: { plan: string | null | undefined }) {
   if (!plan) return null;
   if (plan === 'YEARLY' || plan === 'UNLIMITED') {
     return (
-      <span className="inline-flex items-center rounded-full bg-gradient-to-r from-violet-500/20 via-fuchsia-500/20 to-amber-500/20 border border-violet-400/40 px-1.5 py-0.5 text-[10px] font-extrabold text-violet-600 dark:text-violet-300 leading-none">
-        YEAR PRO
+      <span className="ultra-premium-badge inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold tracking-wide leading-none whitespace-nowrap">
+        <UltraBadgeIcon size={10} className="shrink-0 opacity-95" />
+        <span className="leading-none translate-y-[0.5px]">YEAR PRO</span>
       </span>
     );
   }
   if (plan === 'MONTHLY') {
     return (
-      <span className="inline-flex items-center rounded-full bg-amber-500/15 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-600 dark:text-amber-300 leading-none">
-        PRO
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wide leading-none text-amber-400 shadow-xs whitespace-nowrap">
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          className="text-amber-400 shrink-0"
+          aria-hidden="true"
+        >
+          <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+        </svg>
+        <span className="leading-none translate-y-[0.5px]">PRO</span>
       </span>
     );
   }
