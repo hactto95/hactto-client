@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../../../context/AppContext';
 import {
+  ArchiveBoxIcon,
+  ChatBubbleIcon,
+  FlagIcon,
+} from '../../../../components/Lounge/LoungeIcons';
+import {
   createAdminChatArchive,
   createAdminChatRoom,
   deleteAdminChatArchive,
@@ -799,8 +804,9 @@ export function ChatLoungeTab() {
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="m-0 text-base font-extrabold text-main">
-            💬 로또 토론방 통합 관리 콘솔
+          <h3 className="m-0 flex items-center gap-2 text-base font-extrabold text-main">
+            <ChatBubbleIcon className="h-4 w-4 text-primary-cyan" />
+            <span>로또 토론방 통합 관리 콘솔</span>
           </h3>
           <p className="m-0 mt-0.5 text-xs text-dim">
             실시간 접속 현황, DB 용량·Purge, 주제방 CRUD·gzip 아카이브, 신고
@@ -1461,8 +1467,13 @@ export function ChatLoungeTab() {
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 text-[10px] mb-0.5">
-                              <span className="font-bold">
-                                {msg.isTarget ? '🚩 신고 대상 메시지 · ' : ''}
+                              <span className="inline-flex items-center gap-1 font-bold">
+                                {msg.isTarget && (
+                                  <span className="inline-flex items-center gap-1 text-rose-500">
+                                    <FlagIcon className="h-3 w-3" />
+                                    <span>신고 대상 메시지 ·</span>
+                                  </span>
+                                )}
                                 {msg.senderType} (
                                 {msg.userId ? msg.userId.slice(0, 8) : 'SYSTEM'}
                                 )
@@ -1917,9 +1928,12 @@ export function ChatLoungeTab() {
           <div className="bg-modal border border-glass-border rounded-2xl w-full max-w-2xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-glass-border">
               <div>
-                <h4 className="m-0 text-sm font-extrabold text-main">
-                  📦 {selectedArchive.roomTitle} 아카이브 (
-                  {selectedArchive.messageCount}건)
+                <h4 className="m-0 flex items-center gap-1.5 text-sm font-extrabold text-main">
+                  <ArchiveBoxIcon className="h-4 w-4 text-primary-cyan" />
+                  <span>
+                    {selectedArchive.roomTitle} 아카이브 (
+                    {selectedArchive.messageCount}건)
+                  </span>
                 </h4>
                 <p className="m-0 mt-0.5 text-[11px] text-dim">
                   #{selectedArchive.topicTag} ·{' '}

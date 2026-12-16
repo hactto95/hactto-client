@@ -32,7 +32,9 @@ export function RoomListSidebar({
       {/* Sidebar Header */}
       <div className="flex items-center justify-between border-b border-glass-border px-4 py-3.5">
         <div>
-          <h2 className="m-0 text-sm font-extrabold text-main">주제별 토론방</h2>
+          <h2 className="m-0 text-sm font-extrabold text-main">
+            주제별 토론방
+          </h2>
           <p className="m-0 mt-0.5 text-[0.72rem] text-dim">
             관심 전략 방에 입장해 실시간 토론
           </p>

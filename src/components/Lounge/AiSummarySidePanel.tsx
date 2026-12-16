@@ -1,5 +1,6 @@
 import type { ChatAiSummaryItem } from '../../types/chatLounge';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
+import { AiBotIcon, ChatBubbleIcon } from './LoungeIcons';
 
 interface AiSummarySidePanelProps {
   roomTitle?: string;
@@ -36,13 +37,15 @@ function SummaryListBody({
   if (summaries.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
-        <span className="text-2xl mb-2">🤖</span>
+        <span className="mb-2.5 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/10 text-violet-500">
+          <AiBotIcon className="h-5 w-5" />
+        </span>
         <p className="m-0 text-xs font-bold text-main">
           아직 일일 AI 요약이 없습니다
         </p>
         <p className="m-0 mt-1 text-[0.72rem] text-dim leading-relaxed">
-          매일 밤 23:00에 이 방의 주요 토론과 최다 언급 번호를 AI 사회자가
-          자동 정리합니다.
+          매일 밤 23:00에 이 방의 주요 토론과 최다 언급 번호를 AI 사회자가 자동
+          정리합니다.
         </p>
       </div>
     );
@@ -108,8 +111,9 @@ function SummaryListBody({
             )}
 
             {item.content?.sentimentNote && (
-              <p className="m-0 text-[11px] text-dim leading-relaxed">
-                💬 {item.content.sentimentNote}
+              <p className="m-0 flex items-start gap-1.5 text-[11px] text-dim leading-relaxed">
+                <ChatBubbleIcon className="mt-0.5 h-3 w-3 shrink-0 text-violet-500" />
+                <span>{item.content.sentimentNote}</span>
               </p>
             )}
           </article>
@@ -135,7 +139,7 @@ export function AiSummarySidePanel({
         <div className="flex items-center justify-between border-b border-glass-border px-4 py-3.5">
           <div className="min-w-0">
             <h3 className="m-0 text-sm font-extrabold text-main flex items-center gap-1.5">
-              <span>🤖</span>
+              <AiBotIcon className="h-4 w-4 text-violet-500" />
               <span>AI 일일 요약</span>
             </h3>
             <p className="m-0 mt-0.5 truncate text-[0.7rem] text-dim">
@@ -174,8 +178,9 @@ export function AiSummarySidePanel({
           </div>
           <div className="flex items-center justify-between border-b border-glass-border px-5 py-3">
             <div>
-              <h3 className="m-0 text-sm font-extrabold text-main">
-                🤖 AI 일일 요약 아카이브
+              <h3 className="m-0 flex items-center gap-1.5 text-sm font-extrabold text-main">
+                <AiBotIcon className="h-4 w-4 text-violet-500" />
+                <span>AI 일일 요약 아카이브</span>
               </h3>
               <p className="m-0 text-xs text-dim">
                 {roomTitle || '현재 채팅방'} · 매일 23:00 생성

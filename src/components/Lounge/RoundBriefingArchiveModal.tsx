@@ -5,6 +5,7 @@ import {
 } from '../../services/chatLoungeApi';
 import type { GlobalBriefingItem } from '../../types/chatLounge';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
+import { AiSparkleIcon, BarChartIcon, InfoCircleIcon } from './LoungeIcons';
 
 interface RoundBriefingArchiveModalProps {
   isOpen: boolean;
@@ -118,8 +119,10 @@ export function RoundBriefingArchiveModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-glass-border px-5 py-4">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">✨</span>
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500 dark:text-amber-300">
+              <AiSparkleIcon className="h-4 w-4" />
+            </span>
             <div>
               <h3 className="m-0 text-base font-extrabold text-main">
                 회차별 AI 종합 브리핑 아카이브
@@ -324,7 +327,7 @@ export function RoundBriefingArchiveModal({
                   <div className="rounded-2xl border border-emerald-500/35 bg-gradient-to-br from-emerald-500/8 via-card to-primary-cyan/8 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                       <h5 className="m-0 text-sm font-extrabold text-main flex items-center gap-1.5">
-                        <span>📊</span>
+                        <BarChartIcon className="h-4 w-4 text-emerald-500" />
                         <span>해당 회차 커뮤니티 최다 언급 번호 통계 회고</span>
                       </h5>
                       <span className="rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-300">
@@ -382,10 +385,12 @@ export function RoundBriefingArchiveModal({
                 )}
 
                 {/* Disclaimer */}
-                <p className="m-0 text-xs text-dim">
-                  ℹ️{' '}
-                  {detail.content?.disclaimer ||
-                    'AI 요약은 커뮤니티 토론 정리이며 당첨을 보장하지 않습니다.'}
+                <p className="m-0 flex items-center gap-1.5 text-xs text-dim">
+                  <InfoCircleIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {detail.content?.disclaimer ||
+                      'AI 요약은 커뮤니티 토론 정리이며 당첨을 보장하지 않습니다.'}
+                  </span>
                 </p>
               </div>
             )}

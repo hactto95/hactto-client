@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import { AiSummarySidePanel } from '../../components/Lounge/AiSummarySidePanel';
+import { AiBotIcon } from '../../components/Lounge/LoungeIcons';
 import { ChatInputBar } from '../../components/Lounge/ChatInputBar';
 import { ChatMessageList } from '../../components/Lounge/ChatMessageList';
 import { GlobalBriefingBanner } from '../../components/Lounge/GlobalBriefingBanner';
@@ -197,16 +198,20 @@ export function Lounge() {
           }
         });
 
-        activeSocket.on('room:presence', (payload: { roomId: string; onlineCount: number }) => {
-          if (!payload?.roomId || typeof payload.onlineCount !== 'number') return;
-          setRooms((prev) =>
-            prev.map((r) =>
-              r.id === payload.roomId
-                ? { ...r, onlineCount: payload.onlineCount }
-                : r,
-            ),
-          );
-        });
+        activeSocket.on(
+          'room:presence',
+          (payload: { roomId: string; onlineCount: number }) => {
+            if (!payload?.roomId || typeof payload.onlineCount !== 'number')
+              return;
+            setRooms((prev) =>
+              prev.map((r) =>
+                r.id === payload.roomId
+                  ? { ...r, onlineCount: payload.onlineCount }
+                  : r,
+              ),
+            );
+          },
+        );
 
         activeSocket.on('message:new', (msg: ChatMessageItem) => {
           if (!msg?.id) return;
@@ -335,7 +340,10 @@ export function Lounge() {
 
     const socket = socketRef.current;
     if (socket?.connected) {
-      if (joinedRoomIdRef.current && joinedRoomIdRef.current !== selectedRoomId) {
+      if (
+        joinedRoomIdRef.current &&
+        joinedRoomIdRef.current !== selectedRoomId
+      ) {
         socket.emit('room:leave', { roomId: joinedRoomIdRef.current });
       }
       socket.emit(
@@ -373,9 +381,7 @@ export function Lounge() {
         if (!active) return;
         showAlert(
           'error',
-          err instanceof Error
-            ? err.message
-            : '메시지를 불러오지 못했습니다.',
+          err instanceof Error ? err.message : '메시지를 불러오지 못했습니다.',
         );
       } finally {
         if (active) setLoadingMessages(false);
@@ -448,7 +454,10 @@ export function Lounge() {
       return new Promise((resolve) => {
         const socket = socketRef.current;
         if (!socket || !socket.connected) {
-          showAlert('error', '실시간 서버와 연결이 끊어졌습니다. 잠시 후 다시 시도해 주세요.');
+          showAlert(
+            'error',
+            '실시간 서버와 연결이 끊어졌습니다. 잠시 후 다시 시도해 주세요.',
+          );
           resolve();
           return;
         }
@@ -520,7 +529,10 @@ export function Lounge() {
     async (messageId: string, reason: ChatReportReason, detail?: string) => {
       try {
         await reportChatMessage(messageId, { reason, detail });
-        showAlert('success', '신고가 접수되었습니다. 운영팀이 신속히 확인하겠습니다.');
+        showAlert(
+          'success',
+          '신고가 접수되었습니다. 운영팀이 신속히 확인하겠습니다.',
+        );
       } catch (err) {
         showAlert(
           'error',
@@ -557,7 +569,11 @@ export function Lounge() {
             </span>
           </div>
           <p className="m-0 mt-0.5 text-xs sm:text-sm text-dim">
-            주제별 로또 분석 토론 · <code className="rounded bg-surface px-1 py-0.5 text-[0.75rem] text-primary-cyan">#번호</code> 로 공 표시 · 매일 23:00 AI 요약
+            주제별 로또 분석 토론 ·{' '}
+            <code className="rounded bg-surface px-1 py-0.5 text-[0.75rem] text-primary-cyan">
+              #번호
+            </code>{' '}
+            로 공 표시 · 매일 23:00 AI 요약
           </p>
         </div>
       </div>
@@ -632,13 +648,17 @@ export function Lounge() {
               <button
                 type="button"
                 onClick={() => setShowSummaryPanel((prev) => !prev)}
-                className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                className={`inline-flex items-center gap-1.5 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
                   showSummaryPanel
                     ? 'border-violet-500/45 bg-violet-500/15 text-violet-600 dark:text-violet-300'
                     : 'border-glass-border bg-surface text-muted hover:border-violet-500/35 hover:text-main'
                 }`}
               >
-                🤖 AI 요약{roomSummaries.length > 0 ? ` (${roomSummaries.length})` : ''}
+                <AiBotIcon className="h-3.5 w-3.5" />
+                <span>
+                  AI 요약
+                  {roomSummaries.length > 0 ? ` (${roomSummaries.length})` : ''}
+                </span>
               </button>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
+import { LockIcon, LottoBallIcon } from './LoungeIcons';
 
 const MAX_MESSAGE_LENGTH = 500;
 const ALL_LOTTO_NUMBERS = Array.from({ length: 45 }, (_, i) => i + 1);
@@ -35,7 +36,7 @@ export function ChatInputBar({
       <div className="border-t border-glass-border bg-surface/60 px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-glass-border bg-card px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-muted">
-            <span>🔒</span>
+            <LockIcon className="h-4 w-4 shrink-0 text-primary-cyan" />
             <span>로그인하고 실시간 토론에 참여해보세요</span>
           </div>
           <Link
@@ -105,8 +106,9 @@ export function ChatInputBar({
         <div className="mb-3 rounded-2xl border border-primary-cyan/35 bg-surface/85 p-3.5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold text-main">
-                🎱 공유할 6개 번호 선택 ({selectedNumbers.length}/6)
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-main">
+                <LottoBallIcon className="h-3.5 w-3.5 text-primary-cyan" />
+                <span>공유할 6개 번호 선택 ({selectedNumbers.length}/6)</span>
               </span>
               <div className="flex items-center gap-1">
                 {selectedNumbers.map((n) => (
@@ -205,14 +207,15 @@ export function ChatInputBar({
           type="button"
           onClick={() => setShowPicker((prev) => !prev)}
           disabled={disabled}
-          className={`shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+          className={`inline-flex items-center gap-1.5 shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
             showPicker
               ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan'
               : 'border-glass-border bg-surface text-muted hover:border-primary-cyan/40 hover:text-main'
           }`}
           title="6개 로또 번호 조합 카드 공유"
         >
-          🎱 번호 공유
+          <LottoBallIcon className="h-3.5 w-3.5" />
+          <span>번호 공유</span>
         </button>
 
         <div className="relative flex-1">

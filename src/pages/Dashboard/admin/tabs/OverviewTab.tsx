@@ -12,6 +12,7 @@ import type { AdminOverviewData, AdminTab } from '../types';
 import { useAdminApi } from '../hooks/useAdminApi';
 import { useApp } from '../../../../context/AppContext';
 import { fetchAdminChatOverview } from '../../../../services/chatLoungeApi';
+import { ChatBubbleIcon } from '../../../../components/Lounge/LoungeIcons';
 import type { AdminChatOverview } from '../../../../types/chatLounge';
 
 interface OverviewTabProps {
@@ -231,8 +232,9 @@ export function OverviewTab({
         <div className="bg-surface border border-glass-border rounded-xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h4 className="m-0 text-sm font-bold text-main">
-                💬 로또 토론방 현황
+              <h4 className="m-0 flex items-center gap-1.5 text-sm font-bold text-main">
+                <ChatBubbleIcon className="h-4 w-4 text-primary-cyan" />
+                <span>로또 토론방 현황</span>
               </h4>
               <p className="m-0 text-[0.72rem] text-dim mt-0.5">
                 실시간 참여자, 미처리 신고, 메시지 DB 용량을 요약 표시합니다.

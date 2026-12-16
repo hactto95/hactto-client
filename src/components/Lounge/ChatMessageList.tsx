@@ -10,6 +10,12 @@ import {
   getLottoBallColorClass,
   parseLottoMessageTokens,
 } from '../../utils/lottoMessageParser';
+import {
+  AiBotIcon,
+  ChatBubbleIcon,
+  InfoCircleIcon,
+  LottoBallIcon,
+} from './LoungeIcons';
 
 const REPORT_REASONS: Array<{ value: ChatReportReason; label: string }> = [
   { value: 'ILLEGAL_TIPSTER', label: '불법 예측/유료 리딩방 유도' },
@@ -92,7 +98,7 @@ function LottoShareCard({
     <div className="mt-1.5 max-w-md rounded-2xl border border-primary-cyan/30 bg-gradient-to-br from-primary-cyan/8 via-card to-primary-purple/8 p-3.5 shadow-2xs">
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-sm">🎱</span>
+          <LottoBallIcon className="h-4 w-4 shrink-0 text-primary-cyan" />
           <span className="truncate text-xs font-extrabold text-main">
             {metadata.label || '추천 로또 6번호 조합'}
           </span>
@@ -148,7 +154,7 @@ function AiModeratorCard({ message }: { message: ChatMessageItem }) {
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 border border-violet-500/35 px-2.5 py-0.5 text-[11px] font-extrabold text-violet-600 dark:text-violet-300">
-            <span>🤖</span>
+            <AiBotIcon className="h-3.5 w-3.5" />
             <span>AI 사회자 일일 요약</span>
           </span>
           {message.round && (
@@ -202,13 +208,15 @@ function AiModeratorCard({ message }: { message: ChatMessageItem }) {
       )}
 
       {sentimentNote && (
-        <p className="m-0 mt-2.5 text-xs text-muted leading-relaxed">
-          💬 {sentimentNote}
+        <p className="m-0 mt-2.5 flex items-start gap-1.5 text-xs text-muted leading-relaxed">
+          <ChatBubbleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-500" />
+          <span>{sentimentNote}</span>
         </p>
       )}
 
-      <p className="m-0 mt-2.5 border-t border-glass-border pt-2 text-[11px] text-dim">
-        ℹ️ {disclaimer}
+      <p className="m-0 mt-2.5 flex items-center gap-1.5 border-t border-glass-border pt-2 text-[11px] text-dim">
+        <InfoCircleIcon className="h-3.5 w-3.5 shrink-0" />
+        <span>{disclaimer}</span>
       </p>
     </div>
   );
@@ -268,7 +276,10 @@ export function ChatMessageList({
     if (messages.length === 0) return;
 
     // Initial room load or new message appended while near bottom
-    if (prevLen === 0 || (messages.length > prevLen && isNearBottomRef.current)) {
+    if (
+      prevLen === 0 ||
+      (messages.length > prevLen && isNearBottomRef.current)
+    ) {
       bottomRef.current?.scrollIntoView({
         behavior: prevLen === 0 ? 'auto' : 'smooth',
       });
@@ -320,7 +331,9 @@ export function ChatMessageList({
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <span className="text-3xl mb-2">💬</span>
+            <span className="mb-2.5 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-glass-border bg-surface text-primary-cyan">
+              <ChatBubbleIcon className="h-6 w-6" />
+            </span>
             <p className="m-0 text-sm font-bold text-main">
               아직 대화가 없습니다
             </p>
@@ -335,7 +348,9 @@ export function ChatMessageList({
               return <AiModeratorCard key={msg.id} message={msg} />;
             }
 
-            const isOwn = Boolean(currentUserId && msg.userId === currentUserId);
+            const isOwn = Boolean(
+              currentUserId && msg.userId === currentUserId,
+            );
             const authorName = msg.author?.nickname || '익명 회원';
             const isLottoShare =
               !msg.isBlinded &&
@@ -478,7 +493,9 @@ export function ChatMessageList({
                 </label>
                 <textarea
                   value={reportDetail}
-                  onChange={(e) => setReportDetail(e.target.value.slice(0, 500))}
+                  onChange={(e) =>
+                    setReportDetail(e.target.value.slice(0, 500))
+                  }
                   rows={2}
                   placeholder="운영팀 확인에 도움이 되는 추가 내용을 입력해 주세요."
                   className="w-full box-border resize-none rounded-xl border border-glass-border bg-input px-3 py-2 text-xs text-main focus:border-primary-cyan focus:outline-none"

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { GlobalBriefingItem } from '../../types/chatLounge';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
+import { AiSparkleIcon, InfoCircleIcon } from './LoungeIcons';
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DEFAULT_DISCLAIMER =
@@ -102,7 +103,7 @@ export function GlobalBriefingBanner({
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-amber-500/15 to-violet-500/15 border border-amber-400/30 px-2.5 py-1 text-[0.72rem] font-bold text-amber-600 dark:text-amber-300">
-                <span>✨</span>
+                <AiSparkleIcon className="h-3.5 w-3.5" />
                 <span>AI 사회자 종합 브리핑</span>
               </span>
               <span className="truncate text-sm font-bold text-main">
@@ -145,7 +146,7 @@ export function GlobalBriefingBanner({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-amber-500/15 via-violet-500/15 to-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-[0.72rem] font-extrabold text-amber-600 dark:text-amber-300">
-              <span>✨</span>
+              <AiSparkleIcon className="h-3.5 w-3.5" />
               <span>AI 사회자 종합 브리핑</span>
             </span>
             <span className="rounded-md bg-violet-500/10 border border-violet-500/25 px-2 py-0.5 text-[0.72rem] font-bold text-violet-600 dark:text-violet-300">
@@ -224,7 +225,7 @@ export function GlobalBriefingBanner({
 
             {/* Disclaimer */}
             <p className="m-0 text-[0.72rem] text-dim flex items-center gap-1.5">
-              <span>ℹ️</span>
+              <InfoCircleIcon className="h-3.5 w-3.5 shrink-0" />
               <span>{disclaimer}</span>
             </p>
           </div>
