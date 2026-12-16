@@ -1,7 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fetchArchive } from '../../services/archiveApi';
+import type { ArchiveFolder, ArchiveItemSummary } from '../../types/archive';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
-import { LockIcon, LottoBallIcon } from './LoungeIcons';
+import { MyPredictionPickerModal } from '../Analyze/MyPredictionPickerModal';
+import { ArchiveBoxIcon, LockIcon, LottoBallIcon } from './LoungeIcons';
 
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_TEXTAREA_HEIGHT = 132;
@@ -31,7 +34,41 @@ export function ChatInputBar({
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [shareLabel, setShareLabel] = useState('');
   const [shareNote, setShareNote] = useState('');
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [archiveItems, setArchiveItems] = useState<ArchiveItemSummary[]>([]);
+  const [archiveFolders, setArchiveFolders] = useState<ArchiveFolder[]>([]);
+  const [archiveLoading, setArchiveLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleOpenArchiveModal = useCallback(async () => {
+    setShowArchiveModal(true);
+    setArchiveLoading(true);
+    try {
+      const data = await fetchArchive();
+      setArchiveItems(data.items);
+      setArchiveFolders(data.folders);
+    } catch {
+      // ignore archive fetch failure
+    } finally {
+      setArchiveLoading(false);
+    }
+  }, []);
+
+  const handleSelectArchivePrediction = useCallback(
+    (numbers: number[], label: string) => {
+      const uniqueSorted = Array.from(
+        new Set(numbers.filter((n) => n >= 1 && n <= 45)),
+      )
+        .slice(0, 6)
+        .sort((a, b) => a - b);
+      setSelectedNumbers(uniqueSorted);
+      if (label.trim()) {
+        setShareLabel(label.trim().slice(0, 40));
+      }
+      setShowArchiveModal(false);
+    },
+    [],
+  );
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -133,7 +170,15 @@ export function ChatInputBar({
                 ))}
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleOpenArchiveModal()}
+                className="inline-flex items-center gap-1 cursor-pointer rounded-lg border border-primary-cyan/35 bg-primary-cyan/10 px-2 py-1 text-[11px] font-bold text-primary-cyan hover:bg-primary-cyan/20 transition-colors"
+              >
+                <ArchiveBoxIcon className="h-3 w-3" />
+                <span>내 보관함</span>
+              </button>
               <button
                 type="button"
                 onClick={handleQuickRandom}
@@ -260,6 +305,15 @@ export function ChatInputBar({
           {sending ? '전송...' : '전송'}
         </button>
       </form>
+      <MyPredictionPickerModal
+        isOpen={showArchiveModal}
+        targetGameLabel="토론방 공유"
+        items={archiveItems}
+        folders={archiveFolders}
+        loading={archiveLoading}
+        onClose={() => setShowArchiveModal(false)}
+        onSelect={handleSelectArchivePrediction}
+      />
     </div>
   );
 }

@@ -57,12 +57,12 @@ function SubscriptionBadge({ plan }: { plan: string | null | undefined }) {
 function RichMessageText({ text }: { text: string }) {
   const tokens = parseLottoMessageTokens(text);
   return (
-    <span className="whitespace-pre-wrap break-words leading-relaxed">
+    <span className="whitespace-pre-wrap break-words leading-snug">
       {tokens.map((token, idx) =>
         token.type === 'ball' ? (
           <span
             key={idx}
-            className={`mx-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-extrabold align-middle ring-1 ${getLottoBallColorClass(token.number)}`}
+            className={`mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold align-middle ring-1 ${getLottoBallColorClass(token.number)}`}
           >
             {token.number}
           </span>
@@ -367,7 +367,7 @@ export function ChatMessageList({
               >
                 {/* Author Header */}
                 <div
-                  className={`mb-1 flex items-center gap-1.5 px-1 ${
+                  className={`mb-0.5 flex items-center gap-1.5 px-1 ${
                     isOwn ? 'flex-row-reverse' : 'flex-row'
                   }`}
                 >
@@ -405,7 +405,7 @@ export function ChatMessageList({
 
                 {/* Bubble or Lotto Share Card */}
                 {msg.isBlinded ? (
-                  <div className="max-w-[85%] rounded-2xl border border-dashed border-glass-border bg-surface/60 px-3.5 py-2 text-xs italic text-dim">
+                  <div className="max-w-[82%] rounded-xl border border-dashed border-glass-border bg-surface/55 px-2.5 py-1.5 text-xs italic text-dim">
                     {msg.content || '관리자에 의해 가려진 메시지입니다.'}
                   </div>
                 ) : isLottoShare ? (
@@ -415,10 +415,10 @@ export function ChatMessageList({
                   />
                 ) : (
                   <div
-                    className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2 text-[0.88rem] shadow-2xs ${
+                    className={`max-w-[82%] sm:max-w-[70%] rounded-xl px-2.5 py-1.5 text-[0.82rem] ${
                       isOwn
-                        ? 'rounded-tr-sm bg-primary-cyan text-white'
-                        : 'rounded-tl-sm border border-glass-border bg-surface text-main'
+                        ? 'rounded-tr-xs border border-primary-cyan/25 bg-primary-cyan/12 text-main'
+                        : 'rounded-tl-xs border border-glass-border/80 bg-surface/75 text-main'
                     }`}
                   >
                     <RichMessageText text={msg.content} />
