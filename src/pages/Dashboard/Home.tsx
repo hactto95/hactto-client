@@ -16,6 +16,7 @@ import {
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { HomeCommunitySection } from '../../components/HomeCommunitySection';
+import { HomeLoungeWidget } from '../../components/Lounge/HomeLoungeWidget';
 import { NextDrawCountdownBadge } from '../../components/NextDrawCountdownBadge';
 import type { WinningNumber } from '../../types';
 import { SEO } from '../../components/SEO';
@@ -468,6 +469,9 @@ export function Home() {
           </button>
         </div>
       )}
+
+      {/* Real-time Lotto Chat Lounge Widget */}
+      <HomeLoungeWidget />
 
       {/* Community Highlights Bento Section */}
       <HomeCommunitySection />

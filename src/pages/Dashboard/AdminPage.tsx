@@ -18,6 +18,7 @@ import { AdminLayout } from './admin/AdminLayout';
 import { OverviewTab } from './admin/tabs/OverviewTab';
 import { UsersTab } from './admin/tabs/UsersTab';
 import { TrafficControlTab } from './admin/tabs/TrafficControlTab';
+import { ChatLoungeTab } from './admin/tabs/ChatLoungeTab';
 import {
   SystemHealthSection,
   SystemSchedulersSection,
@@ -2539,6 +2540,8 @@ function AdminDashboardContent() {
               </div>
             </div>
           )}
+          {activeTab === 'CHAT_LOUNGE' && <ChatLoungeTab />}
+
           {activeTab === 'AD_SLOTS' && (
             <div className="flex flex-col gap-4 overflow-y-auto h-full pr-1.5">
               <AdminAdSlotSection />

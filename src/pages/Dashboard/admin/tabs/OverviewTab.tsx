@@ -11,6 +11,8 @@ import {
 import type { AdminOverviewData, AdminTab } from '../types';
 import { useAdminApi } from '../hooks/useAdminApi';
 import { useApp } from '../../../../context/AppContext';
+import { fetchAdminChatOverview } from '../../../../services/chatLoungeApi';
+import type { AdminChatOverview } from '../../../../types/chatLounge';
 
 interface OverviewTabProps {
   onNavigateTab: (tab: AdminTab) => void;
@@ -26,6 +28,13 @@ function formatUptime(sec: number): string {
   return `${mins}분`;
 }
 
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function OverviewTab({
   onNavigateTab,
   onOverviewLoaded,
@@ -33,13 +42,20 @@ export function OverviewTab({
   const { request } = useAdminApi();
   const { showAlert } = useApp();
   const [data, setData] = useState<AdminOverviewData | null>(null);
+  const [chatOverview, setChatOverview] = useState<AdminChatOverview | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await request<AdminOverviewData>('/manager/overview');
+      const [res, chatRes] = await Promise.all([
+        request<AdminOverviewData>('/manager/overview'),
+        fetchAdminChatOverview().catch(() => null),
+      ]);
       setData(res.data);
+      setChatOverview(chatRes);
       onOverviewLoaded?.(res.data);
     } catch (err) {
       showAlert(
@@ -57,9 +73,13 @@ export function OverviewTab({
     let cancelled = false;
     (async () => {
       try {
-        const res = await request<AdminOverviewData>('/manager/overview');
+        const [res, chatRes] = await Promise.all([
+          request<AdminOverviewData>('/manager/overview'),
+          fetchAdminChatOverview().catch(() => null),
+        ]);
         if (!cancelled) {
           setData(res.data);
+          setChatOverview(chatRes);
           onOverviewLoaded?.(res.data);
         }
       } catch (err) {
@@ -205,6 +225,77 @@ export function OverviewTab({
           </div>
         </button>
       </div>
+
+      {/* Chat Lounge Compact Summary Card */}
+      {chatOverview && (
+        <div className="bg-surface border border-glass-border rounded-xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h4 className="m-0 text-sm font-bold text-main">
+                💬 로또 토론방 현황
+              </h4>
+              <p className="m-0 text-[0.72rem] text-dim mt-0.5">
+                실시간 참여자, 미처리 신고, 메시지 DB 용량을 요약 표시합니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('CHAT_LOUNGE')}
+              className="px-3 py-1.5 rounded-lg bg-primary-cyan/15 hover:bg-primary-cyan/25 border border-primary-cyan/40 text-primary-cyan text-xs font-bold cursor-pointer transition-colors"
+            >
+              토론방 관리 →
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div className="bg-card border border-glass-border rounded-lg p-3">
+              <div className="text-[0.7rem] text-muted">실시간 참여</div>
+              <div className="text-lg font-extrabold text-emerald-400 mt-0.5 tabular-nums">
+                {chatOverview.totalOnlineCount.toLocaleString()}명
+              </div>
+            </div>
+            <div className="bg-card border border-glass-border rounded-lg p-3">
+              <div className="text-[0.7rem] text-muted">활성 주제방</div>
+              <div className="text-lg font-extrabold text-primary-cyan mt-0.5 tabular-nums">
+                {chatOverview.activeRoomsCount} / {chatOverview.totalRoomsCount}
+              </div>
+            </div>
+            <div className="bg-card border border-glass-border rounded-lg p-3">
+              <div className="text-[0.7rem] text-muted">오늘 메시지</div>
+              <div className="text-lg font-extrabold text-main mt-0.5 tabular-nums">
+                {chatOverview.todayMessagesCount.toLocaleString()}건
+              </div>
+            </div>
+            <div
+              className={`bg-card rounded-lg p-3 border ${
+                chatOverview.pendingReportsCount > 0
+                  ? 'border-rose-500/40 bg-rose-500/5'
+                  : 'border-glass-border'
+              }`}
+            >
+              <div className="text-[0.7rem] text-muted">미처리 신고</div>
+              <div
+                className={`text-lg font-extrabold mt-0.5 tabular-nums ${
+                  chatOverview.pendingReportsCount > 0
+                    ? 'text-rose-400'
+                    : 'text-emerald-400'
+                }`}
+              >
+                {chatOverview.pendingReportsCount.toLocaleString()}건
+              </div>
+            </div>
+            <div className="bg-card border border-glass-border rounded-lg p-3 col-span-2 sm:col-span-1">
+              <div className="text-[0.7rem] text-muted">DB 메시지 용량</div>
+              <div className="text-sm font-extrabold text-main mt-1 tabular-nums">
+                {chatOverview.storageStats.totalMessages.toLocaleString()}건
+              </div>
+              <div className="text-[0.68rem] text-dim tabular-nums">
+                ≈ {formatBytes(chatOverview.storageStats.estimatedMessageBytes)}{' '}
+                · 아카이브 {chatOverview.storageStats.totalArchives}개
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 7-day Trend Chart */}
       <div className="bg-surface border border-glass-border rounded-xl p-4">

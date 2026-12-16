@@ -5,6 +5,7 @@ export const ALLOWED_ADMIN_TABS = [
   'NICKNAME_REPORTS',
   'BANNED_WORDS',
   'AI_POSTS',
+  'CHAT_LOUNGE',
   'YOUTUBE_SHORTS',
   'notices',
   'HON_EVENTS',
@@ -47,6 +48,7 @@ export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
     title: '콘텐츠 · 이벤트',
     items: [
       { id: 'AI_POSTS', label: 'AI 게시글' },
+      { id: 'CHAT_LOUNGE', label: '💬 로또 토론방' },
       { id: 'YOUTUBE_SHORTS', label: '유튜브 숏츠' },
       { id: 'notices', label: '공지사항' },
       { id: 'HON_EVENTS', label: 'HON 이벤트' },
