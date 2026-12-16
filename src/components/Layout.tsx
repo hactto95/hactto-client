@@ -59,6 +59,7 @@ const MENU_GROUPS = [
   {
     title: '커뮤니티 및 지원',
     items: [
+      { path: '/lounge', label: '로또 토론방', isLive: true },
       { path: '/board', label: '게시판' },
       { path: '/support', label: '1:1 문의' },
     ],
@@ -368,10 +369,16 @@ export function Layout() {
                             to={item.path}
                             onClick={(e) => handleTabClick(e, item.path)}
                             className={({ isActive }) =>
-                              `dropdown-item ${isActive ? 'active-item' : ''}`
+                              `dropdown-item flex items-center justify-between gap-2 ${isActive ? 'active-item' : ''}`
                             }
                           >
-                            {item.label}
+                            <span>{item.label}</span>
+                            {'isLive' in item && item.isLive && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-emerald-600 dark:text-emerald-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                LIVE
+                              </span>
+                            )}
                           </NavLink>
                         ))}
                       </div>
@@ -595,14 +602,20 @@ export function Layout() {
                   to={sub.path}
                   onClick={(e) => handleTabClick(e, sub.path)}
                   className={({ isActive }) =>
-                    `shrink-0 whitespace-nowrap rounded-lg px-3 py-1 text-[0.82rem] font-semibold no-underline transition-all ${
+                    `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-[0.82rem] font-semibold no-underline transition-all ${
                       isActive
                         ? 'bg-card text-primary-cyan shadow-xs ring-1 ring-glass-border'
                         : 'text-muted hover:text-main'
                     }`
                   }
                 >
-                  {sub.label}
+                  <span>{sub.label}</span>
+                  {'isLive' in sub && sub.isLive && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-emerald-600 dark:text-emerald-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      LIVE
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -676,14 +689,20 @@ export function Layout() {
                             to={item.path}
                             onClick={(e) => handleTabClick(e, item.path)}
                             className={({ isActive }) =>
-                              `rounded-xl px-3 py-2 text-[0.88rem] font-medium no-underline transition-colors ${
+                              `flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[0.88rem] font-medium no-underline transition-colors ${
                                 isActive
                                   ? 'bg-primary-cyan/10 font-bold text-primary-cyan'
                                   : 'text-muted hover:bg-surface-hover hover:text-main'
                               }`
                             }
                           >
-                            {item.label}
+                            <span>{item.label}</span>
+                            {'isLive' in item && item.isLive && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-emerald-600 dark:text-emerald-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                LIVE
+                              </span>
+                            )}
                           </NavLink>
                         ))}
                       </div>

@@ -1,0 +1,199 @@
+import type { ChatAiSummaryItem } from '../../types/chatLounge';
+import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
+
+interface AiSummarySidePanelProps {
+  roomTitle?: string;
+  summaries: ChatAiSummaryItem[];
+  loading?: boolean;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+function SummaryListBody({
+  summaries,
+  loading,
+}: {
+  summaries: ChatAiSummaryItem[];
+  loading?: boolean;
+}) {
+  if (loading) {
+    return (
+      <div className="space-y-3 p-3.5">
+        {Array.from({ length: 3 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="rounded-xl border border-glass-border bg-surface/60 p-3 animate-pulse"
+          >
+            <div className="h-3 w-20 rounded bg-surface-hover mb-2" />
+            <div className="h-4 w-4/5 rounded bg-surface-hover mb-2" />
+            <div className="h-3 w-full rounded bg-surface-hover" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (summaries.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
+        <span className="text-2xl mb-2">🤖</span>
+        <p className="m-0 text-xs font-bold text-main">
+          아직 일일 AI 요약이 없습니다
+        </p>
+        <p className="m-0 mt-1 text-[0.72rem] text-dim leading-relaxed">
+          매일 밤 23:00에 이 방의 주요 토론과 최다 언급 번호를 AI 사회자가
+          자동 정리합니다.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 p-3.5">
+      {summaries.map((item) => {
+        const headline = item.content?.headline || item.title;
+        const keyPoints = Array.isArray(item.content?.keyPoints)
+          ? item.content.keyPoints
+          : [];
+        const mentioned = Array.isArray(item.mentionedNumbers)
+          ? item.mentionedNumbers.slice(0, 5)
+          : [];
+
+        return (
+          <article
+            key={item.id}
+            className="rounded-xl border border-glass-border bg-surface/55 p-3.5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-md bg-violet-500/12 border border-violet-500/25 px-2 py-0.5 text-[10px] font-extrabold text-violet-600 dark:text-violet-300">
+                제 {item.round}회차
+              </span>
+              <span className="text-[11px] text-dim">{item.summaryDate}</span>
+            </div>
+
+            <h4 className="m-0 text-xs font-extrabold text-main leading-snug">
+              {headline}
+            </h4>
+
+            {mentioned.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {mentioned.map((m) => (
+                  <span
+                    key={m.number}
+                    className="inline-flex items-center gap-1 rounded-full border border-glass-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-muted"
+                  >
+                    <span
+                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-extrabold ring-1 ${getLottoBallColorClass(m.number)}`}
+                    >
+                      {m.number}
+                    </span>
+                    <span>{m.uniqueUsers}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {keyPoints.length > 0 && (
+              <ul className="m-0 list-none space-y-1 p-0">
+                {keyPoints.map((pt, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted"
+                  >
+                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-500" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {item.content?.sentimentNote && (
+              <p className="m-0 text-[11px] text-dim leading-relaxed">
+                💬 {item.content.sentimentNote}
+              </p>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function AiSummarySidePanel({
+  roomTitle,
+  summaries,
+  loading = false,
+  isOpen,
+  onClose,
+}: AiSummarySidePanelProps) {
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* Desktop Collapsible Right Panel (300px) */}
+      <aside className="hidden lg:flex h-full w-[300px] shrink-0 flex-col rounded-2xl border border-glass-border bg-card/90 shadow-glass overflow-hidden">
+        <div className="flex items-center justify-between border-b border-glass-border px-4 py-3.5">
+          <div className="min-w-0">
+            <h3 className="m-0 text-sm font-extrabold text-main flex items-center gap-1.5">
+              <span>🤖</span>
+              <span>AI 일일 요약</span>
+            </h3>
+            <p className="m-0 mt-0.5 truncate text-[0.7rem] text-dim">
+              {roomTitle ? `${roomTitle} · 매일 23:00` : '매일 23:00 자동 요약'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="AI 요약 패널 닫기"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-glass-border bg-surface text-xs text-muted hover:bg-surface-hover hover:text-main"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          <SummaryListBody summaries={summaries} loading={loading} />
+        </div>
+      </aside>
+
+      {/* Mobile / Tablet Bottom Sheet */}
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-overlay backdrop-blur-xs lg:hidden"
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
+        aria-label="AI 일일 요약"
+      >
+        <div
+          className="flex max-h-[78vh] w-full flex-col rounded-t-3xl border-t border-glass-border bg-modal shadow-2xl overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-center pt-2.5 pb-1">
+            <div className="h-1 w-10 rounded-full bg-glass-border-strong" />
+          </div>
+          <div className="flex items-center justify-between border-b border-glass-border px-5 py-3">
+            <div>
+              <h3 className="m-0 text-sm font-extrabold text-main">
+                🤖 AI 일일 요약 아카이브
+              </h3>
+              <p className="m-0 text-xs text-dim">
+                {roomTitle || '현재 채팅방'} · 매일 23:00 생성
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-glass-border bg-surface text-xs text-muted"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            <SummaryListBody summaries={summaries} loading={loading} />
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

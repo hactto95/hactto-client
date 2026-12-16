@@ -1,0 +1,249 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
+
+const MAX_MESSAGE_LENGTH = 500;
+const ALL_LOTTO_NUMBERS = Array.from({ length: 45 }, (_, i) => i + 1);
+
+interface ChatInputBarProps {
+  isAuthenticated: boolean;
+  disabled?: boolean;
+  sending?: boolean;
+  onSendText: (content: string) => Promise<void>;
+  onSendLottoShare: (
+    numbers: number[],
+    label?: string,
+    note?: string,
+  ) => Promise<void>;
+}
+
+export function ChatInputBar({
+  isAuthenticated,
+  disabled = false,
+  sending = false,
+  onSendText,
+  onSendLottoShare,
+}: ChatInputBarProps) {
+  const [text, setText] = useState('');
+  const [showPicker, setShowPicker] = useState(false);
+  const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
+  const [shareLabel, setShareLabel] = useState('');
+  const [shareNote, setShareNote] = useState('');
+
+  if (!isAuthenticated) {
+    return (
+      <div className="border-t border-glass-border bg-surface/60 px-4 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-glass-border bg-card px-4 py-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-muted">
+            <span>🔒</span>
+            <span>로그인하고 실시간 토론에 참여해보세요</span>
+          </div>
+          <Link
+            to="/login"
+            state={{ from: '/lounge' }}
+            className="shrink-0 rounded-xl bg-primary-cyan px-4 py-2 text-xs font-bold text-white no-underline shadow-xs transition-all hover:brightness-105"
+          >
+            로그인하기
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const toggleNumber = (num: number) => {
+    setSelectedNumbers((prev) => {
+      if (prev.includes(num)) {
+        return prev.filter((n) => n !== num);
+      }
+      if (prev.length >= 6) return prev;
+      return [...prev, num].sort((a, b) => a - b);
+    });
+  };
+
+  const handleQuickRandom = () => {
+    const pool = [...ALL_LOTTO_NUMBERS];
+    const picked: number[] = [];
+    while (picked.length < 6 && pool.length > 0) {
+      const idx = Math.floor(Math.random() * pool.length);
+      picked.push(pool.splice(idx, 1)[0]);
+    }
+    setSelectedNumbers(picked.sort((a, b) => a - b));
+  };
+
+  const handleTextSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const trimmed = text.trim();
+    if (!trimmed || sending || disabled) return;
+    await onSendText(trimmed);
+    setText('');
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void handleTextSubmit();
+    }
+  };
+
+  const handleShareSubmit = async () => {
+    if (selectedNumbers.length !== 6 || sending || disabled) return;
+    await onSendLottoShare(
+      selectedNumbers,
+      shareLabel.trim() || undefined,
+      shareNote.trim() || undefined,
+    );
+    setSelectedNumbers([]);
+    setShareLabel('');
+    setShareNote('');
+    setShowPicker(false);
+  };
+
+  return (
+    <div className="border-t border-glass-border bg-card/95 px-3.5 py-3 sm:px-4">
+      {/* Toggleable 6-Number Lotto Picker */}
+      {showPicker && (
+        <div className="mb-3 rounded-2xl border border-primary-cyan/35 bg-surface/85 p-3.5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold text-main">
+                🎱 공유할 6개 번호 선택 ({selectedNumbers.length}/6)
+              </span>
+              <div className="flex items-center gap-1">
+                {selectedNumbers.map((n) => (
+                  <span
+                    key={n}
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold ring-1 ${getLottoBallColorClass(n)}`}
+                  >
+                    {n}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleQuickRandom}
+                className="cursor-pointer rounded-lg border border-glass-border bg-card px-2 py-1 text-[11px] font-bold text-primary-cyan hover:bg-surface-hover"
+              >
+                자동 6수
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedNumbers([])}
+                className="cursor-pointer rounded-lg border border-glass-border bg-card px-2 py-1 text-[11px] font-semibold text-muted hover:bg-surface-hover"
+              >
+                초기화
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPicker(false)}
+                className="cursor-pointer rounded-lg border-none bg-transparent px-1.5 py-1 text-xs text-dim hover:text-main"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          {/* 1~45 Grid */}
+          <div className="grid grid-cols-9 sm:grid-cols-15 gap-1.5 mb-3">
+            {ALL_LOTTO_NUMBERS.map((num) => {
+              const isSelected = selectedNumbers.includes(num);
+              const isFull = !isSelected && selectedNumbers.length >= 6;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  disabled={isFull}
+                  onClick={() => toggleNumber(num)}
+                  className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[11px] font-extrabold transition-all ${
+                    isSelected
+                      ? `ring-2 ring-offset-1 ring-offset-card scale-105 ${getLottoBallColorClass(num)}`
+                      : 'border border-glass-border bg-card text-muted hover:border-primary-cyan/50 hover:text-main disabled:opacity-35 disabled:cursor-not-allowed'
+                  }`}
+                >
+                  {num}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2.5">
+            <input
+              type="text"
+              value={shareLabel}
+              onChange={(e) => setShareLabel(e.target.value.slice(0, 60))}
+              placeholder="조합 제목 (선택, 예: 이월수 조합)"
+              className="w-full box-border rounded-xl border border-glass-border bg-input px-3 py-1.5 text-xs text-main focus:border-primary-cyan focus:outline-none"
+            />
+            <input
+              type="text"
+              value={shareNote}
+              onChange={(e) =>
+                setShareNote(e.target.value.slice(0, MAX_MESSAGE_LENGTH))
+              }
+              placeholder="한줄 코멘트 (선택)"
+              className="w-full box-border rounded-xl border border-glass-border bg-input px-3 py-1.5 text-xs text-main focus:border-primary-cyan focus:outline-none"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={selectedNumbers.length !== 6 || sending || disabled}
+              onClick={() => void handleShareSubmit()}
+              className="cursor-pointer rounded-xl border-none bg-primary-cyan px-4 py-1.5 text-xs font-bold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              {sending ? '공유 중...' : '6번호 조합 공유하기'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Text Input Row */}
+      <form onSubmit={handleTextSubmit} className="flex items-end gap-2">
+        <button
+          type="button"
+          onClick={() => setShowPicker((prev) => !prev)}
+          disabled={disabled}
+          className={`shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+            showPicker
+              ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan'
+              : 'border-glass-border bg-surface text-muted hover:border-primary-cyan/40 hover:text-main'
+          }`}
+          title="6개 로또 번호 조합 카드 공유"
+        >
+          🎱 번호 공유
+        </button>
+
+        <div className="relative flex-1">
+          <textarea
+            value={text}
+            onChange={(e) =>
+              setText(e.target.value.slice(0, MAX_MESSAGE_LENGTH))
+            }
+            onKeyDown={handleKeyDown}
+            rows={1}
+            disabled={disabled || sending}
+            placeholder="메시지를 입력하세요... (#7, #23 입력 시 로또 공으로 변환)"
+            className="w-full box-border max-h-28 resize-none rounded-xl border border-glass-border bg-input px-3.5 py-2.5 pr-16 text-sm text-main placeholder:text-dim focus:border-primary-cyan focus:outline-none"
+          />
+          <span
+            className={`pointer-events-none absolute right-2.5 bottom-2.5 text-[10px] font-mono ${
+              text.length >= MAX_MESSAGE_LENGTH ? 'text-error' : 'text-dim'
+            }`}
+          >
+            {text.length}/{MAX_MESSAGE_LENGTH}
+          </span>
+        </div>
+
+        <button
+          type="submit"
+          disabled={!text.trim() || sending || disabled}
+          className="shrink-0 cursor-pointer rounded-xl border-none bg-primary-cyan px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed"
+        >
+          {sending ? '전송...' : '전송'}
+        </button>
+      </form>
+    </div>
+  );
+}
