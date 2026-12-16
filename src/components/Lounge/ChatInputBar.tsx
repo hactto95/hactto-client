@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
 import { LockIcon, LottoBallIcon } from './LoungeIcons';
 
 const MAX_MESSAGE_LENGTH = 500;
+const MAX_TEXTAREA_HEIGHT = 132;
 const ALL_LOTTO_NUMBERS = Array.from({ length: 45 }, (_, i) => i + 1);
 
 interface ChatInputBarProps {
@@ -30,6 +31,17 @@ export function ChatInputBar({
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [shareLabel, setShareLabel] = useState('');
   const [shareNote, setShareNote] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY =
+      el.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
+  }, [text]);
 
   if (!isAuthenticated) {
     return (
@@ -201,13 +213,13 @@ export function ChatInputBar({
         </div>
       )}
 
-      {/* Main Text Input Row */}
+      {/* Main Text Input Row (KakaoTalk-style auto-growing composer) */}
       <form onSubmit={handleTextSubmit} className="flex items-end gap-2">
         <button
           type="button"
           onClick={() => setShowPicker((prev) => !prev)}
           disabled={disabled}
-          className={`inline-flex items-center gap-1.5 shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+          className={`inline-flex h-10 items-center gap-1.5 shrink-0 cursor-pointer rounded-xl border px-3 text-xs font-bold transition-colors ${
             showPicker
               ? 'border-primary-cyan bg-primary-cyan/15 text-primary-cyan'
               : 'border-glass-border bg-surface text-muted hover:border-primary-cyan/40 hover:text-main'
@@ -218,8 +230,9 @@ export function ChatInputBar({
           <span>번호 공유</span>
         </button>
 
-        <div className="relative flex-1">
+        <div className="flex min-h-10 flex-1 items-end gap-2 rounded-xl border border-glass-border bg-input px-3.5 py-2 transition-colors focus-within:border-primary-cyan">
           <textarea
+            ref={textareaRef}
             value={text}
             onChange={(e) =>
               setText(e.target.value.slice(0, MAX_MESSAGE_LENGTH))
@@ -227,11 +240,11 @@ export function ChatInputBar({
             onKeyDown={handleKeyDown}
             rows={1}
             disabled={disabled || sending}
-            placeholder="메시지를 입력하세요... (#7, #23 입력 시 로또 공으로 변환)"
-            className="w-full box-border max-h-28 resize-none rounded-xl border border-glass-border bg-input px-3.5 py-2.5 pr-16 text-sm text-main placeholder:text-dim focus:border-primary-cyan focus:outline-none"
+            placeholder="메시지를 입력하세요 (#7 로또 공 변환)"
+            className="block max-h-[132px] min-h-[22px] w-full flex-1 resize-none overflow-hidden border-none bg-transparent p-0 text-sm leading-[22px] text-main placeholder:text-dim focus:outline-none"
           />
           <span
-            className={`pointer-events-none absolute right-2.5 bottom-2.5 text-[10px] font-mono ${
+            className={`shrink-0 pb-0.5 text-[10px] font-mono tabular-nums select-none ${
               text.length >= MAX_MESSAGE_LENGTH ? 'text-error' : 'text-dim'
             }`}
           >
@@ -242,7 +255,7 @@ export function ChatInputBar({
         <button
           type="submit"
           disabled={!text.trim() || sending || disabled}
-          className="shrink-0 cursor-pointer rounded-xl border-none bg-primary-cyan px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed"
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border-none bg-primary-cyan px-4 text-sm font-bold text-white shadow-xs transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {sending ? '전송...' : '전송'}
         </button>
