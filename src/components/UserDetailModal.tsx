@@ -16,6 +16,85 @@ import {
   type StatsFilterScope,
   type UserProfileStatsData,
 } from './profile/types';
+import { ChatBubbleIcon } from './Lounge/LoungeIcons';
+
+function renderNotificationContent(content: string) {
+  const lines = content.split('\n');
+  type Block =
+    | { kind: 'chat-group'; messages: string[] }
+    | { kind: 'kv'; label: string; value: string }
+    | { kind: 'text'; text: string };
+
+  const blocks: Block[] = [];
+  for (const line of lines) {
+    const targetMatch = line.match(/^대상 채팅:\s*"?(.*?)"?$/);
+    if (targetMatch) {
+      const chatText = targetMatch[1];
+      const prev = blocks[blocks.length - 1];
+      if (prev && prev.kind === 'chat-group') {
+        prev.messages.push(chatText);
+      } else {
+        blocks.push({ kind: 'chat-group', messages: [chatText] });
+      }
+      continue;
+    }
+
+    const kvMatch = line.match(/^(사유|기간):\s*(.+)$/);
+    if (kvMatch) {
+      blocks.push({ kind: 'kv', label: kvMatch[1], value: kvMatch[2] });
+      continue;
+    }
+
+    blocks.push({ kind: 'text', text: line });
+  }
+
+  return (
+    <div className="space-y-2 text-[0.86rem] leading-[1.6] text-main/90">
+      {blocks.map((block, idx) => {
+        if (block.kind === 'chat-group') {
+          return (
+            <div key={idx} className="my-1.5 flex flex-col items-start gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[0.74rem] font-semibold text-rose-400">
+                <ChatBubbleIcon className="h-3.5 w-3.5" />
+                <span>
+                  대상 채팅
+                  {block.messages.length > 1
+                    ? ` (${block.messages.length}건)`
+                    : ''}
+                </span>
+              </span>
+              <div className="flex flex-col items-start gap-1 max-w-full">
+                {block.messages.map((msg, mIdx) => (
+                  <div
+                    key={mIdx}
+                    className="inline-block max-w-full rounded-xl rounded-tl-xs border border-rose-500/35 bg-rose-500/12 px-3 py-1.5 text-[0.84rem] font-medium text-main break-words"
+                  >
+                    {msg}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        if (block.kind === 'kv') {
+          return (
+            <div key={idx} className="text-main/90">
+              <span className="font-bold text-main">{block.label}:</span>{' '}
+              <span>{block.value}</span>
+            </div>
+          );
+        }
+
+        return (
+          <div key={idx} className="whitespace-pre-wrap">
+            {block.text}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 interface UserDetailModalProps {
   isOpen: boolean;
@@ -245,6 +324,12 @@ export function UserDetailModal({
     }
   }, [showAlert]);
 
+  // Pre-fetch notifications as soon as the modal opens so the unread dot on "개별 알림" is visible immediately
+  useEffect(() => {
+    if (!isOpen) return;
+    void fetchNotifications();
+  }, [isOpen, fetchNotifications]);
+
   useEffect(() => {
     if (!isOpen) {
       statsFetchedRef.current = false;
@@ -415,7 +500,7 @@ export function UserDetailModal({
       onClick={onClose}
     >
       <div
-        className="glass-card max-w-[880px] w-full h-[90dvh] sm:h-[84vh] sm:max-h-[760px] bg-card border border-glass-border rounded-2xl flex flex-col relative overflow-hidden p-0"
+        className="glass-card max-w-[880px] w-full h-[90dvh] sm:h-[820px] sm:max-h-[90dvh] bg-card border border-glass-border rounded-2xl flex flex-col relative overflow-hidden p-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -469,11 +554,17 @@ export function UserDetailModal({
           ))}
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        {/* Content (list tabs use inner-only scroll; fixed modal height prevents tab shift) */}
+        <div
+          className={`flex-1 min-h-0 p-4 sm:p-5 ${
+            activeTab === 'HISTORY' || activeTab === 'NOTIFICATIONS'
+              ? 'flex flex-col overflow-hidden'
+              : 'overflow-y-auto'
+          }`}
+        >
           {activeTab === 'PROFILE' &&
             (nickname ? (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
                 {/* Row 1 Left: Profile Identity */}
                 <div className="order-1 md:order-1 md:col-span-5">
                   <ProfileHeroCard
@@ -722,8 +813,8 @@ export function UserDetailModal({
           )}
 
           {activeTab === 'HISTORY' && (
-            <div className="flex flex-col gap-4">
-              <div className="flex gap-2 mb-2">
+            <div className="flex flex-1 min-h-0 flex-col gap-3">
+              <div className="flex shrink-0 gap-2">
                 {['ALL', 'FREE', 'PAID'].map((tab) => (
                   <button
                     key={tab}
@@ -750,7 +841,7 @@ export function UserDetailModal({
                   해당 HON 내역이 없습니다.
                 </div>
               ) : (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto pr-1">
                   {filteredEvents.map((event) => (
                     <div
                       key={event.id}
@@ -784,7 +875,7 @@ export function UserDetailModal({
           )}
 
           {activeTab === 'NOTIFICATIONS' && (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto pr-1">
               {loadingNoti ? (
                 <div className="p-10 text-center text-dim">불러오는 중...</div>
               ) : notifications.length === 0 ? (
@@ -825,8 +916,8 @@ export function UserDetailModal({
                       </div>
                     </div>
                     {expandedNotiId === noti.id && (
-                      <div className="mt-3 pt-3 border-t border-glass-border text-[0.85rem] text-dim leading-[1.6] whitespace-pre-wrap">
-                        {noti.content}
+                      <div className="mt-3 pt-3 border-t border-glass-border">
+                        {renderNotificationContent(noti.content)}
                       </div>
                     )}
                   </div>

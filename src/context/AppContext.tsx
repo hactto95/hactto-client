@@ -44,6 +44,8 @@ const LONG_RUNNING_ENDPOINT_PATTERNS = [
   '/analyze-lotto',
   '/payments/confirm',
   '/upgrade',
+  '/manager/chat/ai/',
+  '/manager/chat/purge/run',
 ];
 
 const shouldBypassDefaultTimeout = (
