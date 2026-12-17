@@ -1,9 +1,11 @@
 import type { ChatAiSummaryItem } from '../../types/chatLounge';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
 import { AiBotIcon, ChatBubbleIcon } from './LoungeIcons';
+import { getRoomVisualTheme, type RoomVisualTheme } from './roomTheme';
 
 interface AiSummarySidePanelProps {
   roomTitle?: string;
+  roomSlug?: string | null;
   summaries: ChatAiSummaryItem[];
   loading?: boolean;
   isOpen: boolean;
@@ -13,9 +15,11 @@ interface AiSummarySidePanelProps {
 function SummaryListBody({
   summaries,
   loading,
+  theme,
 }: {
   summaries: ChatAiSummaryItem[];
   loading?: boolean;
+  theme: RoomVisualTheme;
 }) {
   if (loading) {
     return (
@@ -37,7 +41,9 @@ function SummaryListBody({
   if (summaries.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
-        <span className="mb-2.5 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/10 text-violet-500">
+        <span
+          className={`mb-2.5 inline-flex h-10 w-10 items-center justify-center rounded-xl border ${theme.iconBox}`}
+        >
           <AiBotIcon className="h-5 w-5" />
         </span>
         <p className="m-0 text-xs font-bold text-main">
@@ -68,7 +74,9 @@ function SummaryListBody({
             className="rounded-xl border border-glass-border bg-surface/55 p-3.5 space-y-2.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-md bg-violet-500/12 border border-violet-500/25 px-2 py-0.5 text-[10px] font-extrabold text-violet-600 dark:text-violet-300">
+              <span
+                className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${theme.aiBadge}`}
+              >
                 제 {item.round}회차
               </span>
               <span className="text-[11px] text-dim">{item.summaryDate}</span>
@@ -103,7 +111,9 @@ function SummaryListBody({
                     key={idx}
                     className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted"
                   >
-                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-violet-500" />
+                    <span
+                      className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${theme.aiBullet}`}
+                    />
                     <span>{pt}</span>
                   </li>
                 ))}
@@ -112,7 +122,9 @@ function SummaryListBody({
 
             {item.content?.sentimentNote && (
               <p className="m-0 flex items-start gap-1.5 text-[11px] text-dim leading-relaxed">
-                <ChatBubbleIcon className="mt-0.5 h-3 w-3 shrink-0 text-violet-500" />
+                <ChatBubbleIcon
+                  className={`mt-0.5 h-3 w-3 shrink-0 ${theme.aiIconText}`}
+                />
                 <span>{item.content.sentimentNote}</span>
               </p>
             )}
@@ -125,6 +137,7 @@ function SummaryListBody({
 
 export function AiSummarySidePanel({
   roomTitle,
+  roomSlug,
   summaries,
   loading = false,
   isOpen,
@@ -132,14 +145,20 @@ export function AiSummarySidePanel({
 }: AiSummarySidePanelProps) {
   if (!isOpen) return null;
 
+  const theme = getRoomVisualTheme(roomSlug);
+
   return (
     <>
       {/* Desktop Collapsible Right Panel (300px) */}
-      <aside className="hidden lg:flex h-full w-[300px] shrink-0 flex-col rounded-2xl border border-glass-border bg-card/90 shadow-glass overflow-hidden">
-        <div className="flex items-center justify-between border-b border-glass-border px-4 py-3.5">
+      <aside
+        className={`hidden lg:flex h-full w-[300px] shrink-0 flex-col rounded-2xl border bg-card/90 shadow-glass overflow-hidden transition-colors ${theme.paneBorder}`}
+      >
+        <div
+          className={`flex items-center justify-between border-b border-glass-border px-4 py-3.5 ${theme.headerBg}`}
+        >
           <div className="min-w-0">
             <h3 className="m-0 text-sm font-extrabold text-main flex items-center gap-1.5">
-              <AiBotIcon className="h-4 w-4 text-violet-500" />
+              <AiBotIcon className={`h-4 w-4 ${theme.aiIconText}`} />
               <span>AI 일일 요약</span>
             </h3>
             <p className="m-0 mt-0.5 truncate text-[0.7rem] text-dim">
@@ -157,7 +176,11 @@ export function AiSummarySidePanel({
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <SummaryListBody summaries={summaries} loading={loading} />
+          <SummaryListBody
+            summaries={summaries}
+            loading={loading}
+            theme={theme}
+          />
         </div>
       </aside>
 
@@ -176,10 +199,12 @@ export function AiSummarySidePanel({
           <div className="flex items-center justify-center pt-2.5 pb-1">
             <div className="h-1 w-10 rounded-full bg-glass-border-strong" />
           </div>
-          <div className="flex items-center justify-between border-b border-glass-border px-5 py-3">
+          <div
+            className={`flex items-center justify-between border-b border-glass-border px-5 py-3 ${theme.headerBg}`}
+          >
             <div>
               <h3 className="m-0 flex items-center gap-1.5 text-sm font-extrabold text-main">
-                <AiBotIcon className="h-4 w-4 text-violet-500" />
+                <AiBotIcon className={`h-4 w-4 ${theme.aiIconText}`} />
                 <span>AI 일일 요약 아카이브</span>
               </h3>
               <p className="m-0 text-xs text-dim">
@@ -195,7 +220,11 @@ export function AiSummarySidePanel({
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
-            <SummaryListBody summaries={summaries} loading={loading} />
+            <SummaryListBody
+              summaries={summaries}
+              loading={loading}
+              theme={theme}
+            />
           </div>
         </div>
       </div>

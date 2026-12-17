@@ -17,6 +17,7 @@ import {
   InfoCircleIcon,
   LottoBallIcon,
 } from './LoungeIcons';
+import { getRoomVisualTheme, type RoomVisualTheme } from './roomTheme';
 
 const REPORT_REASONS: Array<{ value: ChatReportReason; label: string }> = [
   { value: 'ILLEGAL_TIPSTER', label: '불법 예측/유료 리딩방 유도' },
@@ -144,7 +145,13 @@ function LottoShareCard({
   );
 }
 
-function AiModeratorCard({ message }: { message: ChatMessageItem }) {
+function AiModeratorCard({
+  message,
+  theme,
+}: {
+  message: ChatMessageItem;
+  theme: RoomVisualTheme;
+}) {
   const meta = (message.metadata ?? {}) as AiDailySummaryMetadata;
   const structured = meta.content;
   const headline = structured?.headline || meta.title || message.content;
@@ -162,10 +169,14 @@ function AiModeratorCard({ message }: { message: ChatMessageItem }) {
     'AI 요약은 커뮤니티 토론 정리이며 당첨을 보장하지 않습니다.';
 
   return (
-    <div className="my-2 rounded-2xl border border-violet-500/35 bg-gradient-to-br from-violet-500/10 via-card/90 to-primary-cyan/10 p-4 backdrop-blur-md shadow-glass">
+    <div
+      className={`my-2 rounded-2xl border p-4 backdrop-blur-md shadow-glass ${theme.aiCardSurface}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 border border-violet-500/35 px-2.5 py-0.5 text-[11px] font-extrabold text-violet-600 dark:text-violet-300">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${theme.aiBadge}`}
+          >
             <AiBotIcon className="h-3.5 w-3.5" />
             <span>AI 사회자 일일 요약</span>
           </span>
@@ -191,7 +202,9 @@ function AiModeratorCard({ message }: { message: ChatMessageItem }) {
               key={i}
               className="flex items-start gap-2 text-xs sm:text-[0.82rem] leading-relaxed text-main/90"
             >
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-500" />
+              <span
+                className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${theme.aiBullet}`}
+              />
               <span>{pt}</span>
             </li>
           ))}
@@ -221,7 +234,9 @@ function AiModeratorCard({ message }: { message: ChatMessageItem }) {
 
       {sentimentNote && (
         <p className="m-0 mt-2.5 flex items-start gap-1.5 text-xs text-muted leading-relaxed">
-          <ChatBubbleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-500" />
+          <ChatBubbleIcon
+            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${theme.aiIconText}`}
+          />
           <span>{sentimentNote}</span>
         </p>
       )}
@@ -236,6 +251,7 @@ function AiModeratorCard({ message }: { message: ChatMessageItem }) {
 
 interface ChatMessageListProps {
   messages: ChatMessageItem[];
+  roomSlug?: string | null;
   currentUserId: string | null;
   isAuthenticated: boolean;
   loading?: boolean;
@@ -252,6 +268,7 @@ interface ChatMessageListProps {
 
 export function ChatMessageList({
   messages,
+  roomSlug,
   currentUserId,
   isAuthenticated,
   loading = false,
@@ -261,6 +278,7 @@ export function ChatMessageList({
   onDeleteMessage,
   onReportMessage,
 }: ChatMessageListProps) {
+  const roomTheme = getRoomVisualTheme(roomSlug);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevLengthRef = useRef<number>(0);
@@ -362,7 +380,9 @@ export function ChatMessageList({
         ) : (
           messages.map((msg) => {
             if (msg.senderType === 'AI_MODERATOR') {
-              return <AiModeratorCard key={msg.id} message={msg} />;
+              return (
+                <AiModeratorCard key={msg.id} message={msg} theme={roomTheme} />
+              );
             }
 
             const isOwn = Boolean(
@@ -479,63 +499,89 @@ export function ChatMessageList({
               &ldquo;{reportTarget.content || '번호 공유 메시지'}&rdquo;
             </div>
 
-            <form onSubmit={handleReportSubmit} className="space-y-3">
-              <div className="space-y-1.5">
-                <div className="text-xs font-bold text-muted">신고 사유</div>
-                {REPORT_REASONS.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                      reportReason === opt.value
-                        ? 'border-primary-cyan/50 bg-primary-cyan/10 text-main'
-                        : 'border-glass-border bg-surface/40 text-muted hover:bg-surface-hover'
-                    }`}
+            {reportTarget.authorSanctioned ? (
+              <div className="space-y-4">
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-3 text-left">
+                  <InfoCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <div>
+                    <p className="m-0 text-xs font-bold text-amber-400">
+                      이미 제재가 부여된 이용자입니다.
+                    </p>
+                    <p className="m-0 mt-1 text-[11px] leading-relaxed text-main/85">
+                      해당 이용자는 현재 채팅 제재가 적용 중이므로 중복 신고할
+                      수 없습니다.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setReportTarget(null)}
+                    className="cursor-pointer rounded-xl border border-glass-border bg-surface px-4 py-2 text-xs font-bold text-main hover:bg-surface-hover"
                   >
-                    <input
-                      type="radio"
-                      name="reportReason"
-                      value={opt.value}
-                      checked={reportReason === opt.value}
-                      onChange={() => setReportReason(opt.value)}
-                      className="accent-primary-cyan"
-                    />
-                    <span>{opt.label}</span>
+                    확인
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleReportSubmit} className="space-y-3">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-muted">신고 사유</div>
+                  {REPORT_REASONS.map((opt) => (
+                    <label
+                      key={opt.value}
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                        reportReason === opt.value
+                          ? 'border-primary-cyan/50 bg-primary-cyan/10 text-main'
+                          : 'border-glass-border bg-surface/40 text-muted hover:bg-surface-hover'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="reportReason"
+                        value={opt.value}
+                        checked={reportReason === opt.value}
+                        onChange={() => setReportReason(opt.value)}
+                        className="accent-primary-cyan"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-muted">
+                    상세 내용 (선택)
                   </label>
-                ))}
-              </div>
+                  <textarea
+                    value={reportDetail}
+                    onChange={(e) =>
+                      setReportDetail(e.target.value.slice(0, 500))
+                    }
+                    rows={2}
+                    placeholder="운영팀 확인에 도움이 되는 추가 내용을 입력해 주세요."
+                    className="w-full box-border resize-none rounded-xl border border-glass-border bg-input px-3 py-2 text-xs text-main focus:border-primary-cyan focus:outline-none"
+                  />
+                </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold text-muted">
-                  상세 내용 (선택)
-                </label>
-                <textarea
-                  value={reportDetail}
-                  onChange={(e) =>
-                    setReportDetail(e.target.value.slice(0, 500))
-                  }
-                  rows={2}
-                  placeholder="운영팀 확인에 도움이 되는 추가 내용을 입력해 주세요."
-                  className="w-full box-border resize-none rounded-xl border border-glass-border bg-input px-3 py-2 text-xs text-main focus:border-primary-cyan focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setReportTarget(null)}
-                  className="cursor-pointer rounded-xl border border-glass-border bg-surface px-4 py-2 text-xs font-semibold text-muted hover:bg-surface-hover"
-                >
-                  취소
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingReport}
-                  className="cursor-pointer rounded-xl border-none bg-error px-4 py-2 text-xs font-bold text-white hover:brightness-105 disabled:opacity-50"
-                >
-                  {submittingReport ? '신고 접수 중...' : '신고 접수'}
-                </button>
-              </div>
-            </form>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setReportTarget(null)}
+                    className="cursor-pointer rounded-xl border border-glass-border bg-surface px-4 py-2 text-xs font-semibold text-muted hover:bg-surface-hover"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingReport}
+                    className="cursor-pointer rounded-xl border-none bg-error px-4 py-2 text-xs font-bold text-white hover:brightness-105 disabled:opacity-50"
+                  >
+                    {submittingReport ? '신고 접수 중...' : '신고 접수'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

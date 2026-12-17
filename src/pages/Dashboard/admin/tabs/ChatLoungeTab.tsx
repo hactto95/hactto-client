@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../../../context/AppContext';
+import { CustomSelect } from '../../../../components/CustomSelect';
 import {
   ArchiveBoxIcon,
   ChatBubbleIcon,
@@ -16,8 +17,10 @@ import {
   fetchAdminChatOverview,
   fetchAdminChatReports,
   fetchAdminChatRooms,
+  fetchAdminChatSanctions,
   fetchAdminChatSummaries,
   resolveAdminChatReport,
+  revokeAdminChatSanction,
   runAdminChatPurge,
   triggerAdminDailySummary,
   triggerAdminWeeklyBriefing,
@@ -31,6 +34,7 @@ import type {
   AdminChatLoungeConfig,
   AdminChatOverview,
   AdminChatReportItem,
+  AdminChatSanctionItem,
   ChatAiSummaryItem,
   ChatReportReason,
   ChatRoomItem,
@@ -77,8 +81,17 @@ const DEFAULT_RESOLVE_DRAFT: ResolveDraft = {
   sanctionReason: '',
 };
 
-export function ChatLoungeTab() {
+interface ChatLoungeTabProps {
+  focusSanctionUserId?: string | null;
+  onClearFocusSanction?: () => void;
+}
+
+export function ChatLoungeTab({
+  focusSanctionUserId = null,
+  onClearFocusSanction,
+}: ChatLoungeTabProps) {
   const { showAlert, showConfirm } = useApp();
+  const activeSanctionsSectionRef = useRef<HTMLDivElement>(null);
 
   // Section 1: Overview & Storage
   const [overview, setOverview] = useState<AdminChatOverview | null>(null);
@@ -124,17 +137,25 @@ export function ChatLoungeTab() {
   const [expandedReportIds, setExpandedReportIds] = useState<
     Record<string, boolean>
   >({});
+  const [expandedSanctionHistoryIds, setExpandedSanctionHistoryIds] = useState<
+    Record<string, boolean>
+  >({});
   const [resolveDrafts, setResolveDrafts] = useState<
     Record<string, ResolveDraft>
   >({});
   const [resolvingReportId, setResolvingReportId] = useState<string | null>(
     null,
   );
+  const [sanctions, setSanctions] = useState<AdminChatSanctionItem[]>([]);
+  const [loadingSanctions, setLoadingSanctions] = useState(true);
+  const [revokingSanctionId, setRevokingSanctionId] = useState<string | null>(
+    null,
+  );
 
   // Section 4: AI Config & Summaries
   const [config, setConfig] = useState<AdminChatLoungeConfig | null>(null);
   const [configForm, setConfigForm] = useState({
-    geminiModel: 'gemini-2.5-flash',
+    geminiModel: 'gemini-4-hydrogen',
     thinkingLevel: 'LOW',
     minSummaryMessages: 5,
     messageRetentionDays: 14,
@@ -231,13 +252,25 @@ export function ChatLoungeTab() {
     [showAlert],
   );
 
+  const loadSanctions = useCallback(async () => {
+    setLoadingSanctions(true);
+    try {
+      const res = await fetchAdminChatSanctions(true);
+      setSanctions(res);
+    } catch {
+      // ignore sanction list failure
+    } finally {
+      setLoadingSanctions(false);
+    }
+  }, []);
+
   const loadConfig = useCallback(async () => {
     setLoadingConfig(true);
     try {
       const res = await fetchAdminChatConfig();
       setConfig(res);
       setConfigForm({
-        geminiModel: res.geminiModel || 'gemini-2.5-flash',
+        geminiModel: res.geminiModel || 'gemini-4-hydrogen',
         thinkingLevel: res.thinkingLevel || 'LOW',
         minSummaryMessages: res.minSummaryMessages ?? 5,
         messageRetentionDays: res.messageRetentionDays ?? 14,
@@ -284,6 +317,7 @@ export function ChatLoungeTab() {
       loadRooms(),
       loadArchives(),
       loadReports(reportFilter),
+      loadSanctions(),
       loadConfig(),
       loadSummaries(summaryScopeFilter),
     ]);
@@ -292,6 +326,7 @@ export function ChatLoungeTab() {
     loadRooms,
     loadArchives,
     loadReports,
+    loadSanctions,
     reportFilter,
     loadConfig,
     loadSummaries,
@@ -302,19 +337,22 @@ export function ChatLoungeTab() {
     let cancelled = false;
     void (async () => {
       try {
-        const [ovRes, roomsRes, archivesRes, configRes] = await Promise.all([
-          fetchAdminChatOverview(),
-          fetchAdminChatRooms(),
-          fetchAdminChatArchives(),
-          fetchAdminChatConfig(),
-        ]);
+        const [ovRes, roomsRes, archivesRes, configRes, sanctionsRes] =
+          await Promise.all([
+            fetchAdminChatOverview(),
+            fetchAdminChatRooms(),
+            fetchAdminChatArchives(),
+            fetchAdminChatConfig(),
+            fetchAdminChatSanctions(true),
+          ]);
         if (cancelled) return;
         setOverview(ovRes);
         setRooms(roomsRes);
         setArchives(archivesRes);
+        setSanctions(sanctionsRes);
         setConfig(configRes);
         setConfigForm({
-          geminiModel: configRes.geminiModel || 'gemini-2.5-flash',
+          geminiModel: configRes.geminiModel || 'gemini-4-hydrogen',
           thinkingLevel: configRes.thinkingLevel || 'LOW',
           minSummaryMessages: configRes.minSummaryMessages ?? 5,
           messageRetentionDays: configRes.messageRetentionDays ?? 14,
@@ -337,6 +375,7 @@ export function ChatLoungeTab() {
           setLoadingOverview(false);
           setLoadingRooms(false);
           setLoadingArchives(false);
+          setLoadingSanctions(false);
           setLoadingConfig(false);
         }
       }
@@ -658,7 +697,11 @@ export function ChatLoungeTab() {
           ? '신고 조치가 완료되었습니다.'
           : '신고가 반려 처리되었습니다.',
       );
-      await Promise.all([loadReports(reportFilter), loadOverview()]);
+      await Promise.all([
+        loadReports(reportFilter),
+        loadSanctions(),
+        loadOverview(),
+      ]);
     } catch (err) {
       showAlert(
         'error',
@@ -666,6 +709,47 @@ export function ChatLoungeTab() {
       );
     } finally {
       setResolvingReportId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!focusSanctionUserId || loadingSanctions) return;
+    activeSanctionsSectionRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
+  }, [focusSanctionUserId, loadingSanctions]);
+
+  const handleRevokeSanction = async (sanction: AdminChatSanctionItem) => {
+    const label = sanction.nickname || sanction.userId;
+    if (
+      !window.confirm(
+        `"${label}" 사용자의 ${sanction.type === 'BAN' ? '이용 정지' : '채팅 금지'} 제재를 즉시 해제할까요?`,
+      )
+    ) {
+      return;
+    }
+    setRevokingSanctionId(sanction.id);
+    try {
+      const res = await revokeAdminChatSanction(sanction.id);
+      const answeredCount = res.autoAnsweredInquiriesCount ?? 0;
+      showAlert(
+        'success',
+        answeredCount > 0
+          ? `${label} 사용자의 제재를 즉시 해제하고 대기 중인 1:1 소명 문의 ${answeredCount}건에 자동 답변을 발송했습니다.`
+          : `${label} 사용자의 제재를 즉시 해제하고 알림을 발송했습니다.`,
+      );
+      if (focusSanctionUserId === sanction.userId) {
+        onClearFocusSanction?.();
+      }
+      await loadSanctions();
+    } catch (err) {
+      showAlert(
+        'error',
+        err instanceof Error ? err.message : '제재 해제에 실패했습니다.',
+      );
+    } finally {
+      setRevokingSanctionId(null);
     }
   };
 
@@ -681,7 +765,7 @@ export function ChatLoungeTab() {
         .map((k) => k.trim())
         .filter(Boolean);
       const updated = await updateAdminChatConfig({
-        geminiModel: configForm.geminiModel.trim() || 'gemini-2.5-flash',
+        geminiModel: configForm.geminiModel.trim() || 'gemini-4-hydrogen',
         thinkingLevel: configForm.thinkingLevel.trim() || 'LOW',
         minSummaryMessages: Math.max(1, Number(configForm.minSummaryMessages)),
         messageRetentionDays: Math.max(
@@ -1181,63 +1265,83 @@ export function ChatLoungeTab() {
                       {isEditing && (
                         <tr className="bg-card/80">
                           <td colSpan={5} className="p-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                              <input
-                                type="text"
-                                value={editRoomForm.title}
-                                onChange={(e) =>
-                                  setEditRoomForm((prev) => ({
-                                    ...prev,
-                                    title: e.target.value,
-                                  }))
-                                }
-                                placeholder="방 제목"
-                                className="input-glow px-2.5 py-1.5 text-xs"
-                              />
-                              <input
-                                type="text"
-                                value={editRoomForm.topicTag}
-                                onChange={(e) =>
-                                  setEditRoomForm((prev) => ({
-                                    ...prev,
-                                    topicTag: e.target.value,
-                                  }))
-                                }
-                                placeholder="주제 태그"
-                                className="input-glow px-2.5 py-1.5 text-xs"
-                              />
-                              <input
-                                type="number"
-                                value={editRoomForm.sortOrder}
-                                onChange={(e) =>
-                                  setEditRoomForm((prev) => ({
-                                    ...prev,
-                                    sortOrder: Number(e.target.value),
-                                  }))
-                                }
-                                placeholder="정렬 순서"
-                                className="input-glow px-2.5 py-1.5 text-xs"
-                              />
+                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-semibold text-dim">
+                                  방 제목
+                                </span>
+                                <input
+                                  type="text"
+                                  value={editRoomForm.title}
+                                  onChange={(e) =>
+                                    setEditRoomForm((prev) => ({
+                                      ...prev,
+                                      title: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="방 제목"
+                                  className="input-glow px-2.5 py-1.5 text-xs"
+                                />
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-semibold text-dim">
+                                  주제 태그
+                                </span>
+                                <input
+                                  type="text"
+                                  value={editRoomForm.topicTag}
+                                  onChange={(e) =>
+                                    setEditRoomForm((prev) => ({
+                                      ...prev,
+                                      topicTag: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="주제 태그"
+                                  className="input-glow px-2.5 py-1.5 text-xs"
+                                />
+                              </label>
+                              <label className="flex flex-col gap-1">
+                                <span className="text-[11px] font-semibold text-dim">
+                                  정렬 순서 (낮을수록 상단)
+                                </span>
+                                <input
+                                  type="number"
+                                  value={editRoomForm.sortOrder}
+                                  onChange={(e) =>
+                                    setEditRoomForm((prev) => ({
+                                      ...prev,
+                                      sortOrder: Number(e.target.value),
+                                    }))
+                                  }
+                                  placeholder="정렬 순서"
+                                  className="input-glow px-2.5 py-1.5 text-xs"
+                                />
+                              </label>
                               <button
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void handleSaveRoomEdit(room.id)}
-                                className="px-3 py-1.5 rounded-lg bg-primary-cyan text-white border-none text-xs font-bold cursor-pointer disabled:opacity-50"
+                                className="h-[34px] px-3 py-1.5 rounded-lg bg-primary-cyan text-white border-none text-xs font-bold cursor-pointer disabled:opacity-50"
                               >
                                 변경 저장
                               </button>
-                              <input
-                                type="text"
-                                value={editRoomForm.description}
-                                onChange={(e) =>
-                                  setEditRoomForm((prev) => ({
-                                    ...prev,
-                                    description: e.target.value,
-                                  }))
-                                }
-                                placeholder="방 설명"
-                                className="input-glow px-2.5 py-1.5 text-xs sm:col-span-4"
-                              />
+                              <label className="flex flex-col gap-1 sm:col-span-4">
+                                <span className="text-[11px] font-semibold text-dim">
+                                  방 설명
+                                </span>
+                                <input
+                                  type="text"
+                                  value={editRoomForm.description}
+                                  onChange={(e) =>
+                                    setEditRoomForm((prev) => ({
+                                      ...prev,
+                                      description: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="방 설명"
+                                  className="input-glow px-2.5 py-1.5 text-xs"
+                                />
+                              </label>
                             </div>
                           </td>
                         </tr>
@@ -1373,6 +1477,10 @@ export function ChatLoungeTab() {
           <div className="flex flex-col gap-3">
             {reports.map((rep) => {
               const isExpanded = Boolean(expandedReportIds[rep.id]);
+              const isHistoryExpanded = Boolean(
+                expandedSanctionHistoryIds[rep.id],
+              );
+              const sanctionHistory = rep.reportedUserSanctionHistory ?? [];
               const draft = getDraft(rep.id);
               const busy = resolvingReportId === rep.id;
               const contextList = Array.isArray(rep.contextSnapshot)
@@ -1419,26 +1527,99 @@ export function ChatLoungeTab() {
                             '알 수 없음'}
                         </strong>
                       </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          sanctionHistory.length > 0
+                            ? 'bg-amber-500/15 text-amber-400 border-amber-500/35'
+                            : 'bg-surface text-dim border-glass-border'
+                        }`}
+                      >
+                        {sanctionHistory.length > 0
+                          ? `과거 제재 ${sanctionHistory.length}건`
+                          : '과거 제재 없음'}
+                      </span>
                       <span className="text-[11px] text-dim tabular-nums">
                         {formatDateTime(rep.createdAt)}
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedReportIds((prev) => ({
-                          ...prev,
-                          [rep.id]: !prev[rep.id],
-                        }))
-                      }
-                      className="px-2.5 py-1 rounded bg-surface hover:bg-surface-hover border border-glass-border text-[11px] font-semibold text-main cursor-pointer"
-                    >
-                      {isExpanded
-                        ? '전후 문맥 닫기 ▲'
-                        : `전후 문맥 보기 (${contextList.length}건) ▼`}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {sanctionHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedSanctionHistoryIds((prev) => ({
+                              ...prev,
+                              [rep.id]: !prev[rep.id],
+                            }))
+                          }
+                          className="px-2.5 py-1 rounded bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[11px] font-semibold text-amber-400 cursor-pointer"
+                        >
+                          {isHistoryExpanded
+                            ? '제재 이력 닫기 ▲'
+                            : `과거 제재 이력 (${sanctionHistory.length}건) ▼`}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedReportIds((prev) => ({
+                            ...prev,
+                            [rep.id]: !prev[rep.id],
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded bg-surface hover:bg-surface-hover border border-glass-border text-[11px] font-semibold text-main cursor-pointer"
+                      >
+                        {isExpanded
+                          ? '전후 문맥 닫기 ▲'
+                          : `전후 문맥 보기 (${contextList.length}건) ▼`}
+                      </button>
+                    </div>
                   </div>
+
+                  {isHistoryExpanded && sanctionHistory.length > 0 && (
+                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-2.5 flex flex-col gap-1.5">
+                      <div className="text-[11px] font-bold text-amber-400">
+                        대상 이용자 과거 제재 이력 ({sanctionHistory.length}건)
+                      </div>
+                      {sanctionHistory.map((h) => (
+                        <div
+                          key={h.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-glass-border/70 bg-card/70 px-2.5 py-1.5 text-[11px]"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                h.type === 'BAN'
+                                  ? 'bg-rose-500/15 text-rose-400'
+                                  : 'bg-amber-500/15 text-amber-400'
+                              }`}
+                            >
+                              {h.type === 'BAN' ? '이용 정지' : '채팅 금지'}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                h.isActive
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-surface text-dim'
+                              }`}
+                            >
+                              {h.isActive ? '적용 중' : '만료/해제'}
+                            </span>
+                            <span className="text-main/90 truncate">
+                              {h.reason}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-dim tabular-nums shrink-0">
+                            {formatDateTime(h.createdAt)}
+                            {h.expiresAt
+                              ? ` ~ ${formatDateTime(h.expiresAt)}`
+                              : ' (영구)'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {rep.detail && (
                     <div className="text-xs text-muted bg-surface/60 rounded-lg px-3 py-2 border border-glass-border/60">
@@ -1494,58 +1675,105 @@ export function ChatLoungeTab() {
                   {/* Resolve Controls for PENDING reports */}
                   {rep.status === 'PENDING' && (
                     <div className="pt-2 border-t border-glass-border/70 flex flex-wrap items-center gap-2 text-xs">
-                      <select
-                        aria-label="메시지 조치 선택"
+                      <CustomSelect
                         value={draft.action}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           updateDraft(rep.id, {
-                            action: e.target.value as
-                              | 'BLIND'
-                              | 'DELETE'
-                              | 'NONE',
+                            action: val as 'BLIND' | 'DELETE' | 'NONE',
                           })
                         }
-                        className="input-glow px-2.5 py-1.5 text-xs"
-                      >
-                        <option value="BLIND">메시지 블라인드 (BLIND)</option>
-                        <option value="DELETE">메시지 삭제 (DELETE)</option>
-                        <option value="NONE">메시지 유지 (NONE)</option>
-                      </select>
+                        minWidth={170}
+                        options={[
+                          {
+                            value: 'BLIND',
+                            label: '메시지 블라인드 (BLIND)',
+                            labelClassName: 'text-amber-400',
+                          },
+                          {
+                            value: 'DELETE',
+                            label: '메시지 삭제 (DELETE)',
+                            labelClassName: 'text-rose-400',
+                          },
+                          { value: 'NONE', label: '메시지 유지 (NONE)' },
+                        ]}
+                      />
 
-                      <select
-                        aria-label="유저 제재 선택"
+                      <CustomSelect
                         value={draft.sanctionType}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           updateDraft(rep.id, {
-                            sanctionType: e.target.value as
-                              | 'NONE'
-                              | 'MUTE'
-                              | 'BAN',
+                            sanctionType: val as 'NONE' | 'MUTE' | 'BAN',
                           })
                         }
-                        className="input-glow px-2.5 py-1.5 text-xs"
-                      >
-                        <option value="NONE">제재 없음</option>
-                        <option value="MUTE">채팅 금지 (MUTE)</option>
-                        <option value="BAN">라운지 차단 (BAN)</option>
-                      </select>
+                        minWidth={150}
+                        options={[
+                          { value: 'NONE', label: '제재 없음' },
+                          {
+                            value: 'MUTE',
+                            label: '채팅 금지 (MUTE)',
+                            labelClassName: 'text-amber-400',
+                          },
+                          {
+                            value: 'BAN',
+                            label: '라운지 차단 (BAN)',
+                            labelClassName: 'text-rose-400',
+                          },
+                        ]}
+                      />
 
                       {draft.sanctionType !== 'NONE' && (
-                        <>
-                          <input
-                            type="number"
-                            min={1}
-                            max={8760}
-                            value={draft.sanctionHours}
-                            onChange={(e) =>
-                              updateDraft(rep.id, {
-                                sanctionHours: Number(e.target.value),
-                              })
-                            }
-                            placeholder="시간"
-                            className="input-glow w-20 px-2 py-1.5 text-xs"
-                          />
-                          <span className="text-[11px] text-dim">시간</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {(
+                            [
+                              { label: '1시간', hours: 1 },
+                              { label: '24시간', hours: 24 },
+                              { label: '7일', hours: 168 },
+                              { label: '30일', hours: 720 },
+                            ] as const
+                          ).map((preset) => (
+                            <button
+                              key={preset.hours}
+                              type="button"
+                              onClick={() =>
+                                updateDraft(rep.id, {
+                                  sanctionHours: preset.hours,
+                                })
+                              }
+                              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                                draft.sanctionHours === preset.hours
+                                  ? 'border-primary-cyan/60 bg-primary-cyan/15 text-primary-cyan'
+                                  : 'border-glass-border bg-surface text-muted hover:text-main hover:bg-surface-hover'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                          <div className="inline-flex h-8 items-center rounded-lg border border-glass-border bg-input px-2.5 focus-within:border-primary-cyan">
+                            <input
+                              type="number"
+                              min={1}
+                              max={8760}
+                              aria-label="제재 시간 직접 입력"
+                              value={draft.sanctionHours}
+                              onChange={(e) =>
+                                updateDraft(rep.id, {
+                                  sanctionHours: Math.max(
+                                    1,
+                                    Number(e.target.value) || 1,
+                                  ),
+                                })
+                              }
+                              className="w-12 border-none bg-transparent p-0 text-right font-mono text-xs text-main focus:outline-none"
+                            />
+                            <span className="ml-1 shrink-0 text-[11px] text-dim">
+                              시간
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex w-full flex-wrap items-center gap-2 pt-1">
+                        {draft.sanctionType !== 'NONE' && (
                           <input
                             type="text"
                             value={draft.sanctionReason}
@@ -1554,33 +1782,32 @@ export function ChatLoungeTab() {
                                 sanctionReason: e.target.value,
                               })
                             }
-                            placeholder="제재 사유 입력..."
-                            className="input-glow flex-1 min-w-[160px] px-2.5 py-1.5 text-xs"
+                            placeholder="제재 사유 입력 (미입력 시 '신고 처리에 따른 제재')..."
+                            className="input-glow !w-auto flex-1 min-w-[200px] px-3 py-1.5 text-xs"
                           />
-                        </>
-                      )}
-
-                      <div className="flex items-center gap-1.5 ml-auto">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void handleResolveReport(rep, 'RESOLVED')
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-rose-500 text-white border-none text-xs font-bold cursor-pointer disabled:opacity-50"
-                        >
-                          {busy ? '처리 중...' : '조치 완료'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void handleResolveReport(rep, 'DISMISSED')
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-hover border border-glass-border text-main text-xs cursor-pointer disabled:opacity-50"
-                        >
-                          신고 반려
-                        </button>
+                        )}
+                        <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void handleResolveReport(rep, 'RESOLVED')
+                            }
+                            className="px-3.5 py-1.5 rounded-lg bg-rose-500 text-white border-none text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {busy ? '처리 중...' : '조치 완료'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void handleResolveReport(rep, 'DISMISSED')
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-hover border border-glass-border text-main text-xs cursor-pointer disabled:opacity-50"
+                          >
+                            신고 반려
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1589,6 +1816,100 @@ export function ChatLoungeTab() {
             })}
           </div>
         )}
+
+        {/* Active Sanctions Sub-Panel (1:1 문의 소명 시 즉시 해제) */}
+        <div
+          ref={activeSanctionsSectionRef}
+          className="pt-3 border-t border-glass-border flex flex-col gap-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h5 className="m-0 text-xs font-bold text-main">
+                현재 활성 제재 목록 ({sanctions.length}명)
+              </h5>
+              <p className="m-0 text-[0.7rem] text-dim mt-0.5">
+                1:1 문의 소명 확인 후 즉시 해제하면 대상 이용자에게 해제 알림이
+                발송되고 토론방 입력창이 바로 열립니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadSanctions()}
+              className="px-2.5 py-1 rounded-lg bg-card hover:bg-surface-hover border border-glass-border text-[11px] font-semibold text-muted hover:text-main cursor-pointer"
+            >
+              목록 새로고침
+            </button>
+          </div>
+
+          {loadingSanctions ? (
+            <div className="text-xs text-dim py-3 text-center">
+              제재 목록을 불러오는 중...
+            </div>
+          ) : sanctions.length === 0 ? (
+            <div className="rounded-lg border border-glass-border bg-card/40 py-4 text-center text-xs text-dim">
+              현재 활성화된 채팅 제재가 없습니다.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {sanctions.map((s) => {
+                const isFocused = Boolean(
+                  focusSanctionUserId && s.userId === focusSanctionUserId,
+                );
+                return (
+                  <div
+                    key={s.id}
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs transition-all ${
+                      isFocused
+                        ? 'border-primary-cyan bg-primary-cyan/10 ring-1 ring-primary-cyan/40'
+                        : 'border-glass-border bg-card/60'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                            s.type === 'BAN'
+                              ? 'bg-rose-500/15 text-rose-400 border-rose-500/35'
+                              : 'bg-amber-500/15 text-amber-400 border-amber-500/35'
+                          }`}
+                        >
+                          {s.type === 'BAN'
+                            ? '이용 정지 (BAN)'
+                            : '채팅 금지 (MUTE)'}
+                        </span>
+                        <span className="font-bold text-main">
+                          {s.nickname || '닉네임 없음'}
+                        </span>
+                        <span className="font-mono text-[11px] text-dim">
+                          ({s.userId})
+                        </span>
+                        <span className="text-[11px] text-dim">
+                          ·{' '}
+                          {s.expiresAt
+                            ? `${formatDateTime(s.expiresAt)} 해제 예정`
+                            : '영구 제재'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-muted truncate">
+                        사유: {s.reason}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={revokingSanctionId === s.id}
+                      onClick={() => void handleRevokeSanction(s)}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-400 text-[11px] font-bold cursor-pointer disabled:opacity-50 transition-colors"
+                    >
+                      {revokingSanctionId === s.id
+                        ? '해제 중...'
+                        : '제재 즉시 해제'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* =================================================================== */}
@@ -1651,7 +1972,7 @@ export function ChatLoungeTab() {
                       geminiModel: e.target.value,
                     }))
                   }
-                  placeholder="gemini-2.5-flash"
+                  placeholder="gemini-4-hydrogen"
                   className="input-glow px-2.5 py-1.5 text-xs"
                 />
               </div>
@@ -1660,21 +1981,23 @@ export function ChatLoungeTab() {
                 <label className="text-[0.7rem] font-semibold text-muted">
                   Thinking Level
                 </label>
-                <select
+                <CustomSelect
                   value={configForm.thinkingLevel}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setConfigForm((prev) => ({
                       ...prev,
-                      thinkingLevel: e.target.value,
+                      thinkingLevel: val,
                     }))
                   }
-                  className="input-glow px-2.5 py-1.5 text-xs"
-                >
-                  <option value="MINIMAL">MINIMAL</option>
-                  <option value="LOW">LOW</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="HIGH">HIGH</option>
-                </select>
+                  className="w-full"
+                  buttonClassName="w-full"
+                  options={[
+                    { value: 'MINIMAL', label: 'MINIMAL' },
+                    { value: 'LOW', label: 'LOW' },
+                    { value: 'MEDIUM', label: 'MEDIUM' },
+                    { value: 'HIGH', label: 'HIGH' },
+                  ]}
+                />
               </div>
 
               <div className="flex flex-col gap-1">

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchArchive } from '../../services/archiveApi';
 import type { ArchiveFolder, ArchiveItemSummary } from '../../types/archive';
+import type { UserChatSanction } from '../../types/chatLounge';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
 import { MyPredictionPickerModal } from '../Analyze/MyPredictionPickerModal';
 import { ArchiveBoxIcon, LockIcon, LottoBallIcon } from './LoungeIcons';
@@ -12,6 +13,7 @@ const ALL_LOTTO_NUMBERS = Array.from({ length: 45 }, (_, i) => i + 1);
 
 interface ChatInputBarProps {
   isAuthenticated: boolean;
+  activeSanction?: UserChatSanction | null;
   disabled?: boolean;
   sending?: boolean;
   onSendText: (content: string) => Promise<void>;
@@ -22,8 +24,22 @@ interface ChatInputBarProps {
   ) => Promise<void>;
 }
 
+function formatSanctionExpiry(expiresAt: string | null): string {
+  if (!expiresAt) return '영구 제재';
+  const d = new Date(expiresAt);
+  if (Number.isNaN(d.getTime())) return '해제 예정 미정';
+  return `${d.toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })} 해제 예정`;
+}
+
 export function ChatInputBar({
   isAuthenticated,
+  activeSanction = null,
   disabled = false,
   sending = false,
   onSendText,
@@ -100,6 +116,63 @@ export function ChatInputBar({
     );
   }
 
+  if (activeSanction) {
+    const actionLabel =
+      activeSanction.type === 'BAN' ? '이용 정지' : '채팅 금지';
+    return (
+      <div className="border-t border-glass-border bg-surface/60 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5">
+          <div className="flex items-start gap-2 min-w-0">
+            <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-rose-400">
+                {actionLabel} 상태입니다 (
+                {formatSanctionExpiry(activeSanction.expiresAt)})
+              </div>
+              {activeSanction.reason && (
+                <div className="mt-0.5 text-[11px] text-muted">
+                  사유: {activeSanction.reason}
+                </div>
+              )}
+              {(() => {
+                const list =
+                  activeSanction.targetMessageContents &&
+                  activeSanction.targetMessageContents.length > 0
+                    ? activeSanction.targetMessageContents
+                    : activeSanction.targetMessageContent
+                      ? [activeSanction.targetMessageContent]
+                      : [];
+                if (list.length === 0) return null;
+                return (
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <span className="text-[11px] font-semibold text-rose-400/90">
+                      대상 채팅{list.length > 1 ? `(${list.length}건)` : ''}:
+                    </span>
+                    {list.map((msg, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-block max-w-[260px] truncate rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-main/90"
+                        title={msg}
+                      >
+                        {msg}
+                      </span>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+          <Link
+            to="/support?type=CHAT_SANCTION"
+            className="shrink-0 rounded-lg border border-rose-500/35 bg-card/80 px-2.5 py-1 text-[11px] font-bold text-rose-400 no-underline hover:bg-rose-500/15"
+          >
+            1:1 제재 해제 문의
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const toggleNumber = (num: number) => {
     setSelectedNumbers((prev) => {
       if (prev.includes(num)) {
@@ -124,8 +197,11 @@ export function ChatInputBar({
     e?.preventDefault();
     const trimmed = text.trim();
     if (!trimmed || sending || disabled) return;
-    await onSendText(trimmed);
     setText('');
+    await onSendText(trimmed);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -284,7 +360,8 @@ export function ChatInputBar({
             }
             onKeyDown={handleKeyDown}
             rows={1}
-            disabled={disabled || sending}
+            disabled={disabled}
+            readOnly={sending}
             placeholder="메시지를 입력하세요 (#7 로또 공 변환)"
             className="block max-h-[132px] min-h-[22px] w-full flex-1 resize-none overflow-hidden border-none bg-transparent p-0 text-sm leading-[22px] text-main placeholder:text-dim focus:outline-none"
           />

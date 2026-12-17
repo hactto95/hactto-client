@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../utils';
+import { fetchMyChatSanction } from '../../services/chatLoungeApi';
+import type { UserChatSanction } from '../../types/chatLounge';
 import { CustomSelect } from '../../components/CustomSelect';
 import { SEO } from '../../components/SEO';
 import { GuestPreviewGate } from '../../components/GuestPreviewGate';
@@ -12,7 +15,7 @@ interface Inquiry {
   content: string;
   answer: string | null;
   status: 'PENDING' | 'ANSWERED';
-  type: 'GENERAL' | 'BLOCK' | 'REFUND';
+  type: 'GENERAL' | 'BLOCK' | 'REFUND' | 'CHAT_SANCTION';
   refundStatus:
     | 'NONE'
     | 'PENDING'
@@ -31,11 +34,21 @@ export function Support() {
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [activeChatSanction, setActiveChatSanction] =
+    useState<UserChatSanction | null>(null);
+  const [loadingChatSanction, setLoadingChatSanction] = useState(false);
 
+  const [searchParams] = useSearchParams();
   // Form states
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [type, setType] = useState<'GENERAL' | 'REFUND'>('GENERAL');
+  const [type, setType] = useState<'GENERAL' | 'REFUND' | 'CHAT_SANCTION'>(
+    () => {
+      const q = searchParams.get('type');
+      if (q === 'REFUND' || q === 'CHAT_SANCTION') return q;
+      return 'GENERAL';
+    },
+  );
 
   // Accordion expanded state
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -70,6 +83,21 @@ export function Support() {
     if (!isAuthenticated) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchInquiries();
+    let active = true;
+    setLoadingChatSanction(true);
+    void (async () => {
+      try {
+        const sanction = await fetchMyChatSanction();
+        if (active) setActiveChatSanction(sanction);
+      } catch {
+        if (active) setActiveChatSanction(null);
+      } finally {
+        if (active) setLoadingChatSanction(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
@@ -78,6 +106,18 @@ export function Support() {
       i.type === 'REFUND' &&
       (i.status === 'PENDING' || i.refundStatus === 'PROPOSED'),
   );
+
+  const hasPendingChatSanction = inquiries.some(
+    (i) => i.type === 'CHAT_SANCTION' && i.status === 'PENDING',
+  );
+
+  const isNoActiveChatSanction =
+    type === 'CHAT_SANCTION' && !loadingChatSanction && !activeChatSanction;
+
+  const isDuplicateBlocked =
+    (type === 'REFUND' && hasPendingRefund) ||
+    (type === 'CHAT_SANCTION' &&
+      (hasPendingChatSanction || loadingChatSanction || !activeChatSanction));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,6 +130,19 @@ export function Support() {
       showAlert(
         'error',
         '이미 처리 대기 중인 환불 문의가 존재하여 추가 접수가 불가능합니다.',
+      );
+      return;
+    }
+
+    if (type === 'CHAT_SANCTION' && !activeChatSanction) {
+      showAlert('error', '현재 적용 중인 채팅 제재 내역이 없습니다.');
+      return;
+    }
+
+    if (type === 'CHAT_SANCTION' && hasPendingChatSanction) {
+      showAlert(
+        'error',
+        '이미 처리 대기 중인 채팅 제재 해제 문의가 존재하여 추가 접수가 불가능합니다.',
       );
       return;
     }
@@ -244,12 +297,19 @@ export function Support() {
               </label>
               <CustomSelect
                 value={type}
-                onChange={(val) => setType(val as 'GENERAL' | 'REFUND')}
+                onChange={(val) =>
+                  setType(val as 'GENERAL' | 'REFUND' | 'CHAT_SANCTION')
+                }
                 className="w-full"
                 buttonClassName="h-11 px-4 text-sm bg-input rounded-xl"
                 menuClassName="max-w-full w-full"
                 options={[
                   { value: 'GENERAL', label: '일반 문의' },
+                  {
+                    value: 'CHAT_SANCTION',
+                    label: '채팅 제재 해제 문의',
+                    labelClassName: 'text-amber-400',
+                  },
                   {
                     value: 'REFUND',
                     label: '환불 문의 (전체 환불만 가능)',
@@ -265,6 +325,22 @@ export function Support() {
               </div>
             )}
 
+            {isNoActiveChatSanction && (
+              <div className="bg-surface border border-glass-border text-muted text-xs p-3 rounded-xl text-left">
+                현재 적용 중인 로또 토론방 채팅 제재 내역이 없습니다. 채팅 제재
+                해제 문의는 제재 상태인 경우에만 접수할 수 있습니다.
+              </div>
+            )}
+
+            {type === 'CHAT_SANCTION' &&
+              activeChatSanction &&
+              hasPendingChatSanction && (
+                <div className="bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs p-3 rounded-xl text-left">
+                  현재 검토 대기 중인 채팅 제재 해제 문의가 존재합니다. 관리자가
+                  제재를 해제하면 자동으로 답변이 등록됩니다.
+                </div>
+              )}
+
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-bold text-muted text-left">
                 제목
@@ -276,7 +352,7 @@ export function Support() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={100}
-                disabled={type === 'REFUND' && hasPendingRefund}
+                disabled={isDuplicateBlocked}
               />
             </div>
             <div className="flex flex-col gap-1.5 flex-1">
@@ -288,18 +364,20 @@ export function Support() {
                 placeholder={
                   type === 'REFUND'
                     ? '환불 요청 사유를 상세하게 작성해 주세요. (가입 이벤트로 지급된 50 HON은 보유 HON에서 제외되고 계산되며, 보유 HON이 50 이하일 경우 환불 금액은 무조건 0원입니다.)'
-                    : '문의하실 구체적인 내용을 작성해 주세요.'
+                    : type === 'CHAT_SANCTION'
+                      ? '로또 토론방 채팅 제재에 대한 소명 내용을 구체적으로 작성해 주세요. 관리자가 확인 후 제재를 해제하면 자동으로 답변이 등록됩니다.'
+                      : '문의하실 구체적인 내용을 작성해 주세요.'
                 }
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 maxLength={1000}
-                disabled={type === 'REFUND' && hasPendingRefund}
+                disabled={isDuplicateBlocked}
               />
             </div>
             <button
               type="submit"
               className="btn-submit h-11 font-bold"
-              disabled={submitting || (type === 'REFUND' && hasPendingRefund)}
+              disabled={submitting || isDuplicateBlocked}
             >
               {submitting ? '제출 중...' : '문의하기'}
             </button>
@@ -340,19 +418,23 @@ export function Support() {
                       <div className="flex flex-col gap-1 items-start min-w-0 flex-1 overflow-hidden">
                         <div className="flex gap-1.5 items-center min-w-0 w-full">
                           <span
-                            className={`text-[0.65rem] py-px px-1 rounded whitespace-nowrap shrink-0 ${
+                            className={`text-[0.65rem] py-px px-1.5 rounded whitespace-nowrap shrink-0 ${
                               inq.type === 'REFUND'
                                 ? 'bg-error/15 text-error'
-                                : inq.type === 'BLOCK'
-                                  ? 'bg-amber-500/15 text-amber-500'
-                                  : 'bg-surface-hover text-dim'
+                                : inq.type === 'CHAT_SANCTION'
+                                  ? 'bg-amber-500/15 text-amber-400'
+                                  : inq.type === 'BLOCK'
+                                    ? 'bg-amber-500/15 text-amber-500'
+                                    : 'bg-surface-hover text-dim'
                             }`}
                           >
                             {inq.type === 'REFUND'
                               ? '환불'
-                              : inq.type === 'BLOCK'
-                                ? '제재'
-                                : '일반'}
+                              : inq.type === 'CHAT_SANCTION'
+                                ? '채팅 제재 해제'
+                                : inq.type === 'BLOCK'
+                                  ? '제재'
+                                  : '일반'}
                           </span>
                           <span className="text-[0.85rem] font-semibold text-main min-w-0 flex-1 truncate">
                             {inq.title}

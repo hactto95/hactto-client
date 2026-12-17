@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import { AiSummarySidePanel } from '../../components/Lounge/AiSummarySidePanel';
-import { AiBotIcon } from '../../components/Lounge/LoungeIcons';
+import {
+  AiBotIcon,
+  ChatBubbleIcon,
+  LockIcon,
+} from '../../components/Lounge/LoungeIcons';
 import { getRoomVisualTheme } from '../../components/Lounge/roomTheme';
 import { ChatInputBar } from '../../components/Lounge/ChatInputBar';
 import { ChatMessageList } from '../../components/Lounge/ChatMessageList';
@@ -15,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   fetchChatRooms,
   fetchLatestGlobalBriefing,
+  fetchMyChatSanction,
   fetchRoomMessages,
   fetchRoomSummaries,
   reportChatMessage,
@@ -25,6 +30,7 @@ import type {
   ChatReportReason,
   ChatRoomItem,
   GlobalBriefingItem,
+  UserChatSanction,
 } from '../../types/chatLounge';
 import { API_BASE_URL } from '../../utils';
 
@@ -59,6 +65,9 @@ export function Lounge() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [sending, setSending] = useState(false);
+  const [activeSanction, setActiveSanction] = useState<UserChatSanction | null>(
+    null,
+  );
 
   // Room AI Daily Summaries
   const [roomSummaries, setRoomSummaries] = useState<ChatAiSummaryItem[]>([]);
@@ -87,6 +96,23 @@ export function Lounge() {
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
     [rooms, selectedRoomId],
   );
+
+  // Load current user's active chat sanction when authenticated
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    void (async () => {
+      try {
+        const sanction = await fetchMyChatSanction();
+        if (active) setActiveSanction(sanction);
+      } catch {
+        // Ignore sanction fetch failures
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   // 1. Initial load: rooms + latest global briefing
   useEffect(() => {
@@ -245,6 +271,59 @@ export function Lounge() {
                 prev.filter((m) => m.id !== payload.messageId),
               );
             }
+          },
+        );
+
+        activeSocket.on(
+          'sanction:updated',
+          (sanction: UserChatSanction | null) => {
+            if (!sanction) {
+              setActiveSanction(null);
+              const targetRoom = selectedRoomIdRef.current;
+              if (
+                activeSocket?.connected &&
+                targetRoom &&
+                !joinedRoomIdRef.current
+              ) {
+                activeSocket.emit(
+                  'room:join',
+                  { roomId: targetRoom },
+                  (ack?: RoomJoinAck) => {
+                    if (ack?.ok) {
+                      joinedRoomIdRef.current = targetRoom;
+                      if (typeof ack.onlineCount === 'number') {
+                        setRooms((prev) =>
+                          prev.map((r) =>
+                            r.id === targetRoom
+                              ? { ...r, onlineCount: ack.onlineCount! }
+                              : r,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                );
+              }
+              showAlert(
+                'success',
+                '관리자에 의해 토론방 제재가 즉시 해제되었습니다.',
+              );
+              return;
+            }
+            if (!sanction.type) return;
+            setActiveSanction(sanction);
+            if (sanction.type === 'BAN' && joinedRoomIdRef.current) {
+              activeSocket?.emit('room:leave', {
+                roomId: joinedRoomIdRef.current,
+              });
+              joinedRoomIdRef.current = null;
+            }
+            const actionLabel =
+              sanction.type === 'BAN' ? '이용 정지' : '채팅 금지';
+            showAlert(
+              'error',
+              `관리자에 의해 ${actionLabel} 처리되었습니다. (사유: ${sanction.reason})`,
+            );
           },
         );
 
@@ -544,6 +623,100 @@ export function Lounge() {
     [showAlert],
   );
 
+  const effectiveSanction = isAuthenticated ? activeSanction : null;
+
+  if (effectiveSanction?.type === 'BAN') {
+    const expiryLabel = effectiveSanction.expiresAt
+      ? `${new Date(effectiveSanction.expiresAt).toLocaleString('ko-KR', {
+          year: 'numeric',
+          month: 'numeric',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        })} 해제 예정`
+      : '영구 이용 정지';
+    const targetList =
+      effectiveSanction.targetMessageContents &&
+      effectiveSanction.targetMessageContents.length > 0
+        ? effectiveSanction.targetMessageContents
+        : effectiveSanction.targetMessageContent
+          ? [effectiveSanction.targetMessageContent]
+          : [];
+
+    return (
+      <div className="flex flex-col gap-4">
+        <SEO
+          title="로또 토론방"
+          description="이월수·열냉번호·알고리즘 전략별 실시간 로또 토론방과 AI 사회자 일일 요약 및 토요일 종합 브리핑"
+        />
+        <div className="mx-auto my-10 w-full max-w-lg rounded-2xl border border-rose-500/35 bg-card/95 p-6 sm:p-8 shadow-glass text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-500/35 bg-rose-500/12 text-rose-400">
+            <LockIcon className="h-7 w-7" />
+          </div>
+          <h1 className="m-0 text-lg sm:text-xl font-extrabold text-main">
+            로또 토론방 이용이 정지되었습니다
+          </h1>
+          <p className="m-0 mt-1.5 text-xs sm:text-sm text-muted">
+            커뮤니티 운영 정책 위반으로 토론방 입장 및 열람이 제한되었습니다.
+          </p>
+
+          <div className="mt-5 space-y-2.5 rounded-xl border border-glass-border bg-surface/70 p-4 text-left text-xs sm:text-[0.84rem]">
+            <div>
+              <span className="font-bold text-main">제재 유형:</span>{' '}
+              <span className="font-bold text-rose-400">
+                라운지 이용 정지 (BAN)
+              </span>
+            </div>
+            <div>
+              <span className="font-bold text-main">기간:</span>{' '}
+              <span className="text-main/90">{expiryLabel}</span>
+            </div>
+            <div>
+              <span className="font-bold text-main">사유:</span>{' '}
+              <span className="text-main/90">{effectiveSanction.reason}</span>
+            </div>
+            {targetList.length > 0 && (
+              <div className="pt-1 flex flex-col items-start gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400">
+                  <ChatBubbleIcon className="h-3.5 w-3.5" />
+                  <span>
+                    대상 채팅
+                    {targetList.length > 1 ? ` (${targetList.length}건)` : ''}
+                  </span>
+                </span>
+                <div className="flex flex-col items-start gap-1 max-w-full">
+                  {targetList.map((msg, idx) => (
+                    <div
+                      key={idx}
+                      className="inline-block max-w-full rounded-xl rounded-tl-xs border border-rose-500/35 bg-rose-500/12 px-3 py-1.5 text-xs font-medium text-main break-words"
+                    >
+                      {msg}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <Link
+              to="/support?type=CHAT_SANCTION"
+              className="rounded-xl bg-rose-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-white no-underline transition-all hover:brightness-105"
+            >
+              1:1 제재 해제 문의
+            </Link>
+            <Link
+              to="/home"
+              className="rounded-xl border border-glass-border bg-surface px-4 py-2.5 text-xs sm:text-sm font-bold text-main no-underline transition-colors hover:bg-surface-hover"
+            >
+              홈으로 돌아가기
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <SEO
@@ -586,7 +759,7 @@ export function Lounge() {
         onOpenArchive={() => setShowBriefingArchive(true)}
       />
 
-      {/* Main Responsive Workspace: Room Sidebar + Chat Pane + Collapsible AI Summary Panel */}
+      {/* Main Responsive Workspace: Room Sidebar + Active Chat Pane + Collapsible AI Summary Panel */}
       <div className="flex h-[calc(100dvh-260px)] min-h-[540px] max-h-[820px] gap-4">
         {/* Left: Room List Sidebar (always visible on md+, toggled on mobile) */}
         <div
@@ -602,11 +775,15 @@ export function Lounge() {
           />
         </div>
 
-        {/* Center: Active Chat Room Pane */}
+        {/* Center: Active Chat Room Pane (themed border matches selected room) */}
         <section
           className={`${
             mobileView === 'chat' ? 'flex' : 'hidden'
-          } md:flex min-w-0 flex-1 flex-col rounded-2xl border border-glass-border bg-card/90 shadow-glass overflow-hidden`}
+          } md:flex min-w-0 flex-1 flex-col rounded-2xl border bg-card/90 shadow-glass overflow-hidden transition-colors ${
+            selectedRoom
+              ? getRoomVisualTheme(selectedRoom.slug).paneBorder
+              : 'border-glass-border'
+          }`}
         >
           {/* Chat Room Header */}
           {(() => {
@@ -671,8 +848,8 @@ export function Lounge() {
                     onClick={() => setShowSummaryPanel((prev) => !prev)}
                     className={`inline-flex items-center gap-1.5 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
                       showSummaryPanel
-                        ? 'border-violet-500/45 bg-violet-500/15 text-violet-600 dark:text-violet-300'
-                        : 'border-glass-border bg-surface text-muted hover:border-violet-500/35 hover:text-main'
+                        ? roomTheme.aiButtonActive
+                        : `border-glass-border bg-surface text-muted ${roomTheme.aiButtonHover} hover:text-main`
                     }`}
                   >
                     <AiBotIcon className="h-3.5 w-3.5" />
@@ -691,6 +868,7 @@ export function Lounge() {
           {/* Message List */}
           <ChatMessageList
             messages={messages}
+            roomSlug={selectedRoom?.slug}
             currentUserId={user?.id ?? null}
             isAuthenticated={isAuthenticated}
             loading={loadingMessages}
@@ -704,6 +882,7 @@ export function Lounge() {
           {/* Input Bar */}
           <ChatInputBar
             isAuthenticated={isAuthenticated}
+            activeSanction={isAuthenticated ? activeSanction : null}
             disabled={!selectedRoomId || !socketConnected}
             sending={sending}
             onSendText={handleSendText}
@@ -714,6 +893,7 @@ export function Lounge() {
         {/* Right: Collapsible AI Daily Summary Panel (Desktop 300px / Mobile Bottom Sheet) */}
         <AiSummarySidePanel
           roomTitle={selectedRoom?.title}
+          roomSlug={selectedRoom?.slug}
           summaries={roomSummaries}
           loading={loadingSummaries}
           isOpen={showSummaryPanel}

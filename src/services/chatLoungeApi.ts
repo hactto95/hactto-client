@@ -6,6 +6,7 @@ import type {
   AdminChatLoungeConfig,
   AdminChatOverview,
   AdminChatReportItem,
+  AdminChatSanctionItem,
   ChatAiSummaryItem,
   ChatDashboardWidgetData,
   ChatMessagesPage,
@@ -14,6 +15,7 @@ import type {
   GlobalBriefingItem,
   GlobalBriefingListResponse,
   StructuredAiSummaryContent,
+  UserChatSanction,
 } from '../types/chatLounge';
 
 async function unwrap<T>(res: Response): Promise<T> {
@@ -145,6 +147,13 @@ export async function fetchGlobalBriefings(
   return unwrap<GlobalBriefingListResponse>(res);
 }
 
+export async function fetchMyChatSanction(): Promise<UserChatSanction | null> {
+  const res = await authFetch(`${API_BASE_URL}/chat/my-sanction`, {
+    cache: 'no-store',
+  });
+  return unwrap<UserChatSanction | null>(res);
+}
+
 // =============================================================================
 // Admin Endpoints (/manager/chat/*)
 // =============================================================================
@@ -237,6 +246,27 @@ export async function resolveAdminChatReport(
   return unwrap<{ report: AdminChatReportItem; sanction: unknown }>(res);
 }
 
+export async function fetchAdminChatSanctions(
+  activeOnly = true,
+): Promise<AdminChatSanctionItem[]> {
+  const res = await adminFetch(
+    `/manager/chat/sanctions?activeOnly=${activeOnly ? 'true' : 'false'}`,
+    { cache: 'no-store' },
+  );
+  const data = await unwrap<AdminChatSanctionItem[]>(res);
+  return Array.isArray(data) ? data : [];
+}
+
+export async function revokeAdminChatSanction(
+  id: string,
+): Promise<{ revoked: boolean; autoAnsweredInquiriesCount?: number }> {
+  const res = await adminFetch(
+    `/manager/chat/sanctions/${encodeURIComponent(id)}/revoke`,
+    { method: 'POST' },
+  );
+  return unwrap<{ revoked: boolean; autoAnsweredInquiriesCount?: number }>(res);
+}
+
 export async function fetchAdminChatConfig(): Promise<AdminChatLoungeConfig> {
   const res = await adminFetch('/manager/chat/config', { cache: 'no-store' });
   return unwrap<AdminChatLoungeConfig>(res);
@@ -253,9 +283,7 @@ export async function updateAdminChatConfig(
   return unwrap<AdminChatLoungeConfig>(res);
 }
 
-export async function triggerAdminDailySummary(
-  roomId?: string,
-): Promise<{
+export async function triggerAdminDailySummary(roomId?: string): Promise<{
   summaryDate: string;
   round: number;
   skipped: boolean;
@@ -322,7 +350,9 @@ export async function runAdminChatPurge(): Promise<{
   return unwrap<{ deletedCount: number; cutoffDate: string }>(res);
 }
 
-export async function fetchAdminChatArchives(): Promise<AdminChatArchiveItem[]> {
+export async function fetchAdminChatArchives(): Promise<
+  AdminChatArchiveItem[]
+> {
   const res = await adminFetch('/manager/chat/archives', { cache: 'no-store' });
   const data = await unwrap<AdminChatArchiveItem[]>(res);
   return Array.isArray(data) ? data : [];

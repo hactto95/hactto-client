@@ -3,6 +3,29 @@ export interface MentionedNumberStat {
   uniqueUsers: number;
 }
 
+export interface UserChatSanction {
+  id: string;
+  type: 'MUTE' | 'BAN';
+  reason: string;
+  targetMessageContent?: string | null;
+  targetMessageContents?: string[];
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminChatSanctionItem {
+  id: string;
+  userId: string;
+  type: 'MUTE' | 'BAN';
+  reason: string;
+  expiresAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  isActive: boolean;
+  nickname: string | null;
+  email: string | null;
+}
+
 export interface StructuredAiSummaryContent {
   headline: string;
   keyPoints: string[];
@@ -57,11 +80,16 @@ export interface ChatMessageItem {
   senderType: ChatSenderType;
   messageType: ChatMessageType;
   content: string;
-  metadata: LottoShareMetadata | AiDailySummaryMetadata | Record<string, unknown> | null;
+  metadata:
+    | LottoShareMetadata
+    | AiDailySummaryMetadata
+    | Record<string, unknown>
+    | null;
   round: number | null;
   isBlinded: boolean;
   createdAt: string;
   author: ChatMessageAuthor | null;
+  authorSanctioned?: boolean;
 }
 
 export interface ChatMessagesPage {
@@ -188,6 +216,14 @@ export interface AdminChatReportItem {
   } | null;
   reporterNickname: string | null;
   reportedUserNickname: string | null;
+  reportedUserSanctionHistory?: Array<{
+    id: string;
+    type: 'MUTE' | 'BAN';
+    reason: string;
+    expiresAt: string | null;
+    createdAt: string;
+    isActive: boolean;
+  }>;
 }
 
 export interface AdminChatLoungeConfig {
