@@ -288,13 +288,18 @@ export function ChatMessageList({
     if (messages.length === 0) return;
 
     // Initial room load or new message appended while near bottom
+    // Scroll ONLY the inner message container (never scrollIntoView, which yanks the outer window scroll)
     if (
       prevLen === 0 ||
       (messages.length > prevLen && isNearBottomRef.current)
     ) {
-      bottomRef.current?.scrollIntoView({
-        behavior: prevLen === 0 ? 'auto' : 'smooth',
-      });
+      const container = scrollContainerRef.current;
+      if (container) {
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: prevLen === 0 ? 'auto' : 'smooth',
+        });
+      }
     }
   }, [messages]);
 
