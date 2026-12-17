@@ -7,6 +7,14 @@ export interface BoardWinningGalleryCardProps {
   onOpenPost: (postId: number) => void;
 }
 
+const OVERLAY_RANK_BADGE_CLASS: Record<number, string> = {
+  1: 'bg-amber-950/92 border-amber-400/75 text-amber-200',
+  2: 'bg-rose-950/92 border-rose-400/75 text-rose-200',
+  3: 'bg-purple-950/92 border-purple-400/75 text-purple-200',
+  4: 'bg-sky-950/92 border-sky-400/75 text-sky-200',
+  5: 'bg-slate-900/92 border-slate-300/65 text-white',
+};
+
 export const BoardWinningGalleryCard: React.FC<
   BoardWinningGalleryCardProps
 > = ({ post, onOpenPost }) => {
@@ -39,21 +47,31 @@ export const BoardWinningGalleryCard: React.FC<
           </div>
         )}
 
+        {imageUrl && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/55 via-black/20 to-transparent"
+          />
+        )}
+
         <div className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
           {post.lottoRank && post.lottoRank <= 5 && (
             <span
-              className={`badge badge-rank-${post.lottoRank} py-0.5 px-2 text-[11px] shadow-xs`}
+              className={`inline-flex items-center rounded-md border backdrop-blur-xs py-0.5 px-2 text-[11px] font-extrabold tracking-tight shadow-md ${
+                OVERLAY_RANK_BADGE_CLASS[post.lottoRank] ??
+                OVERLAY_RANK_BADGE_CLASS[5]
+              }`}
             >
               {post.lottoRound ? `${post.lottoRound}회 ` : ''}
               {post.lottoRank}등
             </span>
           )}
           {post.verificationType === 'ONLINE_OCR' ? (
-            <span className="rounded-md bg-slate-900/75 backdrop-blur-xs border border-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-slate-200">
+            <span className="rounded-md bg-slate-900/88 backdrop-blur-xs border border-white/25 px-1.5 py-0.5 text-[10px] font-semibold text-slate-100 shadow-md">
               온라인 공유
             </span>
           ) : (
-            <span className="rounded-md bg-emerald-950/80 backdrop-blur-xs border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+            <span className="rounded-md bg-emerald-950/90 backdrop-blur-xs border border-emerald-400/55 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 shadow-md">
               QR 인증
             </span>
           )}

@@ -33,6 +33,7 @@ import { ArchiveLinkPickerModal } from '../../components/Board/ArchiveLinkPicker
 import { PostArchiveLinkCard } from '../../components/Board/PostArchiveLinkCard';
 import BoardContentViewer from '../../components/Board/BoardContentViewer';
 import { plainTextToBoardHtml } from '../../components/Board/boardSanitizer';
+import { LottoBall } from '../../components/LottoBall';
 import { BoardToolbar } from '../../components/Board/BoardToolbar';
 import { BoardPostRow } from '../../components/Board/BoardPostRow';
 import { BoardWinningGalleryCard } from '../../components/Board/BoardWinningGalleryCard';
@@ -71,6 +72,12 @@ interface Post {
   lottoRank?: number;
   lottoRound?: number;
   verificationType?: 'QR' | 'ONLINE_OCR' | null;
+  winningLines?: {
+    numbers: number[];
+    rank: number;
+    matchedNumbers: number[];
+    bonusMatched: boolean;
+  }[];
   viewCount?: number;
   createdAt: string;
   user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
@@ -187,8 +194,15 @@ export function Board() {
     1,
     parseInt(searchParams.get('page') || '1', 10) || 1,
   );
+  const initialViewParam = searchParams.get('view');
   const initialView: BoardViewMode =
-    searchParams.get('view') === 'gallery' ? 'gallery' : 'list';
+    initialViewParam === 'gallery'
+      ? 'gallery'
+      : initialViewParam === 'list'
+        ? 'list'
+        : initialCategory === 'WINNING'
+          ? 'gallery'
+          : 'list';
 
   const [posts, setPosts] = useState<Post[]>([]);
   const [category, setCategory] =
@@ -318,9 +332,10 @@ export function Board() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // My posts filter state
-  // My posts filter state
-  const [myPostsOnly, setMyPostsOnly] = useState(false);
+  // My posts filter state (synced with ?myPosts=true)
+  const [myPostsOnly, setMyPostsOnly] = useState<boolean>(
+    searchParams.get('myPosts') === 'true',
+  );
   const [selectedPostIds, setSelectedPostIds] = useState<number[]>([]);
 
   // Report state
@@ -405,6 +420,7 @@ export function Board() {
     t = activeSearchTarget,
     p = page,
     ai = aiOnly,
+    mine = myPostsOnly,
   ) => {
     setLoading(true);
     try {
@@ -419,6 +435,9 @@ export function Board() {
       if (ai) {
         params.append('aiOnly', 'true');
       }
+      if (mine) {
+        params.append('myPosts', 'true');
+      }
       if (cat === 'WINNING') {
         if (r) params.append('rank', r);
         if (rd) params.append('round', rd);
@@ -432,13 +451,26 @@ export function Board() {
         `${API_BASE_URL}/user/board?${params.toString()}`,
         {},
       );
+      if (res.status === 401 && mine) {
+        setMyPostsOnly(false);
+        updateUrlParams({ myPosts: null, page: null }, { replace: true });
+        showAlert('error', '내 게시글을 보려면 로그인이 필요합니다.');
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setPosts(data.data || []);
         const serverTotal = data.meta?.total;
         if (typeof serverTotal === 'number') {
           setTotalPosts(serverTotal);
-        } else if (!q && !ai && !r && !rd && highlights?.categoryCounts) {
+        } else if (
+          !q &&
+          !ai &&
+          !mine &&
+          !r &&
+          !rd &&
+          highlights?.categoryCounts
+        ) {
           setTotalPosts(
             highlights.categoryCounts[cat] ?? (data.data?.length || 0),
           );
@@ -517,6 +549,32 @@ export function Board() {
     } else if (activePost) {
       setActivePost(null);
     }
+
+    const myPostsParam = searchParams.get('myPosts') === 'true';
+    if (myPostsParam !== myPostsOnly) {
+      setMyPostsOnly(myPostsParam);
+      setSelectedPostIds([]);
+      setPage(1);
+      if (myPostsParam) {
+        setIsWriting(false);
+        setEditingPostId(null);
+      }
+    }
+
+    const catParam = searchParams.get('category');
+    const resolvedCat: BoardCategoryFilter =
+      catParam === 'FREE' ||
+      catParam === 'KNOWHOW' ||
+      catParam === 'WINNING' ||
+      catParam === 'ALL'
+        ? catParam
+        : 'ALL';
+    if (resolvedCat !== category) {
+      setCategory(resolvedCat);
+      if (resolvedCat === 'WINNING' && !searchParams.get('view')) {
+        setViewMode('gallery');
+      }
+    }
   }, [searchParams]);
 
   useEffect(() => {
@@ -529,6 +587,7 @@ export function Board() {
       activeSearchTarget,
       page,
       aiOnly,
+      myPostsOnly,
     );
   }, [
     category,
@@ -539,6 +598,7 @@ export function Board() {
     activeSearchTarget,
     page,
     aiOnly,
+    myPostsOnly,
   ]);
 
   const handleImageUpload = async (
@@ -1487,6 +1547,9 @@ export function Board() {
         selectedPostIds={selectedPostIds}
         onSelectCategory={(cat) => {
           setCategory(cat);
+          if (cat === 'WINNING') {
+            setViewMode('gallery');
+          }
           setPage(1);
           setIsWriting(false);
           setEditingPostId(null);
@@ -1505,6 +1568,7 @@ export function Board() {
           updateUrlParams(
             {
               category: cat === 'ALL' ? null : cat,
+              view: cat === 'WINNING' ? null : null,
               page: null,
               post: null,
             },
@@ -1531,7 +1595,16 @@ export function Board() {
         onChangeViewMode={(mode) => {
           setViewMode(mode);
           updateUrlParams(
-            { view: mode === 'list' ? null : mode },
+            {
+              view:
+                category === 'WINNING'
+                  ? mode === 'gallery'
+                    ? null
+                    : mode
+                  : mode === 'list'
+                    ? null
+                    : mode,
+            },
             { replace: true },
           );
         }}
@@ -1556,12 +1629,23 @@ export function Board() {
           setSearchQuery('');
           setActiveSearchQuery('');
           setAiOnly(false);
+          setMyPostsOnly(false);
+          setSelectedPostIds([]);
           setPage(1);
-          updateUrlParams({ aiOnly: null, page: null }, { replace: true });
+          updateUrlParams(
+            { aiOnly: null, myPosts: null, page: null },
+            { replace: true },
+          );
         }}
         onToggleMyPostsOnly={() => {
-          setMyPostsOnly(!myPostsOnly);
+          const next = !myPostsOnly;
+          setMyPostsOnly(next);
           setSelectedPostIds([]);
+          setPage(1);
+          updateUrlParams(
+            { myPosts: next ? 'true' : null, page: null },
+            { replace: true },
+          );
         }}
         onToggleSelectAll={(checked) => {
           if (checked) {
@@ -2228,6 +2312,157 @@ export function Board() {
             return null;
           })()}
 
+          {activePost.category === 'WINNING' &&
+            (activePost.imageUrl ||
+              (activePost.winningLines &&
+                activePost.winningLines.length > 0)) && (
+              <div className="mb-6 rounded-2xl border border-glass-border bg-surface/75 overflow-hidden text-left">
+                {activePost.imageUrl && (
+                  <div className="flex flex-col">
+                    <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-glass-border/70 bg-canvas/45">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-main">
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                          className="text-primary-cyan shrink-0"
+                        >
+                          <rect
+                            x="3"
+                            y="3"
+                            width="18"
+                            height="18"
+                            rx="2"
+                            ry="2"
+                          />
+                          <circle cx="8.5" cy="8.5" r="1.5" />
+                          <polyline points="21 15 16 10 5 21" />
+                        </svg>
+                        당첨 인증 사진
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModalPreviewImage(activePost.imageUrl)
+                        }
+                        className="inline-flex items-center gap-1 text-[0.74rem] font-semibold text-primary-cyan hover:underline bg-transparent border-none p-0 cursor-pointer"
+                      >
+                        <svg
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="11" cy="11" r="8" />
+                          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                          <line x1="11" y1="8" x2="11" y2="14" />
+                          <line x1="8" y1="11" x2="14" y2="11" />
+                        </svg>
+                        크게 보기
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setModalPreviewImage(activePost.imageUrl)}
+                      className="block w-full bg-canvas/60 p-3 sm:p-4 border-none cursor-zoom-in text-center"
+                      aria-label="당첨 인증 사진 확대 보기"
+                    >
+                      <img
+                        src={activePost.imageUrl}
+                        alt={activePost.title}
+                        className="mx-auto max-h-[460px] w-auto max-w-full rounded-xl object-contain shadow-sm"
+                      />
+                    </button>
+                  </div>
+                )}
+
+                {activePost.winningLines &&
+                  activePost.winningLines.length > 0 && (
+                    <div className="px-4 py-3.5 border-t border-glass-border/70 bg-canvas/35 flex flex-col gap-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400">
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                            <polyline points="22 4 12 14.01 9 11.01" />
+                          </svg>
+                          QR 검증 당첨 번호
+                          {activePost.lottoRound
+                            ? ` (제 ${activePost.lottoRound}회)`
+                            : ''}
+                        </span>
+                        <span className="text-[0.7rem] text-dim">
+                          개인정보 보호를 위해 당첨된 번호 라인만 표시됩니다
+                        </span>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        {activePost.winningLines.map((line, idx) => {
+                          const matchedSet = new Set(line.matchedNumbers);
+                          return (
+                            <div
+                              key={idx}
+                              className="flex flex-wrap items-center gap-2 rounded-xl border border-glass-border/80 bg-surface/85 px-3 py-2"
+                            >
+                              <span
+                                className={`badge badge-rank-${line.rank} py-0.5 px-2 text-[11px] shrink-0`}
+                              >
+                                {line.rank}등
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {line.numbers.map((num) => {
+                                  const isMatched = matchedSet.has(num);
+                                  return (
+                                    <div
+                                      key={num}
+                                      className={
+                                        isMatched
+                                          ? 'ring-2 ring-emerald-400/70 rounded-full'
+                                          : 'opacity-65'
+                                      }
+                                    >
+                                      <LottoBall
+                                        number={num}
+                                        size="sm"
+                                        className="!w-7 !h-7 sm:!w-8 sm:!h-8 !text-[0.74rem]"
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              {line.bonusMatched && line.rank === 2 && (
+                                <span className="text-[0.7rem] font-semibold text-amber-400 ml-auto">
+                                  보너스 일치
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+              </div>
+            )}
+
           <div className="text-left">
             <BoardContentViewer
               content={activePost.content}
@@ -2663,10 +2898,11 @@ export function Board() {
             }}
             onSelectWinningCategory={() => {
               setCategory('WINNING');
+              setViewMode('gallery');
               setAiOnly(false);
               setPage(1);
               updateUrlParams(
-                { category: 'WINNING', aiOnly: null, page: null },
+                { category: 'WINNING', view: null, aiOnly: null, page: null },
                 { replace: true },
               );
             }}
@@ -2776,7 +3012,7 @@ export function Board() {
               <BoardPagination
                 page={page}
                 limit={PAGE_LIMIT}
-                total={myPostsOnly ? filteredPosts.length : totalPosts}
+                total={totalPosts}
                 onChangePage={(nextPage) => {
                   setPage(nextPage);
                   updateUrlParams(
@@ -2806,10 +3042,16 @@ export function Board() {
                   }}
                   onSelectWinningCategory={() => {
                     setCategory('WINNING');
+                    setViewMode('gallery');
                     setAiOnly(false);
                     setPage(1);
                     updateUrlParams(
-                      { category: 'WINNING', aiOnly: null, page: null },
+                      {
+                        category: 'WINNING',
+                        view: null,
+                        aiOnly: null,
+                        page: null,
+                      },
                       { replace: true },
                     );
                   }}

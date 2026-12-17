@@ -418,7 +418,12 @@ export function FavoriteNumbersCard({
 export function CommunitySummaryCard({
   stats,
   loading,
-}: Pick<ProfileStatsCardProps, 'stats' | 'loading'>) {
+  onNavigateToPosts,
+  onNavigateToArchive,
+}: Pick<ProfileStatsCardProps, 'stats' | 'loading'> & {
+  onNavigateToPosts?: () => void;
+  onNavigateToArchive?: () => void;
+}) {
   if (loading && !stats) {
     return (
       <section
@@ -451,24 +456,80 @@ export function CommunitySummaryCard({
         커뮤니티 & 아카이빙
       </h3>
       <div className="grid grid-cols-3 gap-2 sm:gap-2.5 flex-1">
-        <div className="rounded-xl border border-glass-border/80 bg-canvas/50 p-3 flex flex-col items-center justify-center text-center">
-          <span className="text-[0.72rem] text-dim">작성 글</span>
-          <span className="mt-1.5 text-[1.2rem] sm:text-[1.35rem] font-extrabold text-main tabular-nums leading-none">
-            {community.postCount.toLocaleString()}
-          </span>
-        </div>
+        {onNavigateToPosts ? (
+          <button
+            type="button"
+            onClick={onNavigateToPosts}
+            className="group rounded-xl border border-glass-border/80 hover:border-primary-cyan/50 bg-canvas/50 hover:bg-primary-cyan/[0.06] p-3 flex flex-col items-center justify-center text-center cursor-pointer transition-all"
+          >
+            <span className="text-[0.72rem] text-dim group-hover:text-primary-cyan inline-flex items-center gap-0.5 transition-colors">
+              작성 글
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </span>
+            <span className="mt-1.5 text-[1.2rem] sm:text-[1.35rem] font-extrabold text-main tabular-nums leading-none">
+              {community.postCount.toLocaleString()}
+            </span>
+          </button>
+        ) : (
+          <div className="rounded-xl border border-glass-border/80 bg-canvas/50 p-3 flex flex-col items-center justify-center text-center">
+            <span className="text-[0.72rem] text-dim">작성 글</span>
+            <span className="mt-1.5 text-[1.2rem] sm:text-[1.35rem] font-extrabold text-main tabular-nums leading-none">
+              {community.postCount.toLocaleString()}
+            </span>
+          </div>
+        )}
         <div className="rounded-xl border border-glass-border/80 bg-canvas/50 p-3 flex flex-col items-center justify-center text-center">
           <span className="text-[0.72rem] text-dim">받은 좋아요</span>
           <span className="mt-1.5 text-[1.2rem] sm:text-[1.35rem] font-extrabold text-primary-cyan tabular-nums leading-none">
             {community.receivedLikes.toLocaleString()}
           </span>
         </div>
-        <div className="rounded-xl border border-glass-border/80 bg-canvas/50 p-3 flex flex-col items-center justify-center text-center">
-          <span className="text-[0.72rem] text-dim">아카이빙 폴더</span>
-          <span className="mt-1.5 text-[1.2rem] sm:text-[1.35rem] font-extrabold text-primary-purple tabular-nums leading-none">
-            {community.archiveFolderCount.toLocaleString()}
-          </span>
-        </div>
+        {onNavigateToArchive ? (
+          <button
+            type="button"
+            onClick={onNavigateToArchive}
+            className="group rounded-xl border border-glass-border/80 hover:border-primary-purple/50 bg-canvas/50 hover:bg-primary-purple/[0.06] p-3 flex flex-col items-center justify-center text-center cursor-pointer transition-all"
+          >
+            <span className="text-[0.72rem] text-dim group-hover:text-primary-purple inline-flex items-center gap-0.5 transition-colors">
+              아카이빙 폴더
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </span>
+            <span className="mt-1.5 text-[1.2rem] sm:text-[1.35rem] font-extrabold text-primary-purple tabular-nums leading-none">
+              {community.archiveFolderCount.toLocaleString()}
+            </span>
+          </button>
+        ) : (
+          <div className="rounded-xl border border-glass-border/80 bg-canvas/50 p-3 flex flex-col items-center justify-center text-center">
+            <span className="text-[0.72rem] text-dim">아카이빙 폴더</span>
+            <span className="mt-1.5 text-[1.2rem] sm:text-[1.35rem] font-extrabold text-primary-purple tabular-nums leading-none">
+              {community.archiveFolderCount.toLocaleString()}
+            </span>
+          </div>
+        )}
       </div>
     </section>
   );

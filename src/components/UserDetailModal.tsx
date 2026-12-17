@@ -1,5 +1,6 @@
 /* eslint-disable */
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useAuth, authFetch } from '../context/AuthContext';
 import { API_BASE_URL } from '../utils';
@@ -475,6 +476,12 @@ export function UserDetailModal({
     }
   };
 
+  const navigate = useNavigate();
+  const handleQuickNavigate = (to: string) => {
+    onClose();
+    navigate(to);
+  };
+
   if (!isOpen) return null;
 
   const totalHon = freeHon + paidHon;
@@ -508,13 +515,58 @@ export function UserDetailModal({
           <h2 className="m-0 text-[1.15rem] sm:text-[1.3rem] font-extrabold text-main tracking-tight">
             내 프로필
           </h2>
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleQuickNavigate('/history')}
+              className="inline-flex items-center gap-1.5 bg-primary-purple/10 hover:bg-primary-purple/20 border border-primary-purple/35 text-primary-purple cursor-pointer text-[0.75rem] sm:text-[0.8rem] px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-colors"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="21 8 21 21 3 21 3 8" />
+                <rect x="1" y="3" width="22" height="5" />
+                <line x1="10" y1="12" x2="14" y2="12" />
+              </svg>
+              <span>보관함</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickNavigate('/board?myPosts=true')}
+              className="inline-flex items-center gap-1.5 bg-primary-cyan/10 hover:bg-primary-cyan/20 border border-primary-cyan/35 text-primary-cyan cursor-pointer text-[0.75rem] sm:text-[0.8rem] px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-colors"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+              </svg>
+              <span>내 게시글</span>
+            </button>
             <button
               onClick={() => {
                 onClose();
                 logout();
               }}
-              className="bg-error/10 hover:bg-error/20 border border-error/60 text-error cursor-pointer text-[0.78rem] sm:text-[0.82rem] px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-colors"
+              className="bg-error/10 hover:bg-error/20 border border-error/60 text-error cursor-pointer text-[0.75rem] sm:text-[0.8rem] px-2.5 sm:px-3 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               로그아웃
             </button>
@@ -682,6 +734,10 @@ export function UserDetailModal({
                   <CommunitySummaryCard
                     stats={profileStats}
                     loading={loadingStats}
+                    onNavigateToPosts={() =>
+                      handleQuickNavigate('/board?myPosts=true')
+                    }
+                    onNavigateToArchive={() => handleQuickNavigate('/history')}
                   />
                 </div>
               </div>
