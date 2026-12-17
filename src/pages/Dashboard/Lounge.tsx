@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import { AiSummarySidePanel } from '../../components/Lounge/AiSummarySidePanel';
 import { AiBotIcon } from '../../components/Lounge/LoungeIcons';
+import { getRoomVisualTheme } from '../../components/Lounge/roomTheme';
 import { ChatInputBar } from '../../components/Lounge/ChatInputBar';
 import { ChatMessageList } from '../../components/Lounge/ChatMessageList';
 import { GlobalBriefingBanner } from '../../components/Lounge/GlobalBriefingBanner';
@@ -608,60 +609,84 @@ export function Lounge() {
           } md:flex min-w-0 flex-1 flex-col rounded-2xl border border-glass-border bg-card/90 shadow-glass overflow-hidden`}
         >
           {/* Chat Room Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-glass-border px-4 py-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileView('rooms')}
-                className="flex md:hidden h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-glass-border bg-surface px-2.5 text-xs font-bold text-muted hover:text-main"
-              >
-                <span>←</span>
-                <span>방 목록</span>
-              </button>
-
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  {selectedRoom && (
-                    <span className="hidden sm:inline-flex shrink-0 rounded-md bg-primary-cyan/12 px-1.5 py-0.5 text-[11px] font-bold text-primary-cyan">
-                      #{selectedRoom.topicTag}
-                    </span>
-                  )}
-                  <h2 className="m-0 truncate text-sm sm:text-base font-extrabold text-main">
-                    {selectedRoom?.title || '토론방을 선택해 주세요'}
-                  </h2>
-                </div>
-                {selectedRoom && (
-                  <p className="m-0 mt-0.5 truncate text-[0.72rem] text-dim">
-                    {selectedRoom.description}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {selectedRoom && (
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  <span>{selectedRoom.onlineCount}명 접속중</span>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowSummaryPanel((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
-                  showSummaryPanel
-                    ? 'border-violet-500/45 bg-violet-500/15 text-violet-600 dark:text-violet-300'
-                    : 'border-glass-border bg-surface text-muted hover:border-violet-500/35 hover:text-main'
+          {(() => {
+            const roomTheme = getRoomVisualTheme(selectedRoom?.slug);
+            const RoomIcon = roomTheme.Icon;
+            const headerDesc =
+              roomTheme.shortDescription || selectedRoom?.description;
+            return (
+              <div
+                className={`flex items-center justify-between gap-2 border-b border-glass-border px-4 py-3 ${
+                  selectedRoom ? roomTheme.headerBg : ''
                 }`}
               >
-                <AiBotIcon className="h-3.5 w-3.5" />
-                <span>
-                  AI 요약
-                  {roomSummaries.length > 0 ? ` (${roomSummaries.length})` : ''}
-                </span>
-              </button>
-            </div>
-          </div>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobileView('rooms')}
+                    className="flex md:hidden h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-glass-border bg-surface px-2.5 text-xs font-bold text-muted hover:text-main"
+                  >
+                    <span>←</span>
+                    <span>방 목록</span>
+                  </button>
+
+                  {selectedRoom && (
+                    <span
+                      className={`hidden sm:inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${roomTheme.iconBox}`}
+                    >
+                      <RoomIcon className="h-4.5 w-4.5" />
+                    </span>
+                  )}
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      {selectedRoom && (
+                        <span
+                          className={`hidden sm:inline-flex shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-bold ${roomTheme.tagBadge}`}
+                        >
+                          #{selectedRoom.topicTag}
+                        </span>
+                      )}
+                      <h2 className="m-0 truncate text-sm sm:text-base font-extrabold text-main">
+                        {selectedRoom?.title || '토론방을 선택해 주세요'}
+                      </h2>
+                    </div>
+                    {selectedRoom && (
+                      <p className="m-0 mt-0.5 text-[0.73rem] text-muted">
+                        {headerDesc}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {selectedRoom && (
+                    <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      <span>{selectedRoom.onlineCount}명 접속중</span>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowSummaryPanel((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                      showSummaryPanel
+                        ? 'border-violet-500/45 bg-violet-500/15 text-violet-600 dark:text-violet-300'
+                        : 'border-glass-border bg-surface text-muted hover:border-violet-500/35 hover:text-main'
+                    }`}
+                  >
+                    <AiBotIcon className="h-3.5 w-3.5" />
+                    <span>
+                      AI 요약
+                      {roomSummaries.length > 0
+                        ? ` (${roomSummaries.length})`
+                        : ''}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Message List */}
           <ChatMessageList

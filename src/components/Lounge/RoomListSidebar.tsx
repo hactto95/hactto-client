@@ -1,4 +1,5 @@
 import type { ChatRoomItem } from '../../types/chatLounge';
+import { getRoomVisualTheme } from './roomTheme';
 
 function formatRelativeTime(iso: string | null): string {
   if (!iso) return '대화 없음';
@@ -65,49 +66,73 @@ export function RoomListSidebar({
         ) : (
           rooms.map((room) => {
             const isSelected = room.id === selectedRoomId;
+            const theme = getRoomVisualTheme(room.slug);
+            const TopicIcon = theme.Icon;
+            const displayDesc = theme.shortDescription || room.description;
+
             return (
               <button
                 key={room.id}
                 type="button"
                 onClick={() => onSelectRoom(room.id)}
-                className={`group w-full cursor-pointer rounded-xl border p-3 text-left transition-all ${
+                className={`group relative w-full cursor-pointer overflow-hidden rounded-xl border p-3 pl-3.5 text-left transition-all ${theme.cardBg} ${
                   isSelected
-                    ? 'border-primary-cyan/45 bg-primary-cyan/10 shadow-2xs'
-                    : 'border-transparent bg-surface/45 hover:border-glass-border hover:bg-surface-hover'
+                    ? `${theme.selectedBorder} shadow-sm`
+                    : 'border-glass-border/70 hover:border-glass-border-strong hover:brightness-105'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span
-                    className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[0.68rem] font-bold ${
-                      isSelected
-                        ? 'bg-primary-cyan/20 text-primary-cyan'
-                        : 'bg-card text-muted border border-glass-border'
+                {/* Left Accent Strip */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-y-2 left-0 w-[3px] rounded-r-full transition-opacity ${theme.accentBar} ${
+                    isSelected
+                      ? 'opacity-100'
+                      : 'opacity-45 group-hover:opacity-85'
+                  }`}
+                />
+
+                {/* Subtle Background Watermark SVG */}
+                <TopicIcon
+                  className={`pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 transition-all duration-300 ${theme.watermarkColor} ${
+                    isSelected
+                      ? 'opacity-[0.14] scale-105'
+                      : 'opacity-[0.07] group-hover:opacity-[0.12]'
+                  }`}
+                />
+
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[0.66rem] font-bold ${theme.tagBadge}`}
+                    >
+                      <TopicIcon className="h-3 w-3 shrink-0" />
+                      <span>#{room.topicTag}</span>
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      <span>{room.onlineCount}</span>
+                    </span>
+                  </div>
+
+                  <div
+                    className={`text-[0.86rem] font-extrabold leading-snug ${
+                      isSelected ? theme.titleActive : 'text-main'
                     }`}
                   >
-                    #{room.topicTag}
-                  </span>
+                    {room.title}
+                  </div>
 
-                  <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold text-emerald-600 dark:text-emerald-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    <span>{room.onlineCount}</span>
-                  </span>
-                </div>
+                  <p className="m-0 mt-1 text-[0.73rem] leading-snug text-muted">
+                    {displayDesc}
+                  </p>
 
-                <div
-                  className={`text-[0.88rem] font-extrabold leading-snug ${
-                    isSelected ? 'text-primary-cyan' : 'text-main'
-                  }`}
-                >
-                  {room.title}
-                </div>
-
-                <p className="m-0 mt-1 line-clamp-1 text-[0.74rem] text-dim">
-                  {room.description}
-                </p>
-
-                <div className="mt-2 flex items-center justify-between text-[0.68rem] text-dim">
-                  <span>오늘 {room.messageCountToday.toLocaleString()}건</span>
-                  <span>{formatRelativeTime(room.latestMessageAt)}</span>
+                  <div className="mt-2 flex items-center justify-between text-[0.67rem] text-dim">
+                    <span>
+                      오늘 {room.messageCountToday.toLocaleString()}건
+                    </span>
+                    <span>{formatRelativeTime(room.latestMessageAt)}</span>
+                  </div>
                 </div>
               </button>
             );
