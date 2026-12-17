@@ -36,3 +36,6 @@
 
 ## Debate / Skill Trigger Rules
 - **Mandatory `/debate` Skill Usage**: Whenever the user enters `/debate` or `debate` (or asks for a debate / pros-and-cons confrontation), you MUST load and execute the `debate-swarm` skill (`/Users/soowan95/.gemini/antigravity/skills/debate-swarm/SKILL.md`) using a real multi-agent swarm (`pro` vs `con`, 3 rounds) and save the final decision report to `~/Documents/Debates/debate_decision_<slug>.md`. Never answer with a plain text summary instead of running `debate-swarm`.
+
+## UI & Design Guidelines
+- **No Default Unicode Emojis in UI (MANDATORY)**: Never use default Unicode emojis (e.g., 💬, 🤖, ✨, 🎱, 🔒, 📊, ℹ️, 🚩, 📦) in any UI components, navigation labels, headers, buttons, badges, or modals. Always use clean, consistent inline SVG icons (`stroke="currentColor"`, `fill="none"`, `aria-hidden="true"`) instead.

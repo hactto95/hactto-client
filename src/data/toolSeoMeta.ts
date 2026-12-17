@@ -146,6 +146,39 @@ export const TOOL_SEO_PAGES: ToolSeoPageMeta[] = [
       { label: '로또 퀀트 지표 가이드', to: '/guide/quant-metrics' },
     ],
   },
+  {
+    routePath: '/lounge',
+    canonical: 'https://hactto.com/lounge',
+    title: '로또 토론방 — 실시간 로또 번호 토론 & AI 사회자 요약 | Hactto',
+    heading: '실시간 로또 토론방 & AI 사회자 브리핑',
+    description:
+      '이월수, 열번호·냉번호, 구간·끝수·합계, 알고리즘 조합, 자유 라운지 5개 주제방에서 실시간으로 로또 번호를 토론하고, 매일 23시 AI 요약과 토요일 18시 회차별 종합 브리핑을 확인하세요.',
+    guideHeading: 'Hactto 실시간 로또 토론방 핵심 기능',
+    guideSummary:
+      'Hactto 로또 토론방은 주제별 실시간 채팅방에서 #번호 태그와 6개 조합 카드를 주고받으며 의견을 나누는 커뮤니티 라운지입니다. AI 사회자가 매일 밤 23시 방별 핵심 요약과 매주 토요일 18시 회차별 종합 브리핑을 자동 발행합니다.',
+    highlights: [
+      {
+        label: '5개 주제별 실시간 토론방',
+        detail:
+          '이월수, 열번호·냉번호, 구간·끝수·합계, 알고리즘 조합, 자유 라운지 등 관심 분석 주제에 맞춰 실시간으로 의견을 교환할 수 있습니다.',
+      },
+      {
+        label: '#번호 칩 변환 & 6개 조합 공유 카드',
+        detail:
+          '채팅에 #7, #23처럼 번호를 입력하면 공식 색상 로또 볼 칩으로 자동 변환되며, 조합 공유 버튼으로 6개 번호 세트를 깔끔한 카드로 공유할 수 있습니다.',
+      },
+      {
+        label: '매일 23시 일일 요약 & 토요일 18시 회차 종합 브리핑',
+        detail:
+          'AI 사회자가 고유 참여자 기준의 결정론적 번호 집계와 핵심 논점을 정리해 주며, 추첨 후에는 실제 당첨번호와의 회고 비교까지 확인할 수 있습니다.',
+      },
+    ],
+    relatedLinks: [
+      { label: '로또 토론방 이용 가이드', to: '/guide/lounge-guide' },
+      { label: 'AI 로또 예측번호 생성기', to: '/generate' },
+      { label: '자주 묻는 질문 (FAQ)', to: '/faq' },
+    ],
+  },
 ];
 
 export const TOOL_SEO_BY_PATH: Record<string, ToolSeoPageMeta> =

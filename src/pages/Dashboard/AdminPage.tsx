@@ -1,5 +1,5 @@
 /* eslint-disable */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL, parseAlgorithmName } from '../../utils';
 import { Alert } from '../../components/Alert';
@@ -18,6 +18,7 @@ import { AdminLayout } from './admin/AdminLayout';
 import { OverviewTab } from './admin/tabs/OverviewTab';
 import { UsersTab } from './admin/tabs/UsersTab';
 import { TrafficControlTab } from './admin/tabs/TrafficControlTab';
+import { ChatLoungeTab } from './admin/tabs/ChatLoungeTab';
 import {
   SystemHealthSection,
   SystemSchedulersSection,
@@ -178,13 +179,13 @@ function AdminDashboardContent() {
   >(null);
   const [prefillBlockIp, setPrefillBlockIp] = useState<string>('');
 
-  const handleOverviewLoaded = (ov: AdminOverviewData) => {
+  const handleOverviewLoaded = useCallback((ov: AdminOverviewData) => {
     setHeaderBadges({
       inquiries: ov.pendingQueue.inquiries,
       reports: ov.pendingQueue.nicknameReports + ov.pendingQueue.postReports,
     });
     setConnectedSockets(ov.realtime.connectedSockets);
-  };
+  }, []);
 
   useEffect(() => {
     const loadTopStatus = async () => {
@@ -303,8 +304,11 @@ function AdminDashboardContent() {
     'ALL' | 'PENDING' | 'ANSWERED'
   >('ALL');
   const [inquiryBlockFilter, setInquiryBlockFilter] = useState<
-    'ALL' | 'NORMAL' | 'BLOCK' | 'REFUND'
+    'ALL' | 'NORMAL' | 'BLOCK' | 'REFUND' | 'CHAT_SANCTION'
   >('ALL');
+  const [focusSanctionUserId, setFocusSanctionUserId] = useState<string | null>(
+    null,
+  );
   const [inquiryAnswers, setInquiryAnswers] = useState<Record<string, string>>(
     {},
   );
@@ -925,7 +929,7 @@ function AdminDashboardContent() {
   };
 
   async function fetchAdminInquiries(
-    blockFilter?: 'ALL' | 'NORMAL' | 'BLOCK' | 'REFUND',
+    blockFilter?: 'ALL' | 'NORMAL' | 'BLOCK' | 'REFUND' | 'CHAT_SANCTION',
   ) {
     setLoadingAdminInquiries(true);
     const activeBlockFilter = blockFilter ?? inquiryBlockFilter;
@@ -934,6 +938,8 @@ function AdminDashboardContent() {
       if (activeBlockFilter === 'NORMAL') params.set('type', 'GENERAL');
       else if (activeBlockFilter === 'BLOCK') params.set('type', 'BLOCK');
       else if (activeBlockFilter === 'REFUND') params.set('type', 'REFUND');
+      else if (activeBlockFilter === 'CHAT_SANCTION')
+        params.set('type', 'CHAT_SANCTION');
       const query = params.toString() ? `?${params.toString()}` : '';
       const res = await fetch(
         appendAuth(`${API_BASE_URL}/manager/inquiries${query}`),
@@ -1736,19 +1742,24 @@ function AdminDashboardContent() {
               const refundCount = adminInquiries.filter(
                 (i) => i.type === 'REFUND',
               ).length;
+              const chatSanctionCount = adminInquiries.filter(
+                (i) => i.type === 'CHAT_SANCTION',
+              ).length;
 
               const emptyMsg =
                 inquiryBlockFilter === 'BLOCK'
                   ? '차단 소명 문의가 없습니다.'
-                  : inquiryBlockFilter === 'NORMAL'
-                    ? '일반 문의가 없습니다.'
-                    : inquiryBlockFilter === 'REFUND'
-                      ? '환불 문의가 없습니다.'
-                      : inquiryFilter === 'PENDING'
-                        ? '미답변 문의가 없습니다.'
-                        : inquiryFilter === 'ANSWERED'
-                          ? '답변 완료된 문의가 없습니다.'
-                          : '등록된 문의가 없습니다.';
+                  : inquiryBlockFilter === 'CHAT_SANCTION'
+                    ? '채팅 제재 해제 문의가 없습니다.'
+                    : inquiryBlockFilter === 'NORMAL'
+                      ? '일반 문의가 없습니다.'
+                      : inquiryBlockFilter === 'REFUND'
+                        ? '환불 문의가 없습니다.'
+                        : inquiryFilter === 'PENDING'
+                          ? '미답변 문의가 없습니다.'
+                          : inquiryFilter === 'ANSWERED'
+                            ? '답변 완료된 문의가 없습니다.'
+                            : '등록된 문의가 없습니다.';
 
               return (
                 /* Inquiry Answering Tab */
@@ -1781,6 +1792,12 @@ function AdminDashboardContent() {
                         label: `차단 소명 (${blockCount})`,
                         activeClass:
                           'border-amber-500/60 bg-amber-500/10 text-amber-500',
+                      },
+                      {
+                        key: 'CHAT_SANCTION' as const,
+                        label: `채팅 제재 해제 (${chatSanctionCount})`,
+                        activeClass:
+                          'border-orange-400/60 bg-orange-400/10 text-orange-400',
                       },
                       {
                         key: 'REFUND' as const,
@@ -1867,17 +1884,33 @@ function AdminDashboardContent() {
                               className={`text-[0.65rem] font-bold py-[1px] px-[5px] rounded-[3px] border ${
                                 inq.type === 'REFUND'
                                   ? 'bg-error/15 text-error border-error/30'
-                                  : inq.type === 'BLOCK'
-                                    ? 'bg-amber-500/12 text-amber-500 border-amber-500/30'
-                                    : 'bg-surface-hover text-dim border-glass-border'
+                                  : inq.type === 'CHAT_SANCTION'
+                                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/35'
+                                    : inq.type === 'BLOCK'
+                                      ? 'bg-amber-500/12 text-amber-500 border-amber-500/30'
+                                      : 'bg-surface-hover text-dim border-glass-border'
                               }`}
                             >
                               {inq.type === 'REFUND'
                                 ? '환불 문의'
-                                : inq.type === 'BLOCK'
-                                  ? '차단 소명'
-                                  : '일반 문의'}
+                                : inq.type === 'CHAT_SANCTION'
+                                  ? '채팅 제재 해제'
+                                  : inq.type === 'BLOCK'
+                                    ? '차단 소명'
+                                    : '일반 문의'}
                             </span>
+                            {inq.type === 'CHAT_SANCTION' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFocusSanctionUserId(inq.userId);
+                                  setActiveTab('CHAT_LOUNGE');
+                                }}
+                                className="px-2 py-0.5 rounded bg-primary-cyan/15 hover:bg-primary-cyan/25 border border-primary-cyan/40 text-primary-cyan text-[0.68rem] font-bold cursor-pointer transition-colors"
+                              >
+                                활성 제재로 이동 →
+                              </button>
+                            )}
                           </div>
                           <span
                             className={`text-[0.7rem] font-bold py-0.5 px-1.5 rounded ${
@@ -2539,6 +2572,13 @@ function AdminDashboardContent() {
               </div>
             </div>
           )}
+          {activeTab === 'CHAT_LOUNGE' && (
+            <ChatLoungeTab
+              focusSanctionUserId={focusSanctionUserId}
+              onClearFocusSanction={() => setFocusSanctionUserId(null)}
+            />
+          )}
+
           {activeTab === 'AD_SLOTS' && (
             <div className="flex flex-col gap-4 overflow-y-auto h-full pr-1.5">
               <AdminAdSlotSection />

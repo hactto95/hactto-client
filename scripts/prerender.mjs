@@ -108,6 +108,7 @@ const navFooterLinks = `
     <a href="/stats">통계 대시보드</a>
     <a href="/ball-analysis">추첨 번호 분석</a>
     <a href="/anomaly-detection">이상 감지 분석</a>
+    <a href="/lounge">로또 토론방</a>
     <a href="/board">커뮤니티</a>
     <a href="/terms">이용약관</a>
     <a href="/privacy">개인정보처리방침</a>

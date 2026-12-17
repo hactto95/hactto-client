@@ -72,6 +72,7 @@ const Minigame = lazyNamed(
   'Minigame',
 );
 const Board = lazyNamed(() => import('./pages/Dashboard/Board'), 'Board');
+const Lounge = lazyNamed(() => import('./pages/Dashboard/Lounge'), 'Lounge');
 const AdminPage = lazyNamed(
   () => import('./pages/Dashboard/AdminPage'),
   'AdminPage',
@@ -229,6 +230,7 @@ function AppContent() {
           <Route path="/draw" element={<LotteryDraw />} />
           <Route path="/minigame" element={<Minigame />} />
           <Route path="/history" element={<History />} />
+          <Route path="/lounge" element={<Lounge />} />
           <Route path="/board" element={<Board />} />
           <Route path="/support" element={<Support />} />
           <Route
