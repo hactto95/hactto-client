@@ -25,6 +25,7 @@ export interface RoomVisualTheme {
   aiIconText: string;
   aiButtonActive: string;
   aiButtonHover: string;
+  aiEmptyHint: string;
   shortDescription?: string;
 }
 
@@ -52,6 +53,8 @@ const ROOM_THEMES: Record<string, RoomVisualTheme> = {
     aiButtonActive:
       'border-sky-400/45 bg-sky-500/15 text-sky-600 dark:text-sky-300',
     aiButtonHover: 'hover:border-sky-400/35',
+    aiEmptyHint:
+      '직전 회차 당첨번호 기반 이월수·이웃수 의견을 남겨보시면 매일 23:00 AI 사회자가 주제 관련 핵심만 정리해 드립니다.',
     shortDescription: '직전 당첨번호 이월·이웃수 토론',
   },
   'hot-cold': {
@@ -80,6 +83,8 @@ const ROOM_THEMES: Record<string, RoomVisualTheme> = {
     aiButtonActive:
       'border-rose-400/45 bg-rose-500/15 text-rose-600 dark:text-rose-300',
     aiButtonHover: 'hover:border-rose-400/35',
+    aiEmptyHint:
+      '최근 빈출 열번호나 장기 미출현 냉번호 반등 의견을 남겨보시면 매일 23:00 AI 사회자가 핵심만 정리해 드립니다.',
     shortDescription: '최근 빈출 열번호·장기 미출현 냉번호',
   },
   'pattern-strategy': {
@@ -108,6 +113,8 @@ const ROOM_THEMES: Record<string, RoomVisualTheme> = {
     aiButtonActive:
       'border-amber-400/45 bg-amber-500/15 text-amber-600 dark:text-amber-300',
     aiButtonHover: 'hover:border-amber-400/35',
+    aiEmptyHint:
+      '구간 분포·멸구간·홀짝·끝수·합계 전략 의견을 남겨보시면 매일 23:00 AI 사회자가 핵심만 정리해 드립니다.',
     shortDescription: '구간 분포·홀짝·끝수·AC값 분석',
   },
   'algorithm-pick': {
@@ -136,6 +143,8 @@ const ROOM_THEMES: Record<string, RoomVisualTheme> = {
     aiButtonActive:
       'border-violet-400/45 bg-violet-500/15 text-violet-600 dark:text-violet-300',
     aiButtonHover: 'hover:border-violet-400/35',
+    aiEmptyHint:
+      '예측 알고리즘 비교나 6번호 조합 피드백을 남겨보시면 매일 23:00 AI 사회자가 핵심만 정리해 드립니다.',
     shortDescription: '예측 조합·백테스트 공유 및 피드백',
   },
   'free-lounge': {
@@ -164,6 +173,8 @@ const ROOM_THEMES: Record<string, RoomVisualTheme> = {
     aiButtonActive:
       'border-emerald-400/45 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
     aiButtonHover: 'hover:border-emerald-400/35',
+    aiEmptyHint:
+      '꿈해몽·직관 픽·명당·구매 전략 등 로또 아이디어를 남겨보시면 매일 23:00 AI 사회자가 핵심만 정리해 드립니다.',
     shortDescription: '꿈해몽·직관 픽·명당·계절 수다',
   },
 };

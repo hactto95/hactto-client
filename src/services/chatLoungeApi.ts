@@ -283,6 +283,13 @@ export async function updateAdminChatConfig(
   return unwrap<AdminChatLoungeConfig>(res);
 }
 
+export interface FailedDailySummaryRoom {
+  roomId: string;
+  roomTitle: string;
+  roomSlug: string;
+  error: string;
+}
+
 export async function triggerAdminDailySummary(roomId?: string): Promise<{
   summaryDate: string;
   round: number;
@@ -291,6 +298,7 @@ export async function triggerAdminDailySummary(roomId?: string): Promise<{
   processedRooms: number;
   skippedRooms: number;
   summaryIds: string[];
+  failedRooms?: FailedDailySummaryRoom[];
 }> {
   const res = await adminFetch('/manager/chat/ai/trigger-daily', {
     method: 'POST',

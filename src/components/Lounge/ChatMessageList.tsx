@@ -37,6 +37,23 @@ function formatMessageTime(iso: string): string {
   });
 }
 
+function getDateKey(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatDateDivider(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+  });
+}
+
 function SubscriptionBadge({ plan }: { plan: string | null | undefined }) {
   if (!plan) return null;
   if (plan === 'YEARLY' || plan === 'UNLIMITED') {
@@ -378,10 +395,33 @@ export function ChatMessageList({
             </p>
           </div>
         ) : (
-          messages.map((msg) => {
+          messages.map((msg, idx) => {
+            const currentDateKey = getDateKey(msg.createdAt);
+            const prevDateKey =
+              idx > 0 ? getDateKey(messages[idx - 1].createdAt) : '';
+            const showDateDivider =
+              Boolean(currentDateKey) && currentDateKey !== prevDateKey;
+
+            const dateDivider = showDateDivider ? (
+              <div
+                className="my-3 flex items-center gap-3 select-none"
+                role="separator"
+                aria-label={formatDateDivider(msg.createdAt)}
+              >
+                <span className="h-px flex-1 bg-glass-border" />
+                <span className="rounded-full border border-glass-border bg-surface/80 px-3 py-0.5 text-[11px] font-semibold text-dim">
+                  {formatDateDivider(msg.createdAt)}
+                </span>
+                <span className="h-px flex-1 bg-glass-border" />
+              </div>
+            ) : null;
+
             if (msg.senderType === 'AI_MODERATOR') {
               return (
-                <AiModeratorCard key={msg.id} message={msg} theme={roomTheme} />
+                <React.Fragment key={msg.id}>
+                  {dateDivider}
+                  <AiModeratorCard message={msg} theme={roomTheme} />
+                </React.Fragment>
               );
             }
 
@@ -396,72 +436,74 @@ export function ChatMessageList({
               Array.isArray((msg.metadata as LottoShareMetadata).numbers);
 
             return (
-              <div
-                key={msg.id}
-                className={`group flex flex-col ${
-                  isOwn ? 'items-end' : 'items-start'
-                }`}
-              >
-                {/* Author Header */}
+              <React.Fragment key={msg.id}>
+                {dateDivider}
                 <div
-                  className={`mb-0.5 flex items-center gap-1.5 px-1 ${
-                    isOwn ? 'flex-row-reverse' : 'flex-row'
+                  className={`group flex flex-col ${
+                    isOwn ? 'items-end' : 'items-start'
                   }`}
                 >
-                  <span className="text-xs font-bold text-main">
-                    {authorName}
-                  </span>
-                  <SubscriptionBadge plan={msg.author?.subscriptionPlan} />
-                  <span className="text-[11px] text-dim">
-                    {formatMessageTime(msg.createdAt)}
-                  </span>
+                  {/* Author Header */}
+                  <div
+                    className={`mb-0.5 flex items-center gap-1.5 px-1 ${
+                      isOwn ? 'flex-row-reverse' : 'flex-row'
+                    }`}
+                  >
+                    <span className="text-xs font-bold text-main">
+                      {authorName}
+                    </span>
+                    <SubscriptionBadge plan={msg.author?.subscriptionPlan} />
+                    <span className="text-[11px] text-dim">
+                      {formatMessageTime(msg.createdAt)}
+                    </span>
 
-                  {/* Hover actions */}
-                  {!msg.isBlinded && (
-                    <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                      {isOwn ? (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteMessage(msg.id)}
-                          className="cursor-pointer rounded border-none bg-transparent px-1.5 py-0.5 text-[11px] font-semibold text-dim hover:bg-error/10 hover:text-error"
-                        >
-                          삭제
-                        </button>
-                      ) : isAuthenticated ? (
-                        <button
-                          type="button"
-                          onClick={() => setReportTarget(msg)}
-                          className="cursor-pointer rounded border-none bg-transparent px-1.5 py-0.5 text-[11px] font-semibold text-dim hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
-                        >
-                          신고
-                        </button>
-                      ) : null}
+                    {/* Hover actions */}
+                    {!msg.isBlinded && (
+                      <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        {isOwn ? (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteMessage(msg.id)}
+                            className="cursor-pointer rounded border-none bg-transparent px-1.5 py-0.5 text-[11px] font-semibold text-dim hover:bg-error/10 hover:text-error"
+                          >
+                            삭제
+                          </button>
+                        ) : isAuthenticated ? (
+                          <button
+                            type="button"
+                            onClick={() => setReportTarget(msg)}
+                            className="cursor-pointer rounded border-none bg-transparent px-1.5 py-0.5 text-[11px] font-semibold text-dim hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
+                          >
+                            신고
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bubble or Lotto Share Card */}
+                  {msg.isBlinded ? (
+                    <div className="max-w-[82%] rounded-xl border border-dashed border-glass-border bg-surface/55 px-2.5 py-1.5 text-xs italic text-dim">
+                      {msg.content || '관리자에 의해 가려진 메시지입니다.'}
+                    </div>
+                  ) : isLottoShare ? (
+                    <LottoShareCard
+                      metadata={msg.metadata as LottoShareMetadata}
+                      note={msg.content}
+                    />
+                  ) : (
+                    <div
+                      className={`max-w-[82%] sm:max-w-[70%] rounded-xl px-2.5 py-1.5 text-[0.82rem] ${
+                        isOwn
+                          ? 'rounded-tr-xs border border-primary-cyan/25 bg-primary-cyan/12 text-main'
+                          : 'rounded-tl-xs border border-glass-border/80 bg-surface/75 text-main'
+                      }`}
+                    >
+                      <RichMessageText text={msg.content} />
                     </div>
                   )}
                 </div>
-
-                {/* Bubble or Lotto Share Card */}
-                {msg.isBlinded ? (
-                  <div className="max-w-[82%] rounded-xl border border-dashed border-glass-border bg-surface/55 px-2.5 py-1.5 text-xs italic text-dim">
-                    {msg.content || '관리자에 의해 가려진 메시지입니다.'}
-                  </div>
-                ) : isLottoShare ? (
-                  <LottoShareCard
-                    metadata={msg.metadata as LottoShareMetadata}
-                    note={msg.content}
-                  />
-                ) : (
-                  <div
-                    className={`max-w-[82%] sm:max-w-[70%] rounded-xl px-2.5 py-1.5 text-[0.82rem] ${
-                      isOwn
-                        ? 'rounded-tr-xs border border-primary-cyan/25 bg-primary-cyan/12 text-main'
-                        : 'rounded-tl-xs border border-glass-border/80 bg-surface/75 text-main'
-                    }`}
-                  >
-                    <RichMessageText text={msg.content} />
-                  </div>
-                )}
-              </div>
+              </React.Fragment>
             );
           })
         )}

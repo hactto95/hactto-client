@@ -1,5 +1,5 @@
 /* eslint-disable */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL, parseAlgorithmName } from '../../utils';
 import { Alert } from '../../components/Alert';
@@ -179,13 +179,13 @@ function AdminDashboardContent() {
   >(null);
   const [prefillBlockIp, setPrefillBlockIp] = useState<string>('');
 
-  const handleOverviewLoaded = (ov: AdminOverviewData) => {
+  const handleOverviewLoaded = useCallback((ov: AdminOverviewData) => {
     setHeaderBadges({
       inquiries: ov.pendingQueue.inquiries,
       reports: ov.pendingQueue.nicknameReports + ov.pendingQueue.postReports,
     });
     setConnectedSockets(ov.realtime.connectedSockets);
-  };
+  }, []);
 
   useEffect(() => {
     const loadTopStatus = async () => {

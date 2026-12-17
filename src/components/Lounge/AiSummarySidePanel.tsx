@@ -40,18 +40,20 @@ function SummaryListBody({
 
   if (summaries.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
+      <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
         <span
           className={`mb-2.5 inline-flex h-10 w-10 items-center justify-center rounded-xl border ${theme.iconBox}`}
         >
           <AiBotIcon className="h-5 w-5" />
         </span>
         <p className="m-0 text-xs font-bold text-main">
-          아직 일일 AI 요약이 없습니다
+          아직 정리된 주제 분석이 없습니다
         </p>
-        <p className="m-0 mt-1 text-[0.72rem] text-dim leading-relaxed">
-          매일 밤 23:00에 이 방의 주요 토론과 최다 언급 번호를 AI 사회자가 자동
-          정리합니다.
+        <p className="m-0 mt-1.5 text-[0.72rem] text-dim leading-relaxed">
+          {theme.aiEmptyHint}
+        </p>
+        <p className="m-0 mt-2.5 rounded-lg border border-glass-border bg-surface/60 px-2.5 py-1.5 text-[11px] text-muted leading-snug">
+          주제와 무관한 잡담·인사만 있는 날에는 요약이 생성되지 않습니다.
         </p>
       </div>
     );

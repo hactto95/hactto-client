@@ -27,6 +27,7 @@ import {
   updateAdminChatConfig,
   updateAdminChatRoom,
   updateAdminChatSummary,
+  type FailedDailySummaryRoom,
 } from '../../../../services/chatLoungeApi';
 import type {
   AdminChatArchiveDetail,
@@ -165,6 +166,10 @@ export function ChatLoungeTab({
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [savingConfig, setSavingConfig] = useState(false);
   const [triggeringDaily, setTriggeringDaily] = useState(false);
+  const [triggeringRoomId, setTriggeringRoomId] = useState<string | null>(null);
+  const [failedDailyRooms, setFailedDailyRooms] = useState<
+    FailedDailySummaryRoom[]
+  >([]);
   const [triggeringWeekly, setTriggeringWeekly] = useState(false);
 
   const [summaryScopeFilter, setSummaryScopeFilter] = useState<
@@ -791,10 +796,17 @@ export function ChatLoungeTab({
     setTriggeringDaily(true);
     try {
       const res = await triggerAdminDailySummary();
+      const failed = res.failedRooms ?? [];
+      setFailedDailyRooms(failed);
       if (res.skipped) {
         showAlert(
           'error',
           `일일 요약 스킵: ${res.reason || '조건을 만족하는 방이 없습니다.'}`,
+        );
+      } else if (failed.length > 0) {
+        showAlert(
+          'error',
+          `일일 23시 요약 일부 실패: 성공 ${res.processedRooms}개 / 스킵 ${res.skippedRooms}개 / 실패 ${failed.length}개 (Slack 알림 발송됨)`,
         );
       } else {
         showAlert(
@@ -810,6 +822,46 @@ export function ChatLoungeTab({
       );
     } finally {
       setTriggeringDaily(false);
+    }
+  };
+
+  const handleTriggerRoomDailySummary = async (
+    roomId: string,
+    roomTitle: string,
+  ) => {
+    setTriggeringRoomId(roomId);
+    try {
+      const res = await triggerAdminDailySummary(roomId);
+      const failed = res.failedRooms ?? [];
+      if (failed.length > 0) {
+        setFailedDailyRooms((prev) => [
+          ...prev.filter((r) => r.roomId !== roomId),
+          ...failed,
+        ]);
+        showAlert('error', `[${roomTitle}] AI 요약 실패: ${failed[0].error}`);
+      } else if (res.processedRooms > 0) {
+        setFailedDailyRooms((prev) => prev.filter((r) => r.roomId !== roomId));
+        showAlert(
+          'success',
+          `[${roomTitle}] 일일 AI 요약 생성 완료 (제 ${res.round}회)`,
+        );
+      } else {
+        setFailedDailyRooms((prev) => prev.filter((r) => r.roomId !== roomId));
+        showAlert(
+          'success',
+          `[${roomTitle}] 오늘 주제 관련 대화가 부족해 요약이 스킵되었습니다.`,
+        );
+      }
+      await Promise.all([loadSummaries(summaryScopeFilter), loadOverview()]);
+    } catch (err) {
+      showAlert(
+        'error',
+        err instanceof Error
+          ? err.message
+          : `[${roomTitle}] AI 요약 수동 실행 실패`,
+      );
+    } finally {
+      setTriggeringRoomId(null);
     }
   };
 
@@ -1239,6 +1291,23 @@ export function ChatLoungeTab({
                               className="px-2 py-1 rounded bg-card hover:bg-surface-hover border border-glass-border text-main text-[11px] cursor-pointer"
                             >
                               {isEditing ? '취소' : '수정'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                triggeringDaily || triggeringRoomId === room.id
+                              }
+                              onClick={() =>
+                                void handleTriggerRoomDailySummary(
+                                  room.id,
+                                  room.title,
+                                )
+                              }
+                              className="px-2 py-1 rounded bg-primary-cyan/15 hover:bg-primary-cyan/25 border border-primary-cyan/30 text-primary-cyan text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              {triggeringRoomId === room.id
+                                ? '요약 중...'
+                                : 'AI 요약'}
                             </button>
                             <button
                               type="button"
@@ -1947,6 +2016,82 @@ export function ChatLoungeTab({
             </button>
           </div>
         </div>
+
+        {/* Failed Rooms Retry Banner */}
+        {failedDailyRooms.length > 0 && (
+          <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3.5 flex flex-col gap-2">
+            <div className="text-xs font-bold text-rose-400">
+              일일 AI 요약 실패 방 ({failedDailyRooms.length}건) — 아래 방만
+              개별 재실행할 수 있습니다
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {failedDailyRooms.map((f) => (
+                <div
+                  key={f.roomId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/25 bg-card/70 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-bold text-main">{f.roomTitle}</span>{' '}
+                    <span className="font-mono text-[11px] text-dim">
+                      ({f.roomSlug})
+                    </span>
+                    <div className="text-[11px] text-rose-300/90 truncate">
+                      {f.error}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={triggeringDaily || triggeringRoomId === f.roomId}
+                    onClick={() =>
+                      void handleTriggerRoomDailySummary(f.roomId, f.roomTitle)
+                    }
+                    className="shrink-0 px-3 py-1 rounded-lg bg-rose-500 hover:brightness-105 border-none text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {triggeringRoomId === f.roomId ? '재실행 중...' : '재실행'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Per-Room Manual Daily Summary Trigger Bar */}
+        {rooms.length > 0 && (
+          <div className="rounded-xl border border-glass-border bg-card/60 px-3.5 py-2.5 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-dim mr-1">
+              방별 개별 수동 실행:
+            </span>
+            {rooms
+              .filter((r) => r.isActive)
+              .map((room) => {
+                const isFailed = failedDailyRooms.some(
+                  (f) => f.roomId === room.id,
+                );
+                const isRunning = triggeringRoomId === room.id;
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    disabled={triggeringDaily || isRunning}
+                    onClick={() =>
+                      void handleTriggerRoomDailySummary(room.id, room.title)
+                    }
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
+                      isFailed
+                        ? 'border-rose-500/45 bg-rose-500/15 text-rose-400 hover:bg-rose-500/25'
+                        : 'border-glass-border bg-surface text-muted hover:border-primary-cyan/40 hover:text-primary-cyan'
+                    }`}
+                  >
+                    {isRunning
+                      ? `${room.title} 실행 중...`
+                      : isFailed
+                        ? `${room.title} (실패 · 재실행)`
+                        : room.title}
+                  </button>
+                );
+              })}
+          </div>
+        )}
 
         {/* AI Config Form */}
         {loadingConfig && !config ? (

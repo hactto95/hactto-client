@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -47,6 +47,10 @@ export function OverviewTab({
     null,
   );
   const [loading, setLoading] = useState(true);
+  const onOverviewLoadedRef = useRef(onOverviewLoaded);
+  useEffect(() => {
+    onOverviewLoadedRef.current = onOverviewLoaded;
+  }, [onOverviewLoaded]);
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
@@ -57,7 +61,7 @@ export function OverviewTab({
       ]);
       setData(res.data);
       setChatOverview(chatRes);
-      onOverviewLoaded?.(res.data);
+      onOverviewLoadedRef.current?.(res.data);
     } catch (err) {
       showAlert(
         'error',
@@ -68,7 +72,7 @@ export function OverviewTab({
     } finally {
       setLoading(false);
     }
-  }, [request, showAlert, onOverviewLoaded]);
+  }, [request, showAlert]);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +85,7 @@ export function OverviewTab({
         if (!cancelled) {
           setData(res.data);
           setChatOverview(chatRes);
-          onOverviewLoaded?.(res.data);
+          onOverviewLoadedRef.current?.(res.data);
         }
       } catch (err) {
         if (!cancelled) {
@@ -99,7 +103,7 @@ export function OverviewTab({
     return () => {
       cancelled = true;
     };
-  }, [request, showAlert, onOverviewLoaded]);
+  }, [request, showAlert]);
 
   if (loading && !data) {
     return (
