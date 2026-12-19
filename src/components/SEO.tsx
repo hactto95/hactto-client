@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async';
+import { resolveOgImage } from '../data/ogImages';
 
 interface SEOProps {
   title?: string;
@@ -8,8 +9,6 @@ interface SEOProps {
   noIndex?: boolean;
   structuredData?: Record<string, unknown>;
 }
-
-const DEFAULT_OG_IMAGE = 'https://hactto.com/og-image.png';
 
 export function SEO({
   title,
@@ -21,7 +20,12 @@ export function SEO({
 }: SEOProps) {
   const siteTitle = 'Hactto - AI 기반 로또 분석';
   const fullTitle = title ? `${title} | ${siteTitle}` : siteTitle;
-  const ogImage = image || DEFAULT_OG_IMAGE;
+  const fallbackPath =
+    typeof window !== 'undefined' ? window.location.pathname : undefined;
+  const ogImage = resolveOgImage(
+    canonical && canonical !== 'https://hactto.com/' ? canonical : fallbackPath,
+    image,
+  );
 
   return (
     <Helmet>
