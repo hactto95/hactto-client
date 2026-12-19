@@ -290,22 +290,61 @@ export interface FailedDailySummaryRoom {
   error: string;
 }
 
-export async function triggerAdminDailySummary(roomId?: string): Promise<{
+export type DailySummaryJobStatus = 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+export interface DailySummaryJobState {
+  jobId: string;
   summaryDate: string;
-  round: number;
-  skipped: boolean;
-  reason?: string;
+  roomId: string | null;
+  round: number | null;
+  status: DailySummaryJobStatus;
+  totalRooms: number;
+  completedRooms: number;
   processedRooms: number;
   skippedRooms: number;
   summaryIds: string[];
-  failedRooms?: FailedDailySummaryRoom[];
-}> {
+  failedRooms: FailedDailySummaryRoom[];
+  error?: string;
+  startedAt: string;
+  updatedAt: string;
+  finishedAt?: string;
+}
+
+export interface TriggerDailySummaryJobResponse extends DailySummaryJobState {
+  alreadyRunning: boolean;
+}
+
+export async function triggerAdminDailySummary(options?: {
+  roomId?: string;
+  targetDate?: string;
+}): Promise<TriggerDailySummaryJobResponse> {
+  const body: Record<string, string> = {};
+  if (options?.roomId) body.roomId = options.roomId;
+  if (options?.targetDate) body.targetDate = options.targetDate;
+
   const res = await adminFetch('/manager/chat/ai/trigger-daily', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(roomId ? { roomId } : {}),
+    body: JSON.stringify(body),
   });
-  return unwrap(res);
+  return unwrap<TriggerDailySummaryJobResponse>(res);
+}
+
+export async function fetchAdminDailySummaryJob(
+  jobId: string,
+): Promise<DailySummaryJobState> {
+  const res = await adminFetch(
+    `/manager/chat/ai/jobs/${encodeURIComponent(jobId)}`,
+    { cache: 'no-store' },
+  );
+  return unwrap<DailySummaryJobState>(res);
+}
+
+export async function fetchLatestAdminDailySummaryJob(): Promise<DailySummaryJobState | null> {
+  const res = await adminFetch('/manager/chat/ai/jobs/latest', {
+    cache: 'no-store',
+  });
+  return unwrap<DailySummaryJobState | null>(res);
 }
 
 export async function triggerAdminWeeklyBriefing(

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../../../context/AppContext';
 import { CustomSelect } from '../../../../components/CustomSelect';
+import { AdminDatePicker } from '../components/AdminDatePicker';
 import {
   ArchiveBoxIcon,
   ChatBubbleIcon,
@@ -19,6 +20,8 @@ import {
   fetchAdminChatRooms,
   fetchAdminChatSanctions,
   fetchAdminChatSummaries,
+  fetchAdminDailySummaryJob,
+  fetchLatestAdminDailySummaryJob,
   resolveAdminChatReport,
   revokeAdminChatSanction,
   runAdminChatPurge,
@@ -27,6 +30,7 @@ import {
   updateAdminChatConfig,
   updateAdminChatRoom,
   updateAdminChatSummary,
+  type DailySummaryJobState,
   type FailedDailySummaryRoom,
 } from '../../../../services/chatLoungeApi';
 import type {
@@ -46,6 +50,15 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getKstYesterdayDateString(): string {
+  const kstMs = Date.now() + 9 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000;
+  const d = new Date(kstMs);
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function formatDateTime(iso: string | null | undefined): string {
@@ -165,6 +178,11 @@ export function ChatLoungeTab({
   });
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [savingConfig, setSavingConfig] = useState(false);
+  const [dailyTargetDate, setDailyTargetDate] = useState<string>(() =>
+    getKstYesterdayDateString(),
+  );
+  const [activeDailyJob, setActiveDailyJob] =
+    useState<DailySummaryJobState | null>(null);
   const [triggeringDaily, setTriggeringDaily] = useState(false);
   const [triggeringRoomId, setTriggeringRoomId] = useState<string | null>(null);
   const [failedDailyRooms, setFailedDailyRooms] = useState<
@@ -792,36 +810,152 @@ export function ChatLoungeTab({
     }
   };
 
+  const activeJobId = activeDailyJob?.jobId ?? null;
+  const activeJobStatus = activeDailyJob?.status ?? null;
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchLatestAdminDailySummaryJob()
+      .then((latest) => {
+        if (cancelled || !latest) return;
+        if (latest.status === 'RUNNING') {
+          setActiveDailyJob(latest);
+          if (latest.roomId) {
+            setTriggeringRoomId(latest.roomId);
+          } else {
+            setTriggeringDaily(true);
+          }
+        } else if (latest.failedRooms?.length > 0) {
+          setFailedDailyRooms(latest.failedRooms);
+        }
+      })
+      .catch(() => {
+        // Ignore initial job state restore errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activeJobId || activeJobStatus !== 'RUNNING') return;
+
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const job = await fetchAdminDailySummaryJob(activeJobId);
+        if (cancelled) return;
+        setActiveDailyJob(job);
+
+        if (job.status === 'RUNNING') {
+          return;
+        }
+
+        setTriggeringDaily(false);
+        setTriggeringRoomId(null);
+
+        const failed = job.failedRooms ?? [];
+        if (job.roomId) {
+          const roomLabel =
+            rooms.find((r) => r.id === job.roomId)?.title ?? '선택 방';
+          if (job.status === 'FAILED') {
+            showAlert(
+              'error',
+              `[${roomLabel}] (${job.summaryDate}) AI 요약 실패: ${job.error || '알 수 없는 오류'}`,
+            );
+          } else if (failed.length > 0) {
+            setFailedDailyRooms((prev) => [
+              ...prev.filter((r) => r.roomId !== job.roomId),
+              ...failed,
+            ]);
+            showAlert(
+              'error',
+              `[${roomLabel}] (${job.summaryDate}) AI 요약 실패: ${failed[0].error}`,
+            );
+          } else if (job.processedRooms > 0) {
+            setFailedDailyRooms((prev) =>
+              prev.filter((r) => r.roomId !== job.roomId),
+            );
+            showAlert(
+              'success',
+              `[${roomLabel}] (${job.summaryDate}) 일일 AI 요약 생성 완료${job.round ? ` (제 ${job.round}회)` : ''}`,
+            );
+          } else {
+            setFailedDailyRooms((prev) =>
+              prev.filter((r) => r.roomId !== job.roomId),
+            );
+            showAlert(
+              'success',
+              `[${roomLabel}] (${job.summaryDate}) 주제 관련 대화가 부족해 요약이 스킵되었습니다.`,
+            );
+          }
+        } else {
+          setFailedDailyRooms(failed);
+          if (job.status === 'FAILED') {
+            showAlert(
+              'error',
+              `(${job.summaryDate}) 일일 요약 작업 중단: ${job.error || '알 수 없는 오류'}`,
+            );
+          } else if (failed.length > 0) {
+            showAlert(
+              'error',
+              `(${job.summaryDate}) 일일 요약 일부 실패: 성공 ${job.processedRooms}개 / 스킵 ${job.skippedRooms}개 / 실패 ${failed.length}개 (Slack 알림 발송됨)`,
+            );
+          } else {
+            showAlert(
+              'success',
+              `(${job.summaryDate}) 일일 요약 완료: ${job.processedRooms}개 방 생성 (스킵 ${job.skippedRooms}개${job.round ? `, 제 ${job.round}회` : ''})`,
+            );
+          }
+        }
+
+        await Promise.all([loadSummaries(summaryScopeFilter), loadOverview()]);
+      } catch {
+        // Retry on next polling interval
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [
+    activeJobId,
+    activeJobStatus,
+    loadOverview,
+    loadSummaries,
+    rooms,
+    showAlert,
+    summaryScopeFilter,
+  ]);
+
   const handleTriggerDailySummary = async () => {
     setTriggeringDaily(true);
     try {
-      const res = await triggerAdminDailySummary();
-      const failed = res.failedRooms ?? [];
-      setFailedDailyRooms(failed);
-      if (res.skipped) {
+      const targetDate = dailyTargetDate || getKstYesterdayDateString();
+      const job = await triggerAdminDailySummary({ targetDate });
+      setActiveDailyJob(job);
+      if (job.alreadyRunning) {
         showAlert(
-          'error',
-          `일일 요약 스킵: ${res.reason || '조건을 만족하는 방이 없습니다.'}`,
-        );
-      } else if (failed.length > 0) {
-        showAlert(
-          'error',
-          `일일 23시 요약 일부 실패: 성공 ${res.processedRooms}개 / 스킵 ${res.skippedRooms}개 / 실패 ${failed.length}개 (Slack 알림 발송됨)`,
+          'success',
+          `(${job.summaryDate}) 일일 요약이 이미 백그라운드에서 실행 중입니다. 진행 상태를 계속 추적합니다.`,
         );
       } else {
         showAlert(
           'success',
-          `일일 23시 요약 완료: ${res.processedRooms}개 방 생성 (스킵 ${res.skippedRooms}개, 제 ${res.round}회)`,
+          `(${job.summaryDate}) 일일 요약을 백그라운드에서 시작했습니다. (이미 생성된 방은 자동 스킵)`,
         );
       }
-      await Promise.all([loadSummaries(summaryScopeFilter), loadOverview()]);
     } catch (err) {
+      setTriggeringDaily(false);
       showAlert(
         'error',
         err instanceof Error ? err.message : '일일 요약 수동 실행 실패',
       );
-    } finally {
-      setTriggeringDaily(false);
     }
   };
 
@@ -831,37 +965,28 @@ export function ChatLoungeTab({
   ) => {
     setTriggeringRoomId(roomId);
     try {
-      const res = await triggerAdminDailySummary(roomId);
-      const failed = res.failedRooms ?? [];
-      if (failed.length > 0) {
-        setFailedDailyRooms((prev) => [
-          ...prev.filter((r) => r.roomId !== roomId),
-          ...failed,
-        ]);
-        showAlert('error', `[${roomTitle}] AI 요약 실패: ${failed[0].error}`);
-      } else if (res.processedRooms > 0) {
-        setFailedDailyRooms((prev) => prev.filter((r) => r.roomId !== roomId));
+      const targetDate = dailyTargetDate || getKstYesterdayDateString();
+      const job = await triggerAdminDailySummary({ roomId, targetDate });
+      setActiveDailyJob(job);
+      if (job.alreadyRunning) {
         showAlert(
           'success',
-          `[${roomTitle}] 일일 AI 요약 생성 완료 (제 ${res.round}회)`,
+          `[${roomTitle}] (${job.summaryDate}) 요약이 이미 백그라운드에서 실행 중입니다.`,
         );
       } else {
-        setFailedDailyRooms((prev) => prev.filter((r) => r.roomId !== roomId));
         showAlert(
           'success',
-          `[${roomTitle}] 오늘 주제 관련 대화가 부족해 요약이 스킵되었습니다.`,
+          `[${roomTitle}] (${job.summaryDate}) AI 요약을 백그라운드에서 시작했습니다.`,
         );
       }
-      await Promise.all([loadSummaries(summaryScopeFilter), loadOverview()]);
     } catch (err) {
+      setTriggeringRoomId(null);
       showAlert(
         'error',
         err instanceof Error
           ? err.message
           : `[${roomTitle}] AI 요약 수동 실행 실패`,
       );
-    } finally {
-      setTriggeringRoomId(null);
     }
   };
 
@@ -1996,13 +2121,21 @@ export function ChatLoungeTab({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <AdminDatePicker
+              label="기준일(KST)"
+              value={dailyTargetDate}
+              onChange={setDailyTargetDate}
+              disabled={triggeringDaily || Boolean(triggeringRoomId)}
+            />
             <button
               type="button"
-              disabled={triggeringDaily}
+              disabled={triggeringDaily || Boolean(triggeringRoomId)}
               onClick={() => void handleTriggerDailySummary()}
               className="px-3 py-1.5 rounded-lg bg-primary-cyan/15 hover:bg-primary-cyan/25 border border-primary-cyan/40 text-primary-cyan text-xs font-bold cursor-pointer disabled:opacity-50"
             >
-              {triggeringDaily ? '실행 중...' : '일일 23시 요약 수동 실행'}
+              {triggeringDaily
+                ? '백그라운드 실행 중...'
+                : '일일 요약 수동 실행'}
             </button>
             <button
               type="button"
@@ -2016,6 +2149,26 @@ export function ChatLoungeTab({
             </button>
           </div>
         </div>
+
+        {/* Active Async Daily Summary Job Progress Banner */}
+        {activeDailyJob?.status === 'RUNNING' && (
+          <div className="rounded-xl border border-primary-cyan/35 bg-primary-cyan/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-primary-cyan font-semibold">
+              <span className="inline-block w-2 h-2 rounded-full bg-primary-cyan animate-pulse" />
+              <span>
+                [{activeDailyJob.summaryDate}] AI 일일 요약 백그라운드 실행 중
+                {activeDailyJob.totalRooms > 0
+                  ? ` (${activeDailyJob.completedRooms}/${activeDailyJob.totalRooms}방 처리)`
+                  : ' (방 목록 준비 중...)'}
+              </span>
+            </div>
+            <div className="text-[11px] text-dim font-mono">
+              생성 {activeDailyJob.processedRooms} · 스킵{' '}
+              {activeDailyJob.skippedRooms} · 실패{' '}
+              {activeDailyJob.failedRooms.length}
+            </div>
+          </div>
+        )}
 
         {/* Failed Rooms Retry Banner */}
         {failedDailyRooms.length > 0 && (
