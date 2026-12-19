@@ -3,6 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDITORIAL_ARTICLES } from '../src/data/editorialContent.ts';
 import { LEGAL_DOCUMENT_LIST } from '../src/data/legalDocuments.ts';
+import {
+  DEFAULT_OG_IMAGE,
+  MENU_OG_PRERENDER_PAGES,
+  resolveOgImage,
+} from '../src/data/ogImages.ts';
 import { TOOL_SEO_PAGES } from '../src/data/toolSeoMeta.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,12 +39,14 @@ function renderShell({
   title,
   description,
   canonical,
+  image,
   bodyHtml,
   structuredData,
 }) {
   const fullTitle = title
     ? `${title} | Hactto - AI 기반 로또 분석`
     : 'Hactto - AI 기반 로또 분석';
+  const ogImage = image || resolveOgImage(canonical) || DEFAULT_OG_IMAGE;
 
   let html = templateHtml;
   html = html.replace(
@@ -63,12 +70,24 @@ function renderShell({
     `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
   );
   html = html.replace(
+    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/,
+    `<meta property="og:image" content="${escapeHtml(ogImage)}" />`,
+  );
+  html = html.replace(
+    /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/,
+    `<meta property="og:image:alt" content="${escapeHtml(fullTitle)}" />`,
+  );
+  html = html.replace(
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
     `<meta name="twitter:title" content="${escapeHtml(fullTitle)}" />`,
   );
   html = html.replace(
     /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
     `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`,
   );
 
   const extraHead = [
@@ -336,6 +355,7 @@ for (const tool of TOOL_SEO_PAGES) {
       title: tool.title,
       description: tool.description,
       canonical: tool.canonical,
+      image: resolveOgImage(tool.routePath),
       bodyHtml,
       structuredData: {
         '@context': 'https://schema.org',
@@ -351,6 +371,30 @@ for (const tool of TOOL_SEO_PAGES) {
   );
 }
 
+// 6. Additional menu routes with dedicated OG images
+for (const menu of MENU_OG_PRERENDER_PAGES) {
+  const bodyHtml = `
+    <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Pretendard,Inter,sans-serif;line-height:1.8;">
+      <header>
+        <h1>${escapeHtml(menu.title)} - Hactto</h1>
+        <p>${escapeHtml(menu.description)}</p>
+      </header>
+      ${navFooterLinks}
+    </main>
+  `;
+
+  writeRoute(
+    menu.routePath,
+    renderShell({
+      title: menu.title,
+      description: menu.description,
+      canonical: menu.canonical,
+      image: menu.image,
+      bodyHtml,
+    }),
+  );
+}
+
 console.log(
-  `PRERENDER COMPLETE: 1 _spa.html + 1 root + 2 hubs + ${EDITORIAL_ARTICLES.length} articles + ${LEGAL_DOCUMENT_LIST.length} legal pages + ${TOOL_SEO_PAGES.length} tool pages generated.`,
+  `PRERENDER COMPLETE: 1 _spa.html + 1 root + 2 hubs + ${EDITORIAL_ARTICLES.length} articles + ${LEGAL_DOCUMENT_LIST.length} legal pages + ${TOOL_SEO_PAGES.length} tool pages + ${MENU_OG_PRERENDER_PAGES.length} menu OG pages generated.`,
 );
