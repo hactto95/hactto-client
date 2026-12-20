@@ -12,9 +12,11 @@ export const MENU_OG_IMAGE_MAP: Record<string, string> = {
   '/generate': 'https://hactto.com/og/og-generate.jpg',
   '/analyze': 'https://hactto.com/og/og-analyze.jpg',
   '/draw': 'https://hactto.com/og/og-draw.jpg',
+  '/minigame': 'https://hactto.com/og/og-minigame.jpg',
   '/history': 'https://hactto.com/og/og-history.jpg',
   '/lounge': 'https://hactto.com/og/og-lounge.jpg',
   '/board': 'https://hactto.com/og/og-board.jpg',
+  '/support': 'https://hactto.com/og/og-support.jpg',
 };
 
 export interface MenuOgPrerenderPage {
@@ -101,6 +103,22 @@ export const MENU_OG_PRERENDER_PAGES: MenuOgPrerenderPage[] = [
     description:
       '로또 당첨 후기, 번호 분석 노하우, AI 주간 리포트와 자유 토론을 나누는 Hactto 커뮤니티 게시판입니다.',
     image: MENU_OG_IMAGE_MAP['/board'],
+  },
+  {
+    routePath: '/minigame',
+    canonical: 'https://hactto.com/minigame',
+    title: '일일 로또 미니게임',
+    description:
+      '스피드 로또 캐처와 데일리 로또 퀴즈에 참여하고 오늘의 행운 번호를 받아보세요.',
+    image: MENU_OG_IMAGE_MAP['/minigame'],
+  },
+  {
+    routePath: '/support',
+    canonical: 'https://hactto.com/support',
+    title: '1:1 문의',
+    description:
+      'Hactto 서비스 이용 문의, 기능 제안, 제재 소명 및 결제 지원을 1:1로 빠르게 안내받으세요.',
+    image: MENU_OG_IMAGE_MAP['/support'],
   },
 ];
 
