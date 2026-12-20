@@ -26,6 +26,7 @@ import { EditorialArticlePage } from './pages/Public/EditorialArticlePage';
 import { LegalPolicyPage } from './pages/Public/LegalPolicyPage';
 import { AdminAuthModal } from './components/AdminAuthModal';
 import { AuthRequiredModal } from './components/AuthRequiredModal';
+import { AchievementToast } from './components/Workspace/BadgeEmblem';
 import { VerifySignup } from './pages/Auth/VerifySignup';
 import { Restore } from './pages/Auth/Restore';
 import { WithdrawConfirm } from './pages/Auth/WithdrawConfirm';
@@ -73,6 +74,18 @@ const Minigame = lazyNamed(
 );
 const Board = lazyNamed(() => import('./pages/Dashboard/Board'), 'Board');
 const Lounge = lazyNamed(() => import('./pages/Dashboard/Lounge'), 'Lounge');
+const Portfolio = lazyNamed(
+  () => import('./pages/Dashboard/Portfolio'),
+  'Portfolio',
+);
+const Backtest = lazyNamed(
+  () => import('./pages/Dashboard/Backtest'),
+  'Backtest',
+);
+const MyReport = lazyNamed(
+  () => import('./pages/Dashboard/MyReport'),
+  'MyReport',
+);
 const AdminPage = lazyNamed(
   () => import('./pages/Dashboard/AdminPage'),
   'AdminPage',
@@ -218,6 +231,9 @@ function AppContent() {
         {/* User Service Dashboard pages wrapped in Modern Full-Screen Layout */}
         <Route element={<Layout />}>
           <Route path="/home" element={<Home />} />
+          <Route path="/portfolio" element={<Portfolio />} />
+          <Route path="/backtest" element={<Backtest />} />
+          <Route path="/my-report" element={<MyReport />} />
           <Route path="/search" element={<Search />} />
           <Route path="/locations" element={<Locations />} />
           <Route path="/ball-analysis" element={<BallAnalysis />} />
@@ -269,6 +285,7 @@ function AppContent() {
         }}
       />
       <AuthRequiredModal />
+      <AchievementToast />
     </>
   );
 }

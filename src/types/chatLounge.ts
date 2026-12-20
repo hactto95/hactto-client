@@ -52,6 +52,7 @@ export interface ChatMessageAuthor {
   nickname: string | null;
   avatarUrl: string | null;
   subscriptionPlan: string | null;
+  equippedBadgeKey?: string | null;
 }
 
 export interface LottoShareMetadata {

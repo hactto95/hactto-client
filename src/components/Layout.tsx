@@ -23,9 +23,25 @@ import { trackFunnelEvent } from '../utils/funnel';
 
 const MENU_GROUPS = [
   {
+    title: '내 이번 주 로또',
+    items: [
+      { path: '/home', label: '대시보드' },
+      { path: '/portfolio', label: '이번 주 내 조합' },
+      { path: '/backtest', label: '역대 회차 백테스트' },
+      { path: '/my-report', label: '내 당첨 복기·업적' },
+    ],
+  },
+  {
+    title: '예측 시스템',
+    items: [
+      { path: '/generate', label: '예측번호 생성' },
+      { path: '/analyze', label: '예측번호 분석' },
+      { path: '/draw', label: '예측번호 추첨기' },
+    ],
+  },
+  {
     title: '당첨 결과',
     items: [
-      { path: '/home', label: '최근 당첨번호' },
       { path: '/search', label: '당첨번호 조회' },
       { path: '/locations', label: '당첨지점 조회' },
       { path: '/ball-analysis', label: '추첨 번호 분석' },
@@ -41,23 +57,14 @@ const MENU_GROUPS = [
     ],
   },
   {
-    title: '예측 시스템',
+    title: '보관함 · 게임',
     items: [
-      { path: '/generate', label: '예측번호 생성' },
-      { path: '/analyze', label: '예측번호 분석' },
-      { path: '/draw', label: '예측번호 추첨기' },
+      { path: '/history', label: '내 당첨이력' },
+      { path: '/minigame', label: '일일 로또 미니게임' },
     ],
   },
   {
-    title: '미니게임',
-    items: [{ path: '/minigame', label: '일일 로또 미니게임' }],
-  },
-  {
-    title: '보관함',
-    items: [{ path: '/history', label: '내 당첨이력' }],
-  },
-  {
-    title: '커뮤니티 및 지원',
+    title: '커뮤니티',
     items: [
       { path: '/lounge', label: '로또 토론방', isLive: true },
       { path: '/board', label: '게시판' },
