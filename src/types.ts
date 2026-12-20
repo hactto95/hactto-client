@@ -35,10 +35,33 @@ export interface LottoAnalysis {
   temperatures?: Record<number, 'HOT' | 'WARM' | 'COLD'>;
 }
 
+export interface RankPrizeInfo {
+  winCount: number | null;
+  winAmount: number | null;
+}
+
+export interface WinningNumberPrizeInfo {
+  drawDate: string | null;
+  totalSalesAmount: number | null;
+  ranks: {
+    1: RankPrizeInfo;
+    2: RankPrizeInfo;
+    3: RankPrizeInfo;
+    4: RankPrizeInfo;
+    5: RankPrizeInfo;
+  };
+  purchaseTypeCounts: {
+    auto: number | null;
+    manual: number | null;
+    semiAuto: number | null;
+  };
+}
+
 export interface WinningNumber {
   episode: number;
   numbers: number[];
   isDrawn?: boolean;
+  prizeInfo?: WinningNumberPrizeInfo | null;
   analysis?: LottoAnalysis;
 }
 

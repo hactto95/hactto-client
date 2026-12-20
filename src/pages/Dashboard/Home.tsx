@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../utils';
 import { trackFunnelEvent } from '../../utils/funnel';
-import { issueGuestTrialToken } from '../../utils/guestTrial';
 import {
   getAcKpiSummary,
   getOddEvenKpiSummary,
@@ -13,23 +11,32 @@ import {
   KPI_TONE_DOT_CLASSES,
   LOTTO_KPI_THRESHOLDS,
 } from '../../utils/lottoKpiSummary';
+import {
+  calculateAfterTaxPrize,
+  formatDrawDateYmd,
+  formatKrwCompact,
+} from '../../utils/lottoRoiCalculator';
 import { LottoBalls } from '../../components/LottoBall';
 import { LottoAnalysisCard } from '../../components/LottoAnalysisCard';
 import { HomeCommunitySection } from '../../components/HomeCommunitySection';
 import { HomeLoungeWidget } from '../../components/Lounge/HomeLoungeWidget';
 import { NextDrawCountdownBadge } from '../../components/NextDrawCountdownBadge';
+import { HomeDataInsightsSection } from '../../components/Dashboard/HomeDataInsightsSection';
+import { HomeQuickWinChecker } from '../../components/Dashboard/HomeQuickWinChecker';
 import type { WinningNumber } from '../../types';
 import { SEO } from '../../components/SEO';
 
 export function Home() {
   const { appendAuth, showAlert } = useApp();
-  const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [latestWinningNumber, setLatestWinningNumber] =
     useState<WinningNumber | null>(null);
   const [loading, setLoading] = useState(true);
   const [retryKey, setRetryKey] = useState(0);
   const [copiedNumbers, setCopiedNumbers] = useState(false);
+  const [rightPanelTab, setRightPanelTab] = useState<'prize' | 'pattern'>(
+    'prize',
+  );
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -99,6 +106,17 @@ export function Home() {
   };
 
   const analysis = latestWinningNumber?.analysis;
+  const prizeInfo = latestWinningNumber?.prizeInfo ?? null;
+  const hasPrizeSummary = Boolean(
+    prizeInfo &&
+    (prizeInfo.ranks[1].winAmount !== null ||
+      prizeInfo.totalSalesAmount !== null),
+  );
+  const effectiveRightTab = hasPrizeSummary ? rightPanelTab : 'pattern';
+  const rank1Amount = prizeInfo?.ranks[1].winAmount ?? null;
+  const rank1AfterTax =
+    rank1Amount !== null ? calculateAfterTaxPrize(rank1Amount) : null;
+  const drawDateFormatted = formatDrawDateYmd(prizeInfo?.drawDate);
   const sumSummary =
     analysis?.sum !== undefined ? getSumKpiSummary(analysis.sum) : null;
   const acSummary =
@@ -203,6 +221,7 @@ export function Home() {
                     </span>
                     <span className="text-sm font-semibold text-muted">
                       공식 추첨 결과
+                      {drawDateFormatted ? ` · ${drawDateFormatted}` : ''}
                     </span>
                   </div>
                   <NextDrawCountdownBadge />
@@ -215,6 +234,51 @@ export function Home() {
                 <div className="mt-5 flex items-center rounded-2xl border border-glass-border bg-surface/80 p-3 sm:p-5">
                   <LottoBalls numbers={latestWinningNumber.numbers} />
                 </div>
+
+                {hasPrizeSummary && prizeInfo && (
+                  <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl border border-glass-border bg-surface/60 px-3.5 py-2.5">
+                      <span className="block text-[0.7rem] font-semibold text-muted">
+                        1등 1인당 당첨금
+                      </span>
+                      <div className="mt-1 font-display text-base font-extrabold text-main tabular-nums">
+                        {formatKrwCompact(rank1Amount)}
+                      </div>
+                      <span className="mt-0.5 block text-[0.68rem] text-primary-cyan font-semibold tabular-nums">
+                        세후 예상 {formatKrwCompact(rank1AfterTax)}
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl border border-glass-border bg-surface/60 px-3.5 py-2.5">
+                      <span className="block text-[0.7rem] font-semibold text-muted">
+                        1등 당첨자 · 구매유형
+                      </span>
+                      <div className="mt-1 font-display text-base font-extrabold text-main tabular-nums">
+                        {prizeInfo.ranks[1].winCount !== null
+                          ? `${prizeInfo.ranks[1].winCount.toLocaleString('ko-KR')}명`
+                          : '미집계'}
+                      </div>
+                      <span className="mt-0.5 block text-[0.68rem] text-dim tabular-nums">
+                        {prizeInfo.purchaseTypeCounts.auto !== null ||
+                        prizeInfo.purchaseTypeCounts.manual !== null
+                          ? `자동 ${prizeInfo.purchaseTypeCounts.auto ?? '-'} · 수동 ${prizeInfo.purchaseTypeCounts.manual ?? '-'} · 반자동 ${prizeInfo.purchaseTypeCounts.semiAuto ?? '-'}`
+                          : '구매유형 미집계'}
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl border border-glass-border bg-surface/60 px-3.5 py-2.5">
+                      <span className="block text-[0.7rem] font-semibold text-muted">
+                        총 판매액
+                      </span>
+                      <div className="mt-1 font-display text-base font-extrabold text-main tabular-nums">
+                        {formatKrwCompact(prizeInfo.totalSalesAmount)}
+                      </div>
+                      <span className="mt-0.5 block text-[0.68rem] text-dim">
+                        지급청구일 기준 세법 적용
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-glass-border pt-4 text-xs text-dim">
@@ -283,170 +347,203 @@ export function Home() {
               </div>
             </div>
 
-            {/* Quick KPI Summary Bento Cards (4 cols) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:col-span-4 lg:grid-cols-1">
-              <div className="bento-card flex flex-col justify-between p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-muted whitespace-nowrap">
-                    6개 번호 총합
-                  </span>
-                  {sumSummary ? (
-                    <span
-                      className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-[0.7rem] font-bold ${KPI_TONE_BADGE_CLASSES[sumSummary.tone]}`}
-                    >
-                      {sumSummary.label}
-                    </span>
-                  ) : (
-                    <span className="shrink-0 whitespace-nowrap rounded-lg bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
-                      합계 지표
-                    </span>
-                  )}
+            {/* Quick KPI & Prize Summary Bento Column (4 cols) */}
+            <div className="flex flex-col gap-3 lg:col-span-4">
+              {hasPrizeSummary && (
+                <div
+                  className="inline-flex rounded-xl border border-glass-border bg-surface/80 p-1"
+                  role="tablist"
+                  aria-label="이번 회차 요약 지표 전환"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveRightTab === 'prize'}
+                    onClick={() => setRightPanelTab('prize')}
+                    className={`flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                      effectiveRightTab === 'prize'
+                        ? 'bg-primary-cyan text-white shadow-xs'
+                        : 'text-muted hover:text-main'
+                    }`}
+                  >
+                    1~5등 당첨금 요약
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveRightTab === 'pattern'}
+                    onClick={() => setRightPanelTab('pattern')}
+                    className={`flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                      effectiveRightTab === 'pattern'
+                        ? 'bg-primary-cyan text-white shadow-xs'
+                        : 'text-muted hover:text-main'
+                    }`}
+                  >
+                    번호 패턴 KPI
+                  </button>
                 </div>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <span className="font-display text-3xl font-extrabold text-main">
-                    {analysis?.sum ?? '-'}
-                  </span>
-                  <span className="text-xs text-dim whitespace-nowrap">
-                    (끝자리 합 {analysis?.sumLastDigits ?? '-'})
-                  </span>
-                </div>
-                {sumSummary && (
-                  <div className="mt-3">
-                    <div
-                      className="relative h-1.5 w-full rounded-full bg-surface-hover"
-                      aria-label={`총합 ${analysis?.sum}, 적정 구간 ${LOTTO_KPI_THRESHOLDS.sum.lowMax + 1}~${LOTTO_KPI_THRESHOLDS.sum.highMin - 1}`}
-                    >
-                      <div
-                        className="absolute top-0 h-full rounded-full bg-emerald-500/25"
-                        style={{
-                          left: `${sumSummary.normalStartPct}%`,
-                          width: `${sumSummary.normalWidthPct}%`,
-                        }}
-                      />
-                      <span
-                        className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card ${KPI_TONE_DOT_CLASSES[sumSummary.tone]}`}
-                        style={{ left: `${sumSummary.positionPct}%` }}
-                      />
-                    </div>
-                    <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-dim">
-                      <span>평균 {LOTTO_KPI_THRESHOLDS.sum.mean}</span>
-                      <span>
-                        적정 {LOTTO_KPI_THRESHOLDS.sum.lowMax + 1}~
-                        {LOTTO_KPI_THRESHOLDS.sum.highMin - 1}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
+              )}
 
-              <div className="bento-card flex flex-col justify-between p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-muted whitespace-nowrap">
-                    조합 복잡도 & 홀짝비
-                  </span>
-                  <span className="shrink-0 whitespace-nowrap rounded-lg bg-primary-purple/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-purple">
-                    패턴 지표
-                  </span>
-                </div>
-                <div className="mt-3 flex items-end justify-between gap-2">
-                  <div className="flex flex-col gap-1">
-                    <div>
-                      <span className="text-xs text-dim">AC값 </span>
-                      <span className="font-display text-2xl font-extrabold text-main">
-                        {analysis?.ac ?? '-'}
+              {effectiveRightTab === 'prize' && prizeInfo ? (
+                <div className="bento-card flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-main">
+                        제 {latestWinningNumber.episode}회 등수별 당첨 현황
+                      </span>
+                      <span className="rounded-lg bg-primary-cyan/10 px-2 py-0.5 text-[0.68rem] font-bold text-primary-cyan">
+                        공식 집계
                       </span>
                     </div>
-                    {acSummary && (
-                      <span
-                        className={`inline-flex w-fit whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.68rem] font-bold ${KPI_TONE_BADGE_CLASSES[acSummary.tone]}`}
-                      >
-                        {acSummary.label}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-col items-end gap-1 text-right">
-                    <div>
-                      <span className="text-xs text-dim">홀짝 </span>
-                      <span className="font-display text-lg font-bold text-primary-cyan">
-                        {analysis ? `${analysis.odd} : ${analysis.even}` : '-'}
-                      </span>
+                    <div className="mt-3 divide-y divide-glass-border">
+                      {([1, 2, 3, 4, 5] as const).map((rank) => {
+                        const info = prizeInfo.ranks[rank];
+                        return (
+                          <div
+                            key={rank}
+                            className="flex items-center justify-between py-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex h-5 w-7 items-center justify-center rounded-md bg-surface font-extrabold text-main">
+                                {rank}등
+                              </span>
+                              <span className="text-dim tabular-nums">
+                                {info.winCount !== null
+                                  ? `${info.winCount.toLocaleString('ko-KR')}명`
+                                  : '미집계'}
+                              </span>
+                            </div>
+                            <span className="font-bold text-main tabular-nums">
+                              {formatKrwCompact(info.winAmount)}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
-                    {oddEvenSummary && (
-                      <span
-                        className={`inline-flex w-fit whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.68rem] font-bold ${KPI_TONE_BADGE_CLASSES[oddEvenSummary.tone]}`}
-                      >
-                        {oddEvenSummary.label}
-                      </span>
-                    )}
+                  </div>
+                  <div className="mt-3 flex items-center justify-between border-t border-glass-border pt-3 text-[0.7rem] text-dim">
+                    <span>200만원 이하 비과세</span>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/board')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-semibold text-primary-cyan hover:underline"
+                    >
+                      수익률 글쓰기 →
+                    </button>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                  <div className="bento-card flex flex-col justify-between p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-muted whitespace-nowrap">
+                        6개 번호 총합
+                      </span>
+                      {sumSummary ? (
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-[0.7rem] font-bold ${KPI_TONE_BADGE_CLASSES[sumSummary.tone]}`}
+                        >
+                          {sumSummary.label}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 whitespace-nowrap rounded-lg bg-primary-cyan/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
+                          합계 지표
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-3 flex items-baseline gap-2">
+                      <span className="font-display text-3xl font-extrabold text-main">
+                        {analysis?.sum ?? '-'}
+                      </span>
+                      <span className="text-xs text-dim whitespace-nowrap">
+                        (끝자리 합 {analysis?.sumLastDigits ?? '-'})
+                      </span>
+                    </div>
+                    {sumSummary && (
+                      <div className="mt-3">
+                        <div
+                          className="relative h-1.5 w-full rounded-full bg-surface-hover"
+                          aria-label={`총합 ${analysis?.sum}, 적정 구간 ${LOTTO_KPI_THRESHOLDS.sum.lowMax + 1}~${LOTTO_KPI_THRESHOLDS.sum.highMin - 1}`}
+                        >
+                          <div
+                            className="absolute top-0 h-full rounded-full bg-emerald-500/25"
+                            style={{
+                              left: `${sumSummary.normalStartPct}%`,
+                              width: `${sumSummary.normalWidthPct}%`,
+                            }}
+                          />
+                          <span
+                            className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card ${KPI_TONE_DOT_CLASSES[sumSummary.tone]}`}
+                            style={{ left: `${sumSummary.positionPct}%` }}
+                          />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-dim">
+                          <span>평균 {LOTTO_KPI_THRESHOLDS.sum.mean}</span>
+                          <span>
+                            적정 {LOTTO_KPI_THRESHOLDS.sum.lowMax + 1}~
+                            {LOTTO_KPI_THRESHOLDS.sum.highMin - 1}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bento-card flex flex-col justify-between p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-muted whitespace-nowrap">
+                        조합 복잡도 & 홀짝비
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap rounded-lg bg-primary-purple/10 px-2 py-0.5 text-[0.7rem] font-bold text-primary-purple">
+                        패턴 지표
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-end justify-between gap-2">
+                      <div className="flex flex-col gap-1">
+                        <div>
+                          <span className="text-xs text-dim">AC값 </span>
+                          <span className="font-display text-2xl font-extrabold text-main">
+                            {analysis?.ac ?? '-'}
+                          </span>
+                        </div>
+                        {acSummary && (
+                          <span
+                            className={`inline-flex w-fit whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.68rem] font-bold ${KPI_TONE_BADGE_CLASSES[acSummary.tone]}`}
+                          >
+                            {acSummary.label}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-col items-end gap-1 text-right">
+                        <div>
+                          <span className="text-xs text-dim">홀짝 </span>
+                          <span className="font-display text-lg font-bold text-primary-cyan">
+                            {analysis
+                              ? `${analysis.odd} : ${analysis.even}`
+                              : '-'}
+                          </span>
+                        </div>
+                        {oddEvenSummary && (
+                          <span
+                            className={`inline-flex w-fit whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.68rem] font-bold ${KPI_TONE_BADGE_CLASSES[oddEvenSummary.tone]}`}
+                          >
+                            {oddEvenSummary.label}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Quick Action Funnel CTA Strip */}
-          <div className="bento-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-bold text-primary-cyan">
-                {isAuthenticated
-                  ? '이번 회차 준비 바로가기'
-                  : '회원가입 없이 먼저 체험해보세요'}
-              </span>
-              <p className="m-0 text-sm font-semibold text-main">
-                {isAuthenticated
-                  ? 'AI 예측번호를 생성하거나 보관함에서 지난 조합을 확인해 보세요.'
-                  : '21개 알고리즘 예측과 내 번호 패턴 분석을 지금 바로 1회 무료로 체험할 수 있습니다.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  trackFunnelEvent('home_cta_click', { target: '/generate' });
-                  if (!isAuthenticated) {
-                    const { token } = await issueGuestTrialToken('generate');
-                    navigate('/generate', {
-                      state: token ? { trialToken: token } : undefined,
-                    });
-                    return;
-                  }
-                  navigate('/generate');
-                }}
-                className="btn-submit cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap"
-              >
-                AI 번호 추천
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  trackFunnelEvent('home_cta_click', { target: '/analyze' });
-                  if (!isAuthenticated) {
-                    const { token } = await issueGuestTrialToken('analyze');
-                    navigate('/analyze', {
-                      state: token ? { trialToken: token } : undefined,
-                    });
-                    return;
-                  }
-                  navigate('/analyze');
-                }}
-                className="btn-outline cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
-              >
-                내 번호 무료 분석
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  trackFunnelEvent('home_cta_click', {
-                    target: isAuthenticated ? '/history' : '/minigame',
-                  });
-                  navigate(isAuthenticated ? '/history' : '/minigame');
-                }}
-                className="btn-outline cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
-              >
-                {isAuthenticated ? '내 보관함 보기' : '무료 HON 미니게임'}
-              </button>
-            </div>
-          </div>
+          {/* Quick Win Checker (Instant 6-number match & after-tax prize) */}
+          <HomeQuickWinChecker latestWinningNumber={latestWinningNumber} />
+
+          {/* Recent 10 Draws Trend, Purchase Ratio, Top Regions & HOT/COLD Balls */}
+          <HomeDataInsightsSection
+            latestEpisode={latestWinningNumber.episode}
+          />
 
           {/* Deep Analysis Bento Card */}
           <LottoAnalysisCard
