@@ -27,6 +27,7 @@ import { ScanChartIcon } from '../../components/Archive/ArchiveIcons';
 import type { LottoAnalysis } from '../../types';
 import { SEO } from '../../components/SEO';
 import { AdSenseBanner } from '../../components/AdSenseBanner';
+import { addPortfolioItem } from '../../services/workspaceApi';
 import {
   clearGuestTrialToken,
   getGuestTrialToken,
@@ -1257,34 +1258,85 @@ export function Generate() {
                 </p>
               </div>
 
-              <div className="px-8 pb-8 pt-0 shrink-0 flex flex-col sm:flex-row gap-2.5">
-                <button
-                  type="button"
-                  className="btn-neon btn-outline flex-1 h-[42px] flex items-center justify-center gap-1.5 text-[0.88rem] rounded-[10px] cursor-pointer"
-                  onClick={() => {
-                    const nums = generatedNumbers;
-                    setGeneratedNumbers(null);
-                    if (nums && nums.length >= 6) {
-                      navigate('/analyze', {
-                        state: {
-                          prefillGameA: nums.slice(0, 6),
-                          prefillSourceLabel:
-                            `${currentAlgoName} (불러옴)`.slice(0, 40),
-                        },
-                      });
-                    }
-                  }}
-                >
-                  <ScanChartIcon size={15} />
-                  <span>이 번호 바로 분석하기</span>
-                </button>
-                <button
-                  type="button"
-                  className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-purple to-[#7c3aed] shadow-[0_4px_15px_var(--primary-purple-glow)] text-white font-semibold text-[0.9rem] rounded-[10px] border-none cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
-                  onClick={() => setGeneratedNumbers(null)}
-                >
-                  확인
-                </button>
+              <div className="px-8 pb-8 pt-0 shrink-0 flex flex-col gap-2.5">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button
+                    type="button"
+                    className="btn-neon btn-cyan flex-1 h-[40px] flex items-center justify-center gap-1.5 text-[0.84rem] rounded-[10px] cursor-pointer"
+                    onClick={async () => {
+                      if (!generatedNumbers || generatedNumbers.length < 6)
+                        return;
+                      if (!isAuthenticated) {
+                        setGeneratedNumbers(null);
+                        showAlert(
+                          'error',
+                          '이번 주 조합에 담으려면 로그인이 필요합니다.',
+                        );
+                        navigate('/login', { state: { from: '/portfolio' } });
+                        return;
+                      }
+                      try {
+                        await addPortfolioItem({
+                          numbers: generatedNumbers.slice(0, 6),
+                          source: 'GENERATE',
+                          algorithmKey: currentAlgoName,
+                        });
+                        showAlert('success', '이번 주 내 조합에 담았습니다.');
+                      } catch (err) {
+                        showAlert('error', (err as Error).message);
+                      }
+                    }}
+                  >
+                    <span>이번 주 조합에 담기</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-neon btn-outline flex-1 h-[40px] flex items-center justify-center gap-1.5 text-[0.84rem] rounded-[10px] cursor-pointer"
+                    onClick={() => {
+                      const nums = generatedNumbers;
+                      setGeneratedNumbers(null);
+                      if (nums && nums.length >= 6) {
+                        navigate('/backtest', {
+                          state: {
+                            numbers: nums.slice(0, 6),
+                            algorithmKey: currentAlgoName,
+                          },
+                        });
+                      }
+                    }}
+                  >
+                    <span>역대 회차 백테스트</span>
+                  </button>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    className="btn-neon btn-outline flex-1 h-[42px] flex items-center justify-center gap-1.5 text-[0.88rem] rounded-[10px] cursor-pointer"
+                    onClick={() => {
+                      const nums = generatedNumbers;
+                      setGeneratedNumbers(null);
+                      if (nums && nums.length >= 6) {
+                        navigate('/analyze', {
+                          state: {
+                            prefillGameA: nums.slice(0, 6),
+                            prefillSourceLabel:
+                              `${currentAlgoName} (불러옴)`.slice(0, 40),
+                          },
+                        });
+                      }
+                    }}
+                  >
+                    <ScanChartIcon size={15} />
+                    <span>이 번호 바로 분석하기</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-purple to-[#7c3aed] shadow-[0_4px_15px_var(--primary-purple-glow)] text-white font-semibold text-[0.9rem] rounded-[10px] border-none cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
+                    onClick={() => setGeneratedNumbers(null)}
+                  >
+                    확인
+                  </button>
+                </div>
               </div>
             </div>
           </div>,

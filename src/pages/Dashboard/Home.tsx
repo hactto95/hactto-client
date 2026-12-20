@@ -23,6 +23,10 @@ import { HomeLoungeWidget } from '../../components/Lounge/HomeLoungeWidget';
 import { NextDrawCountdownBadge } from '../../components/NextDrawCountdownBadge';
 import { HomeDataInsightsSection } from '../../components/Dashboard/HomeDataInsightsSection';
 import { HomeQuickWinChecker } from '../../components/Dashboard/HomeQuickWinChecker';
+import {
+  GuestWorkspaceStrip,
+  MyWeeklyCommandCenter,
+} from '../../components/Dashboard/MyWeeklyCommandCenter';
 import type { WinningNumber } from '../../types';
 import { SEO } from '../../components/SEO';
 
@@ -161,6 +165,9 @@ export function Home() {
           </button>
         </div>
       </div>
+
+      {/* Personalized Weekly Command Center (Logged-in users only) */}
+      <MyWeeklyCommandCenter />
 
       {loading ? (
         <div
@@ -537,6 +544,9 @@ export function Home() {
             </div>
           </div>
 
+          {/* Non-blocking Workspace Teaser (Guests only, below latest winning numbers) */}
+          <GuestWorkspaceStrip />
+
           {/* Quick Win Checker (Instant 6-number match & after-tax prize) */}
           <HomeQuickWinChecker latestWinningNumber={latestWinningNumber} />
 
@@ -545,12 +555,38 @@ export function Home() {
             latestEpisode={latestWinningNumber.episode}
           />
 
-          {/* Deep Analysis Bento Card */}
-          <LottoAnalysisCard
-            numbers={latestWinningNumber.numbers}
-            analysis={latestWinningNumber.analysis}
-            title="제 1~6구 당첨 번호 심층 패턴 리포트"
-          />
+          {/* Collapsible Deep Analysis Bento Card (Native details/summary) */}
+          <details className="bento-card group p-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-bold text-main">
+              <span className="inline-flex items-center gap-2">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-primary-cyan transition-transform group-open:rotate-90"
+                  aria-hidden="true"
+                >
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+                제 1~6구 당첨 번호 심층 패턴 리포트 펼쳐보기
+              </span>
+              <span className="text-xs font-normal text-muted">
+                총합·AC값·구간·연속수 상세 분석
+              </span>
+            </summary>
+            <div className="mt-4">
+              <LottoAnalysisCard
+                numbers={latestWinningNumber.numbers}
+                analysis={latestWinningNumber.analysis}
+                title="제 1~6구 당첨 번호 심층 패턴 리포트"
+              />
+            </div>
+          </details>
         </>
       ) : (
         <div className="bento-card flex flex-col items-center justify-center gap-3 py-16 text-center text-dim">

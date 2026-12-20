@@ -11,6 +11,7 @@ import {
   parseLottoMessageTokens,
 } from '../../utils/lottoMessageParser';
 import { UltraBadgeIcon } from '../Archive/ArchiveIcons';
+import { EquippedBadgeIconOnly } from '../Workspace/BadgeEmblem';
 import {
   AiBotIcon,
   ChatBubbleIcon,
@@ -452,6 +453,9 @@ export function ChatMessageList({
                     <span className="text-xs font-bold text-main">
                       {authorName}
                     </span>
+                    <EquippedBadgeIconOnly
+                      badgeKey={msg.author?.equippedBadgeKey}
+                    />
                     <SubscriptionBadge plan={msg.author?.subscriptionPlan} />
                     <span className="text-[11px] text-dim">
                       {formatMessageTime(msg.createdAt)}
