@@ -164,13 +164,9 @@ export function Generate() {
     rawGroupedAlgorithms[groupKey].push(algo);
   });
 
-  const GROUP_ORDER = [
-    'ULTRA_PREMIUM',
-    'PREMIUM',
-    'WEIGHTS',
-    'FREQUENCY',
-    'BALANCE',
-  ];
+  const GROUP_ORDER = isAuthenticated
+    ? ['ULTRA_PREMIUM', 'PREMIUM', 'WEIGHTS', 'FREQUENCY', 'BALANCE']
+    : ['WEIGHTS', 'FREQUENCY', 'BALANCE', 'PREMIUM', 'ULTRA_PREMIUM'];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const groupedAlgorithms: Record<string, any[]> = {};
   GROUP_ORDER.forEach((key) => {
@@ -327,8 +323,14 @@ export function Generate() {
         }
         setAlgorithmTypes(types);
         if (types.length > 0) {
+          const defaultAlgo = !isAuthenticated
+            ? (types.find(
+                (a: string | { type?: string; tier?: string }) =>
+                  getAlgorithmTier(a) === 'STANDARD',
+              ) ?? types[0])
+            : types[0];
           const firstType =
-            typeof types[0] === 'object' ? types[0].type : types[0];
+            typeof defaultAlgo === 'object' ? defaultAlgo.type : defaultAlgo;
           setGeneratingAlgo(firstType);
         }
       } catch (err) {
@@ -340,7 +342,7 @@ export function Generate() {
     };
 
     fetchAlgorithmTypes();
-  }, [appendAuth, showAlert]);
+  }, [appendAuth, showAlert, isAuthenticated]);
 
   const fetchPremiumAccessStatus = async () => {
     if (!userId) return;
@@ -396,9 +398,7 @@ export function Generate() {
 
   const handleGeneratePrediction = async () => {
     const canUseGuestTrial =
-      !isAuthenticated &&
-      Boolean(guestTrialToken) &&
-      !isAnyPremiumAlgorithm(generatingAlgo);
+      !isAuthenticated && !isAnyPremiumAlgorithm(generatingAlgo);
 
     const runGenerate = async () => {
       setGenerating(true);
@@ -466,12 +466,9 @@ export function Generate() {
         setGeneratedAnalysis((result.analysis as LottoAnalysis) || null);
         setGeneratedInsight((result.insight as PremiumInsightData) || null);
         if (canUseGuestTrial) {
-          clearGuestTrialToken('generate');
-          markGuestTrialUsed('generate');
-          setGuestTrialTokenState(null);
           showAlert(
             'success',
-            '1회 무료 체험 번호가 생성되었습니다. 로그인하면 결과를 보관하고 모든 알고리즘을 이용할 수 있습니다.',
+            '무료 체험 번호가 생성되었습니다. 체험 결과는 저장되지 않으며, 저장하고 보려면 로그인해 주세요.',
           );
         } else {
           showAlert('success', '새로운 당첨 예측 번호가 생성되었습니다.');
@@ -688,24 +685,37 @@ export function Generate() {
                           const isSelected = generatingAlgo === type;
                           const isUltra = isUltraPremiumAlgorithm(algo);
                           const isPrem = isPremiumAlgorithm(algo);
-                          const algoHon = isUltra
-                            ? isSubscriber
-                              ? '구독 전용 · 무료'
-                              : '🔒 구독자 전용'
-                            : typeof algo === 'object' && algo.complexity
-                              ? `${algo.complexity} HON`
-                              : badge.text;
+                          const isLockedForGuest =
+                            !isAuthenticated && (isUltra || isPrem);
+                          const algoHon = isLockedForGuest
+                            ? '로그인 필요'
+                            : isUltra
+                              ? isSubscriber
+                                ? '구독 전용 · 무료'
+                                : '구독자 전용'
+                              : typeof algo === 'object' && algo.complexity
+                                ? `${algo.complexity} HON`
+                                : badge.text;
                           return (
                             <div
                               key={type}
-                              className={`custom-select-option ${isSelected ? 'selected' : ''} px-3.5 py-2.5 rounded-lg cursor-pointer transition-all duration-150 flex justify-between items-center text-left border-l-[3px] ${
-                                isSelected
-                                  ? isUltra
-                                    ? 'border-l-violet-400 bg-violet-400/10'
-                                    : 'border-l-yellow-400 bg-yellow-400/10'
-                                  : 'border-l-transparent bg-transparent hover:bg-surface-hover hover:border-l-glass-border-strong'
+                              aria-disabled={isLockedForGuest}
+                              title={
+                                isLockedForGuest
+                                  ? '로그인 후 PREMIUM 이상 알고리즘을 이용할 수 있습니다.'
+                                  : undefined
+                              }
+                              className={`custom-select-option ${isSelected ? 'selected' : ''} px-3.5 py-2.5 rounded-lg transition-all duration-150 flex justify-between items-center text-left border-l-[3px] ${
+                                isLockedForGuest
+                                  ? 'border-l-transparent bg-transparent opacity-50 cursor-not-allowed'
+                                  : isSelected
+                                    ? isUltra
+                                      ? 'border-l-violet-400 bg-violet-400/10 cursor-pointer'
+                                      : 'border-l-yellow-400 bg-yellow-400/10 cursor-pointer'
+                                    : 'border-l-transparent bg-transparent hover:bg-surface-hover hover:border-l-glass-border-strong cursor-pointer'
                               }`}
                               onClick={() => {
+                                if (isLockedForGuest) return;
                                 if (hasUnsavedWeights) {
                                   setUnsavedActionTarget(() => () => {
                                     setGeneratingAlgo(type);
@@ -1012,20 +1022,15 @@ export function Generate() {
                 onClick={() => {
                   if (
                     !isAuthenticated &&
-                    guestTrialToken &&
                     !isAnyPremiumAlgorithm(generatingAlgo)
                   ) {
                     setShowGenerateConfirmModal(true);
                     return;
                   }
                   const modalDetail =
-                    !isAuthenticated &&
-                    guestTrialToken &&
-                    isAnyPremiumAlgorithm(generatingAlgo)
+                    !isAuthenticated && isAnyPremiumAlgorithm(generatingAlgo)
                       ? PREMIUM_TRIAL_BLOCKED_MODAL
-                      : !isAuthenticated && isGuestTrialUsed('generate')
-                        ? TRIAL_EXHAUSTED_MODAL
-                        : undefined;
+                      : undefined;
                   requireAuthAction(() => {
                     setShowGenerateConfirmModal(true);
                   }, modalDetail);
@@ -1034,10 +1039,8 @@ export function Generate() {
               >
                 {generating
                   ? '최적 조합 연산 중...'
-                  : !isAuthenticated &&
-                      guestTrialToken &&
-                      !isAnyPremiumAlgorithm(generatingAlgo)
-                    ? '1회 무료 체험 번호 생성하기'
+                  : !isAuthenticated && !isAnyPremiumAlgorithm(generatingAlgo)
+                    ? '무료 체험 번호 생성하기'
                     : '예측번호 생성하기'}
               </button>
             )}
@@ -1065,7 +1068,7 @@ export function Generate() {
               </div>
 
               <h2 className="access-title text-[1.35rem]! mb-2! text-main font-bold">
-                예측 번호 생성
+                {!isAuthenticated ? '무료 체험 번호 생성' : '예측 번호 생성'}
               </h2>
 
               <p className="access-desc text-[0.88rem]! mb-4! leading-[1.6] text-muted">
@@ -1078,64 +1081,103 @@ export function Generate() {
                 새로운 당첨 예측 번호를 생성하시겠습니까?
               </p>
 
-              <div className="bg-surface/80 rounded-xl p-3.5 mb-6 border border-glass-border flex flex-col gap-2 text-left">
-                <div className="flex justify-between items-center text-[0.85rem]">
-                  <span className="text-muted">현재 보유 HON</span>
-                  <span className="font-semibold text-main">
-                    {totalHon.toLocaleString()} HON
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-[0.85rem]">
-                  <span className="text-muted">차감 예정 HON</span>
-                  <span className="font-bold text-primary-cyan">
-                    {isSubscriber
-                      ? isUltraSelected
-                        ? '구독자 전용 (0 HON)'
-                        : '0 HON (구독자 무료)'
-                      : `-${currentAlgoComplexity} HON`}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-[0.85rem] border-t border-glass-border/40 pt-2">
-                  <span className="text-muted">차감 후 잔여 HON</span>
-                  <span
-                    className={`font-bold ${
-                      !isSubscriber && totalHon < currentAlgoComplexity
-                        ? 'text-error'
-                        : 'text-main'
-                    }`}
-                  >
-                    {(isSubscriber
-                      ? totalHon
-                      : Math.max(0, totalHon - currentAlgoComplexity)
-                    ).toLocaleString()}{' '}
-                    HON
-                  </span>
-                </div>
-                {!isSubscriber && totalHon < currentAlgoComplexity && (
-                  <p className="text-[0.75rem] text-error font-medium mt-1 mb-0 text-center">
-                    ※ 보유 HON이 부족합니다.
+              {!isAuthenticated ? (
+                <div className="bg-surface/80 rounded-xl p-4 mb-6 border border-primary-cyan/30 text-left">
+                  <p className="m-0 text-[0.85rem] font-semibold text-main leading-[1.6]">
+                    무료 체험으로 생성된 번호는 보관함에 저장되지 않습니다.
                   </p>
-                )}
-              </div>
+                  <p className="mt-1.5 mb-0 text-[0.8rem] text-muted leading-[1.5]">
+                    생성 결과를 저장하고 회차별 당첨 여부를 계속 확인하려면
+                    로그인해 주세요.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-surface/80 rounded-xl p-3.5 mb-6 border border-glass-border flex flex-col gap-2 text-left">
+                  <div className="flex justify-between items-center text-[0.85rem]">
+                    <span className="text-muted">현재 보유 HON</span>
+                    <span className="font-semibold text-main">
+                      {totalHon.toLocaleString()} HON
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-[0.85rem]">
+                    <span className="text-muted">차감 예정 HON</span>
+                    <span className="font-bold text-primary-cyan">
+                      {isSubscriber
+                        ? isUltraSelected
+                          ? '구독자 전용 (0 HON)'
+                          : '0 HON (구독자 무료)'
+                        : `-${currentAlgoComplexity} HON`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-[0.85rem] border-t border-glass-border/40 pt-2">
+                    <span className="text-muted">차감 후 잔여 HON</span>
+                    <span
+                      className={`font-bold ${
+                        !isSubscriber && totalHon < currentAlgoComplexity
+                          ? 'text-error'
+                          : 'text-main'
+                      }`}
+                    >
+                      {(isSubscriber
+                        ? totalHon
+                        : Math.max(0, totalHon - currentAlgoComplexity)
+                      ).toLocaleString()}{' '}
+                      HON
+                    </span>
+                  </div>
+                  {!isSubscriber && totalHon < currentAlgoComplexity && (
+                    <p className="text-[0.75rem] text-error font-medium mt-1 mb-0 text-center">
+                      ※ 보유 HON이 부족합니다.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="flex gap-2.5 w-full">
-                <button
-                  type="button"
-                  className="btn-neon btn-outline flex-1 p-0! h-[42px] flex items-center justify-center m-0 rounded-lg! cursor-pointer"
-                  onClick={() => setShowGenerateConfirmModal(false)}
-                >
-                  취소
-                </button>
-                <button
-                  type="button"
-                  className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-cyan to-[#0284c7] text-white shadow-[0_4px_15px_var(--primary-cyan-glow)] font-semibold border-none rounded-lg cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
-                  onClick={() => {
-                    setShowGenerateConfirmModal(false);
-                    handleGeneratePrediction();
-                  }}
-                >
-                  생성하기
-                </button>
+                {!isAuthenticated ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-neon btn-outline flex-1 p-0! h-[42px] flex items-center justify-center m-0 rounded-lg! cursor-pointer"
+                      onClick={() => {
+                        setShowGenerateConfirmModal(false);
+                        requireAuthAction(() => undefined);
+                      }}
+                    >
+                      로그인하기
+                    </button>
+                    <button
+                      type="button"
+                      className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-cyan to-[#0284c7] text-white shadow-[0_4px_15px_var(--primary-cyan-glow)] font-semibold border-none rounded-lg cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
+                      onClick={() => {
+                        setShowGenerateConfirmModal(false);
+                        handleGeneratePrediction();
+                      }}
+                    >
+                      체험 생성하기
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-neon btn-outline flex-1 p-0! h-[42px] flex items-center justify-center m-0 rounded-lg! cursor-pointer"
+                      onClick={() => setShowGenerateConfirmModal(false)}
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-cyan to-[#0284c7] text-white shadow-[0_4px_15px_var(--primary-cyan-glow)] font-semibold border-none rounded-lg cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
+                      onClick={() => {
+                        setShowGenerateConfirmModal(false);
+                        handleGeneratePrediction();
+                      }}
+                    >
+                      생성하기
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>,

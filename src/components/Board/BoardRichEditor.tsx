@@ -13,6 +13,17 @@ import {
 import Placeholder from '@tiptap/extension-placeholder';
 import './boardEditorTokens.css';
 import BoardEmojiPicker from './BoardEmojiPicker';
+import BoardLottoSlipModal from './BoardLottoSlipModal';
+import BoardFormulaModal from './BoardFormulaModal';
+import {
+  FormulaCardNode,
+  FormulaInlineNode,
+  LottoSlipNode,
+  RoiSummaryNode,
+  type FormulaPayload,
+  type LottoSlipPayload,
+  type RoiSummaryPayload,
+} from './boardWidgetNodes';
 import type {
   BoardBgColor,
   BoardTextAlign,
@@ -237,6 +248,49 @@ function normalizeLinkUrl(raw: string): string | null {
   return `https://${trimmed}`;
 }
 
+function LottoSlipIcon() {
+  return (
+    <svg
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="8" cy="10" r="1.4" />
+      <circle cx="12" cy="10" r="1.4" />
+      <circle cx="16" cy="10" r="1.4" />
+      <circle cx="8" cy="14.5" r="1.4" />
+      <circle cx="12" cy="14.5" r="1.4" />
+      <circle cx="16" cy="14.5" r="1.4" />
+    </svg>
+  );
+}
+
+function FormulaFxIcon() {
+  return (
+    <svg
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 4.5A2.5 2.5 0 0 0 6.5 7v11" />
+      <path d="M4 11h5" />
+      <path d="M13 11l6 7" />
+      <path d="M19 11l-6 7" />
+    </svg>
+  );
+}
+
 function ImageIcon() {
   return (
     <svg
@@ -309,6 +363,18 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
   const [linkInput, setLinkInput] = useState('');
   const [linkError, setLinkError] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [lottoModalState, setLottoModalState] = useState<{
+    open: boolean;
+    editPos?: number;
+    initial?: LottoSlipPayload | null;
+  }>({ open: false });
+  const [formulaModalState, setFormulaModalState] = useState<{
+    open: boolean;
+    editPos?: number;
+    initialTab?: 'math' | 'roi';
+    initialFormula?: FormulaPayload | null;
+    initialRoi?: RoiSummaryPayload | null;
+  }>({ open: false });
   const [, setSelectionTick] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -380,6 +446,10 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
       TableRow,
       TableHeader,
       TableCell,
+      LottoSlipNode,
+      FormulaInlineNode,
+      FormulaCardNode,
+      RoiSummaryNode,
       Placeholder.configure({
         placeholder,
       }),
@@ -388,6 +458,42 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
       attributes: {
         class:
           'board-rich-content min-h-[240px] sm:min-h-[300px] px-4 py-3.5 text-base sm:text-[1.05rem] text-main focus:outline-none',
+      },
+      handleClickOn: (_view, _pos, node, nodePos) => {
+        if (node.type.name === 'lottoSlip') {
+          setLottoModalState({
+            open: true,
+            editPos: nodePos,
+            initial: (node.attrs.payload as LottoSlipPayload | null) ?? null,
+          });
+          return true;
+        }
+        if (
+          node.type.name === 'formulaInline' ||
+          node.type.name === 'formulaCard'
+        ) {
+          setFormulaModalState({
+            open: true,
+            editPos: nodePos,
+            initialTab: 'math',
+            initialFormula:
+              (node.attrs.payload as FormulaPayload | null) ?? null,
+            initialRoi: null,
+          });
+          return true;
+        }
+        if (node.type.name === 'roiSummary') {
+          setFormulaModalState({
+            open: true,
+            editPos: nodePos,
+            initialTab: 'roi',
+            initialFormula: null,
+            initialRoi:
+              (node.attrs.payload as RoiSummaryPayload | null) ?? null,
+          });
+          return true;
+        }
+        return false;
       },
       transformPastedHTML: stripPastedStyles,
       handlePaste: (_view, event) => {
@@ -519,6 +625,48 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
     setLinkError('');
     setActivePopover(null);
     if (closeSheet) setShowMobileSheet(false);
+  };
+
+  const replaceOrInsertNode = (
+    nodeType: 'lottoSlip' | 'formulaInline' | 'formulaCard' | 'roiSummary',
+    payload: LottoSlipPayload | FormulaPayload | RoiSummaryPayload,
+    editPos?: number,
+  ) => {
+    if (!editor) return;
+    if (typeof editPos === 'number') {
+      editor
+        .chain()
+        .focus()
+        .command(({ tr, state }) => {
+          const existing = state.doc.nodeAt(editPos);
+          if (!existing) return false;
+          const schemaNode = state.schema.nodes[nodeType]?.create({ payload });
+          if (!schemaNode) return false;
+          tr.replaceWith(editPos, editPos + existing.nodeSize, schemaNode);
+          return true;
+        })
+        .run();
+      return;
+    }
+    editor
+      .chain()
+      .focus()
+      .insertContent({ type: nodeType, attrs: { payload } })
+      .run();
+  };
+
+  const deleteNodeAtPos = (editPos?: number) => {
+    if (!editor || typeof editPos !== 'number') return;
+    editor
+      .chain()
+      .focus()
+      .command(({ tr, state }) => {
+        const existing = state.doc.nodeAt(editPos);
+        if (!existing) return false;
+        tr.delete(editPos, editPos + existing.nodeSize);
+        return true;
+      })
+      .run();
   };
 
   if (!editor || editor.isDestroyed || !editor.schema) {
@@ -863,6 +1011,46 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
               )}
             </div>
 
+            <span
+              className="mx-0.5 h-5 w-px bg-glass-border-strong"
+              aria-hidden="true"
+            />
+
+            {/* Lotto Slip Widget */}
+            <button
+              type="button"
+              onClick={() => {
+                setActivePopover(null);
+                setLottoModalState({ open: true, initial: null });
+              }}
+              title="로또 용지 번호 첨부"
+              aria-label="로또 용지 번호 첨부"
+              className={`${btnBase} ${btnIdle}`}
+            >
+              <LottoSlipIcon />
+              <span className="text-xs">로또 용지</span>
+            </button>
+
+            {/* Formula / ROI Calculator Widget */}
+            <button
+              type="button"
+              onClick={() => {
+                setActivePopover(null);
+                setFormulaModalState({
+                  open: true,
+                  initialTab: 'roi',
+                  initialFormula: null,
+                  initialRoi: null,
+                });
+              }}
+              title="함수 · 수익률 계산기 (fx)"
+              aria-label="함수 및 수익률 계산기"
+              className={`${btnBase} ${btnIdle}`}
+            >
+              <FormulaFxIcon />
+              <span className="text-xs">함수·ROI</span>
+            </button>
+
             {/* Expand More Formatting */}
             <button
               type="button"
@@ -1111,6 +1299,31 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
             <span className="text-xs">
               {uploadingImage ? '업로드' : '사진'}
             </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLottoModalState({ open: true, initial: null })}
+            aria-label="로또 용지 첨부"
+            className={`${btnBase} px-2.5 ${btnIdle}`}
+          >
+            <LottoSlipIcon />
+            <span className="text-xs">용지</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setFormulaModalState({
+                open: true,
+                initialTab: 'roi',
+                initialFormula: null,
+                initialRoi: null,
+              })
+            }
+            aria-label="함수 및 수익률 계산기"
+            className={`${btnBase} px-2.5 ${btnIdle}`}
+          >
+            <FormulaFxIcon />
+            <span className="text-xs">fx</span>
           </button>
           <button
             type="button"
@@ -1480,6 +1693,60 @@ const BoardRichEditor: React.FC<BoardRichEditorProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ==================== LOTTO SLIP MODAL ==================== */}
+      {lottoModalState.open && (
+        <BoardLottoSlipModal
+          initialPayload={lottoModalState.initial}
+          onSubmit={(payload) => {
+            replaceOrInsertNode('lottoSlip', payload, lottoModalState.editPos);
+            setLottoModalState({ open: false });
+          }}
+          onDelete={
+            typeof lottoModalState.editPos === 'number'
+              ? () => {
+                  deleteNodeAtPos(lottoModalState.editPos);
+                  setLottoModalState({ open: false });
+                }
+              : undefined
+          }
+          onClose={() => setLottoModalState({ open: false })}
+        />
+      )}
+
+      {/* ==================== FORMULA / ROI MODAL ==================== */}
+      {formulaModalState.open && (
+        <BoardFormulaModal
+          initialTab={formulaModalState.initialTab}
+          initialFormula={formulaModalState.initialFormula}
+          initialRoi={formulaModalState.initialRoi}
+          onSubmitFormula={(payload) => {
+            replaceOrInsertNode(
+              payload.display === 'inline' ? 'formulaInline' : 'formulaCard',
+              payload,
+              formulaModalState.editPos,
+            );
+            setFormulaModalState({ open: false });
+          }}
+          onSubmitRoi={(payload) => {
+            replaceOrInsertNode(
+              'roiSummary',
+              payload,
+              formulaModalState.editPos,
+            );
+            setFormulaModalState({ open: false });
+          }}
+          onDelete={
+            typeof formulaModalState.editPos === 'number'
+              ? () => {
+                  deleteNodeAtPos(formulaModalState.editPos);
+                  setFormulaModalState({ open: false });
+                }
+              : undefined
+          }
+          onClose={() => setFormulaModalState({ open: false })}
+        />
       )}
     </div>
   );
