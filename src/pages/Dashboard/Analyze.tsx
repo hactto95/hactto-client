@@ -7,11 +7,9 @@ import { API_BASE_URL } from '../../utils';
 import {
   clearGuestTrialToken,
   getGuestTrialToken,
-  isGuestTrialUsed,
   markGuestTrialUsed,
   PREMIUM_TRIAL_BLOCKED_MODAL,
   setGuestTrialToken,
-  TRIAL_EXHAUSTED_MODAL,
 } from '../../utils/guestTrial';
 import { PersonalAnalysisCard } from '../../components/PersonalAnalysisCard';
 import { PremiumBadge } from '../../components/PremiumBadge';
@@ -492,16 +490,19 @@ export function Analyze() {
       next[target] = aliasLabel;
       return next;
     });
+    const effectiveTier: GameAnalysisTier = isAuthenticated
+      ? sourceTier
+      : 'NORMAL';
     setGameTiers((prev) => {
       const next = [...prev];
-      next[target] = sourceTier;
+      next[target] = effectiveTier;
       return next;
     });
     setActiveMobileGameIdx(target);
     const tierNote =
-      sourceTier === 'ULTRA_PREMIUM'
+      effectiveTier === 'ULTRA_PREMIUM'
         ? ' (U · PREMIUM 초고도화 분석 자동 적용)'
-        : sourceTier === 'PREMIUM'
+        : effectiveTier === 'PREMIUM'
           ? ' (PREMIUM 심층 분석 자동 적용)'
           : '';
     showAlert(
@@ -553,6 +554,7 @@ export function Analyze() {
     gameIndex: number,
     nextTier: GameAnalysisTier,
   ) => {
+    if (!isAuthenticated && nextTier !== 'NORMAL') return;
     if (slotMeta[gameIndex]?.status === 'ULTRA_PREMIUM_DONE_BLOCKED') return;
     setGameTiers((prev) => {
       const next = [...prev];
@@ -592,7 +594,7 @@ export function Analyze() {
       );
       return;
     }
-    if (!isAuthenticated && guestTrialToken) {
+    if (!isAuthenticated) {
       if (
         completedEntries.some(
           (entry) => entry.isPremium || entry.isUltraPremium,
@@ -604,10 +606,6 @@ export function Analyze() {
       setShowConfirmModal(true);
       return;
     }
-    const modalDetail =
-      !isAuthenticated && isGuestTrialUsed('analyze')
-        ? TRIAL_EXHAUSTED_MODAL
-        : undefined;
     requireAuthAction(() => {
       // Fail-fast subscription check BEFORE submitting any game (prevents partial HON deduction)
       if (ultraEntries.length > 0 && !isSubscriber) {
@@ -621,7 +619,7 @@ export function Analyze() {
       }
       refreshPremiumAccess();
       setShowConfirmModal(true);
-    }, modalDetail);
+    });
   };
 
   const handlePerformAnalysis = async () => {
@@ -633,10 +631,8 @@ export function Analyze() {
     const results: AnalyzedEntry[] = [];
     const analyzedIndices = new Set<number>();
 
-    const useGuestTrial = !isAuthenticated && Boolean(guestTrialToken);
-    const targetEntries = useGuestTrial
-      ? completedEntries.slice(0, 1)
-      : completedEntries;
+    const useGuestTrial = !isAuthenticated;
+    const targetEntries = completedEntries;
 
     try {
       for (const entry of targetEntries) {
@@ -704,9 +700,6 @@ export function Analyze() {
         analyzedIndices.add(entry.idx);
 
         if (useGuestTrial) {
-          clearGuestTrialToken('analyze');
-          markGuestTrialUsed('analyze');
-          setGuestTrialTokenState(null);
           results.push({
             id: 0,
             episode: payload.episode,
@@ -716,10 +709,6 @@ export function Analyze() {
             isUltraPremium: false,
             originalIndex: entry.idx,
           });
-          showAlert(
-            'success',
-            '1회 무료 체험 분석이 완료되었습니다. 로그인하면 결과를 보관하고 무제한으로 분석할 수 있습니다.',
-          );
         } else if (entry.isUltraPremium) {
           results.push({
             id: payload.id,
@@ -1147,9 +1136,16 @@ export function Analyze() {
 
                   {/* 3-Tier Mode Switcher */}
                   <div className="flex flex-col gap-1">
-                    <span className="text-[0.66rem] md:text-[0.6rem] font-extrabold text-slate-600">
-                      분석 등급
-                    </span>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[0.66rem] md:text-[0.6rem] font-extrabold text-slate-600">
+                        분석 등급
+                      </span>
+                      {!isAuthenticated && (
+                        <span className="text-[0.58rem] font-semibold text-slate-400">
+                          PRO 이상 로그인 필요
+                        </span>
+                      )}
+                    </div>
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
@@ -1159,8 +1155,11 @@ export function Analyze() {
                         ] as const
                       ).map((opt) => {
                         const active = currentTier === opt.id;
+                        const lockedForGuest =
+                          !isAuthenticated && opt.id !== 'NORMAL';
                         const disabledOpt =
                           analyzing ||
+                          lockedForGuest ||
                           isUltraDoneBlocked ||
                           (isPremiumDoneBlocked && opt.id === 'NORMAL');
                         return (
@@ -1168,6 +1167,11 @@ export function Analyze() {
                             key={opt.id}
                             type="button"
                             disabled={disabledOpt}
+                            title={
+                              lockedForGuest
+                                ? '로그인 후 PREMIUM 이상 분석을 이용할 수 있습니다.'
+                                : undefined
+                            }
                             onClick={() =>
                               handleSetTierForGame(gameIndex, opt.id)
                             }
@@ -1235,9 +1239,11 @@ export function Analyze() {
             {analyzing
               ? '번호 정밀 분석 중...'
               : completedEntries.length > 0 && blockedEntries.length === 0
-                ? `선택 번호 분석하기 (${completedEntries.length}게임 · ${
-                    isSubscriber ? '구독 무료' : `${requiredHon} HON`
-                  })`
+                ? !isAuthenticated
+                  ? `선택 번호 무료 체험 분석하기 (${completedEntries.length}게임)`
+                  : `선택 번호 분석하기 (${completedEntries.length}게임 · ${
+                      isSubscriber ? '구독 무료' : `${requiredHon} HON`
+                    })`
                 : '선택 번호 분석하기'}
           </button>
         </div>
@@ -1249,98 +1255,139 @@ export function Analyze() {
           <div className="admin-modal-overlay z-[1100]!">
             <div className="glass-card admin-modal-content max-w-[440px]! text-center overflow-hidden">
               <h3 className="m-0 text-lg font-bold text-main mb-2">
-                예측번호 분석 확인
+                {!isAuthenticated
+                  ? '무료 체험 번호 분석'
+                  : '예측번호 분석 확인'}
               </h3>
-              <p className="m-0 text-xs sm:text-sm text-muted mb-4">
-                분석이 완료되면 결과가 보관함에 자동으로 저장됩니다.
-              </p>
+              {!isAuthenticated ? (
+                <>
+                  <p className="m-0 text-xs sm:text-sm text-muted mb-4">
+                    선택하신 {completedEntries.length}개 게임의 번호 패턴을
+                    무료로 분석합니다.
+                  </p>
+                  <div className="rounded-2xl bg-surface border border-primary-cyan/30 p-4 text-left mb-4">
+                    <p className="m-0 text-xs sm:text-sm font-semibold text-main leading-[1.6]">
+                      무료 체험으로 분석한 결과는 보관함에 저장되지 않습니다.
+                    </p>
+                    <p className="mt-1.5 mb-0 text-xs text-muted leading-[1.5]">
+                      분석 결과를 저장하고 회차별 당첨 여부를 계속 확인하려면
+                      로그인해 주세요.
+                    </p>
+                  </div>
+                  <div className="flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowConfirmModal(false);
+                        requireAuthAction(() => undefined);
+                      }}
+                      className="btn-neon btn-outline flex-1 py-2.5 text-sm cursor-pointer"
+                    >
+                      로그인하기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePerformAnalysis}
+                      className="btn-neon btn-cyan flex-1 py-2.5 text-sm cursor-pointer"
+                    >
+                      체험 분석 시작
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="m-0 text-xs sm:text-sm text-muted mb-4">
+                    분석이 완료되면 결과가 보관함에 자동으로 저장됩니다.
+                  </p>
 
-              <div className="rounded-2xl bg-surface border border-glass-border p-4 text-left flex flex-col gap-2 text-xs sm:text-sm mb-4">
-                {basicNewEntries.length > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-muted">
-                      기본 분석 ({basicNewEntries.length}게임)
-                    </span>
-                    <span className="font-bold text-main tabular-nums">
-                      {isSubscriber
-                        ? '0 HON'
-                        : `${basicNewEntries.length * NORMAL_HON_COST} HON`}
-                    </span>
-                  </div>
-                )}
-                {premiumNewEntries.length > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-amber-500 font-semibold">
-                      PREMIUM 신규 분석 ({premiumNewEntries.length}게임)
-                    </span>
-                    <span className="font-bold text-amber-500 tabular-nums">
-                      {isSubscriber
-                        ? '0 HON'
-                        : `${premiumNewEntries.length * slipAnalysisHonCost} HON`}
-                    </span>
-                  </div>
-                )}
-                {premiumUpgradeEntries.length > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-amber-500 font-semibold">
-                      PREMIUM 업그레이드 ({premiumUpgradeEntries.length}게임 ×{' '}
-                      {PREMIUM_UPGRADE_HON_COST} HON)
-                    </span>
-                    <span className="font-bold text-amber-500 tabular-nums">
-                      {isSubscriber
-                        ? '0 HON'
-                        : `${premiumUpgradeEntries.length * PREMIUM_UPGRADE_HON_COST} HON`}
-                    </span>
-                  </div>
-                )}
-                {ultraEntries.length > 0 && (
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold text-main inline-flex items-center gap-1.5">
-                      <span className="ultra-premium-badge px-1.5 py-0.5 rounded-full text-[0.62rem]">
-                        U · PREMIUM
+                  <div className="rounded-2xl bg-surface border border-glass-border p-4 text-left flex flex-col gap-2 text-xs sm:text-sm mb-4">
+                    {basicNewEntries.length > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-muted">
+                          기본 분석 ({basicNewEntries.length}게임)
+                        </span>
+                        <span className="font-bold text-main tabular-nums">
+                          {isSubscriber
+                            ? '0 HON'
+                            : `${basicNewEntries.length * NORMAL_HON_COST} HON`}
+                        </span>
+                      </div>
+                    )}
+                    {premiumNewEntries.length > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-amber-500 font-semibold">
+                          PREMIUM 신규 분석 ({premiumNewEntries.length}게임)
+                        </span>
+                        <span className="font-bold text-amber-500 tabular-nums">
+                          {isSubscriber
+                            ? '0 HON'
+                            : `${premiumNewEntries.length * slipAnalysisHonCost} HON`}
+                        </span>
+                      </div>
+                    )}
+                    {premiumUpgradeEntries.length > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-amber-500 font-semibold">
+                          PREMIUM 업그레이드 ({premiumUpgradeEntries.length}게임
+                          × {PREMIUM_UPGRADE_HON_COST} HON)
+                        </span>
+                        <span className="font-bold text-amber-500 tabular-nums">
+                          {isSubscriber
+                            ? '0 HON'
+                            : `${premiumUpgradeEntries.length * PREMIUM_UPGRADE_HON_COST} HON`}
+                        </span>
+                      </div>
+                    )}
+                    {ultraEntries.length > 0 && (
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-main inline-flex items-center gap-1.5">
+                          <span className="ultra-premium-badge px-1.5 py-0.5 rounded-full text-[0.62rem]">
+                            U · PREMIUM
+                          </span>
+                          <span>초고도화 분석 ({ultraEntries.length}게임)</span>
+                        </span>
+                        <span className="font-bold text-primary-cyan tabular-nums">
+                          0 HON (구독자 전용)
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="border-t border-glass-border my-1" />
+
+                    <div className="flex justify-between">
+                      <span className="text-muted">현재 보유 HON</span>
+                      <span className="font-bold text-main tabular-nums">
+                        {totalHon} HON
                       </span>
-                      <span>초고도화 분석 ({ultraEntries.length}게임)</span>
-                    </span>
-                    <span className="font-bold text-primary-cyan tabular-nums">
-                      0 HON (구독자 전용)
-                    </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">차감 예정 HON</span>
+                      <span className="font-extrabold text-primary-cyan tabular-nums">
+                        {isSubscriber
+                          ? '0 HON (구독자 무료)'
+                          : `${requiredHon} HON`}
+                      </span>
+                    </div>
                   </div>
-                )}
 
-                <div className="border-t border-glass-border my-1" />
-
-                <div className="flex justify-between">
-                  <span className="text-muted">현재 보유 HON</span>
-                  <span className="font-bold text-main tabular-nums">
-                    {totalHon} HON
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted">차감 예정 HON</span>
-                  <span className="font-extrabold text-primary-cyan tabular-nums">
-                    {isSubscriber
-                      ? '0 HON (구독자 무료)'
-                      : `${requiredHon} HON`}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmModal(false)}
-                  className="btn-neon btn-outline flex-1 py-2.5 text-sm cursor-pointer"
-                >
-                  취소
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePerformAnalysis}
-                  className="btn-neon btn-cyan flex-1 py-2.5 text-sm cursor-pointer"
-                >
-                  분석 시작
-                </button>
-              </div>
+                  <div className="flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmModal(false)}
+                      className="btn-neon btn-outline flex-1 py-2.5 text-sm cursor-pointer"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePerformAnalysis}
+                      className="btn-neon btn-cyan flex-1 py-2.5 text-sm cursor-pointer"
+                    >
+                      분석 시작
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>,
           document.body,
@@ -1362,11 +1409,14 @@ export function Analyze() {
                   <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/12 border border-success/30 text-success text-xs font-bold">
                     <CheckIcon size={13} />
                     <span>
-                      {analyzedResults[currentAnalysisIndex]?.upgraded
-                        ? analyzedResults[currentAnalysisIndex]?.isUltraPremium
-                          ? 'U · PREMIUM 업그레이드 자동 저장됨'
-                          : 'PREMIUM 업그레이드 자동 저장됨'
-                        : '보관함에 자동 저장됨'}
+                      {!isAuthenticated
+                        ? '체험 결과는 저장되지 않습니다 · 저장하려면 로그인'
+                        : analyzedResults[currentAnalysisIndex]?.upgraded
+                          ? analyzedResults[currentAnalysisIndex]
+                              ?.isUltraPremium
+                            ? 'U · PREMIUM 업그레이드 자동 저장됨'
+                            : 'PREMIUM 업그레이드 자동 저장됨'
+                          : '보관함에 자동 저장됨'}
                     </span>
                   </span>
                   {analyzedResults[currentAnalysisIndex]?.isUltraPremium ? (
