@@ -33,6 +33,7 @@ import {
   HistoryClockIcon,
 } from '../../components/Archive/ArchiveIcons';
 import { fetchArchive } from '../../services/archiveApi';
+import { addPortfolioItem } from '../../services/workspaceApi';
 import { SEO } from '../../components/SEO';
 import { LottoScanModal } from '../../components/LottoScanModal';
 import {
@@ -1505,25 +1506,82 @@ export function Analyze() {
               })()}
 
               {/* Footer Actions */}
-              <div className="mt-5 pt-4 border-t border-glass-border flex flex-col sm:flex-row gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleCloseResultsModal();
-                    navigate('/history');
-                  }}
-                  className="btn-neon btn-outline flex-1 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
-                >
-                  <ArchiveBoxIcon size={15} />
-                  <span>보관함으로 이동</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCloseResultsModal}
-                  className="btn-neon btn-cyan flex-1 py-2.5 text-xs sm:text-sm font-bold cursor-pointer"
-                >
-                  확인
-                </button>
+              <div className="mt-5 pt-4 border-t border-glass-border flex flex-col gap-2.5">
+                {(() => {
+                  const activeRes =
+                    analyzedResults[currentAnalysisIndex] || analyzedResults[0];
+                  if (!activeRes?.numbers || activeRes.numbers.length < 6) {
+                    return null;
+                  }
+                  return (
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!isAuthenticated) {
+                            handleCloseResultsModal();
+                            showAlert(
+                              'error',
+                              '이번 주 조합에 담으려면 로그인이 필요합니다.',
+                            );
+                            navigate('/login', {
+                              state: { from: '/portfolio' },
+                            });
+                            return;
+                          }
+                          try {
+                            await addPortfolioItem({
+                              numbers: activeRes.numbers.slice(0, 6),
+                              source: 'ANALYZE',
+                            });
+                            showAlert(
+                              'success',
+                              '이번 주 내 조합에 담았습니다.',
+                            );
+                          } catch (err) {
+                            showAlert('error', (err as Error).message);
+                          }
+                        }}
+                        className="btn-neon btn-cyan flex-1 py-2 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      >
+                        <span>이번 주 조합에 담기</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nums = activeRes.numbers.slice(0, 6);
+                          handleCloseResultsModal();
+                          navigate('/backtest', {
+                            state: { numbers: nums },
+                          });
+                        }}
+                        className="btn-neon btn-outline flex-1 py-2 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      >
+                        <span>역대 회차 백테스트</span>
+                      </button>
+                    </div>
+                  );
+                })()}
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCloseResultsModal();
+                      navigate('/history');
+                    }}
+                    className="btn-neon btn-outline flex-1 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  >
+                    <ArchiveBoxIcon size={15} />
+                    <span>보관함으로 이동</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCloseResultsModal}
+                    className="btn-neon btn-cyan flex-1 py-2.5 text-xs sm:text-sm font-bold cursor-pointer"
+                  >
+                    확인
+                  </button>
+                </div>
               </div>
             </div>
           </div>,

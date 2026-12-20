@@ -33,6 +33,7 @@ import type {
   UserChatSanction,
 } from '../../types/chatLounge';
 import { API_BASE_URL } from '../../utils';
+import { EQUIPPED_BADGE_CHANGED_EVENT } from '../../services/workspaceApi';
 
 interface SocketAckBase {
   ok: boolean;
@@ -61,6 +62,35 @@ export function Lounge() {
 
   // Messages
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+
+  // Live sync equipped achievement badge on own messages when changed in Profile modal
+  useEffect(() => {
+    const myId = user?.id;
+    if (!myId) return;
+    const handleBadgeChange = (event: Event) => {
+      const custom = event as CustomEvent<string | null>;
+      const nextBadgeKey = custom.detail ?? null;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.userId === myId && m.author
+            ? {
+                ...m,
+                author: {
+                  ...m.author,
+                  equippedBadgeKey: nextBadgeKey,
+                },
+              }
+            : m,
+        ),
+      );
+    };
+    window.addEventListener(EQUIPPED_BADGE_CHANGED_EVENT, handleBadgeChange);
+    return () =>
+      window.removeEventListener(
+        EQUIPPED_BADGE_CHANGED_EVENT,
+        handleBadgeChange,
+      );
+  }, [user?.id]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
