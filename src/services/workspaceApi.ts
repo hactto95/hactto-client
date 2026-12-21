@@ -1,7 +1,7 @@
 import { authFetch } from '../context/AuthContext';
 import { API_BASE_URL } from '../utils';
 
-export type AchievementCategory = 'WEEKLY' | 'EXPLORE' | 'RECAP';
+export type AchievementCategory = 'WEEKLY' | 'EXPLORE' | 'RECAP' | 'MINIGAME';
 export type AchievementTier = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM';
 export type AchievementCurrentTier = 'LOCKED' | AchievementTier;
 
@@ -58,6 +58,7 @@ export interface PortfolioItem {
   source: string;
   algorithmKey: string | null;
   isPurchased: boolean;
+  sortOrder?: number;
   memo: string | null;
   matchedRank: number | null;
   matchedCount: number | null;
@@ -269,6 +270,25 @@ export async function updatePortfolioItem(
   });
   const data = await parseApiResponse<{
     item: PortfolioItem;
+    newlyUnlockedAchievements: AchievementDefinition[];
+  }>(res);
+  dispatchAchievementsUnlocked(data.newlyUnlockedAchievements);
+  return data;
+}
+
+export async function reorderPortfolioItems(
+  items: Array<{ id: number; isPurchased: boolean; sortOrder: number }>,
+): Promise<{
+  updatedCount: number;
+  newlyUnlockedAchievements: AchievementDefinition[];
+}> {
+  const res = await authFetch(`${API_BASE_URL}/workspace/portfolio/reorder`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+  const data = await parseApiResponse<{
+    updatedCount: number;
     newlyUnlockedAchievements: AchievementDefinition[];
   }>(res);
   dispatchAchievementsUnlocked(data.newlyUnlockedAchievements);

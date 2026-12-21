@@ -1258,11 +1258,11 @@ export function Generate() {
                 </p>
               </div>
 
-              <div className="px-8 pb-8 pt-0 shrink-0 flex flex-col gap-2.5">
-                <div className="flex flex-col sm:flex-row gap-2">
+              <div className="border-t border-glass-border/80 bg-card/95 px-5 sm:px-8 py-4 shrink-0 flex flex-col gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
-                    className="btn-neon btn-cyan flex-1 h-[40px] flex items-center justify-center gap-1.5 text-[0.84rem] rounded-[10px] cursor-pointer"
+                    className="h-10 rounded-xl border border-primary-cyan/40 bg-primary-cyan/10 hover:bg-primary-cyan/18 text-primary-cyan font-bold text-xs sm:text-[0.82rem] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     onClick={async () => {
                       if (!generatedNumbers || generatedNumbers.length < 6)
                         return;
@@ -1270,9 +1270,9 @@ export function Generate() {
                         setGeneratedNumbers(null);
                         showAlert(
                           'error',
-                          '이번 주 조합에 담으려면 로그인이 필요합니다.',
+                          '가계부에 조합을 담으려면 로그인이 필요합니다.',
                         );
-                        navigate('/login', { state: { from: '/portfolio' } });
+                        navigate('/login', { state: { from: '/ledger' } });
                         return;
                       }
                       try {
@@ -1281,17 +1281,33 @@ export function Generate() {
                           source: 'GENERATE',
                           algorithmKey: currentAlgoName,
                         });
-                        showAlert('success', '이번 주 내 조합에 담았습니다.');
+                        showAlert(
+                          'success',
+                          '로또 가계부에 조합을 담았습니다.',
+                        );
                       } catch (err) {
                         showAlert('error', (err as Error).message);
                       }
                     }}
                   >
-                    <span>이번 주 조합에 담기</span>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+                    </svg>
+                    <span>가계부에 담기</span>
                   </button>
                   <button
                     type="button"
-                    className="btn-neon btn-outline flex-1 h-[40px] flex items-center justify-center gap-1.5 text-[0.84rem] rounded-[10px] cursor-pointer"
+                    className="h-10 rounded-xl border border-glass-border bg-surface hover:border-primary-cyan/45 hover:bg-surface-hover text-main font-bold text-xs sm:text-[0.82rem] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     onClick={() => {
                       const nums = generatedNumbers;
                       setGeneratedNumbers(null);
@@ -1305,13 +1321,26 @@ export function Generate() {
                       }
                     }}
                   >
-                    <span>역대 회차 백테스트</span>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M12 7v5l3 2" />
+                    </svg>
+                    <span>역대 백테스트</span>
                   </button>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2.5">
                   <button
                     type="button"
-                    className="btn-neon btn-outline flex-1 h-[42px] flex items-center justify-center gap-1.5 text-[0.88rem] rounded-[10px] cursor-pointer"
+                    className="h-10 rounded-xl border border-glass-border bg-surface hover:border-primary-cyan/45 hover:bg-surface-hover text-main font-bold text-xs sm:text-[0.82rem] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     onClick={() => {
                       const nums = generatedNumbers;
                       setGeneratedNumbers(null);
@@ -1326,17 +1355,17 @@ export function Generate() {
                       }
                     }}
                   >
-                    <ScanChartIcon size={15} />
-                    <span>이 번호 바로 분석하기</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="flex-1 h-[42px] flex items-center justify-center bg-linear-to-br from-primary-purple to-[#7c3aed] shadow-[0_4px_15px_var(--primary-purple-glow)] text-white font-semibold text-[0.9rem] rounded-[10px] border-none cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
-                    onClick={() => setGeneratedNumbers(null)}
-                  >
-                    확인
+                    <ScanChartIcon size={14} />
+                    <span>바로 분석하기</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  className="w-full h-11 flex items-center justify-center bg-linear-to-br from-primary-purple to-[#7c3aed] shadow-[0_4px_15px_var(--primary-purple-glow)] text-white font-bold text-[0.9rem] rounded-xl border-none cursor-pointer transition-all duration-200 hover:brightness-105"
+                  onClick={() => setGeneratedNumbers(null)}
+                >
+                  확인
+                </button>
               </div>
             </div>
           </div>,

@@ -922,7 +922,7 @@ export function History() {
             onClick={() => setShowScanModal(true)}
             className="btn-submit inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap"
           >
-            <span>QR 스캔</span>
+            <span>용지 스캔</span>
           </button>
           <button
             type="button"

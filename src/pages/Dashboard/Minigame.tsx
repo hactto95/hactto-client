@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth, authFetch } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../utils';
+import { dispatchAchievementsUnlocked } from '../../services/workspaceApi';
 import { LottoBall, LottoBalls } from '../../components/LottoBall';
 import { SpeedLottoCatcher } from '../../components/minigame/SpeedLottoCatcher';
 import { SEO } from '../../components/SEO';
@@ -740,6 +741,7 @@ export function Minigame() {
             }
             rewardedAmountNow = Number(data.rewardedHon) || 0;
             allClearBonusGrantedNow = !!data.allClearRewardGrantedNow;
+            dispatchAchievementsUnlocked(data.newlyUnlockedAchievements);
             await checkIpStatus(true);
             if (allClearBonusGrantedNow && data.baseRewardGrantedNow) {
               showAlert(
@@ -1138,7 +1140,18 @@ export function Minigame() {
                   </div>
                   <div className="mt-0.5 text-[0.72rem] text-muted">
                     4종 미션 모두 성공 시 추가 지급 ({clearedGamesToday.length}
-                    /4)
+                    /4) ·{' '}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new Event('hactto:open-profile-achievements'),
+                        )
+                      }
+                      className="cursor-pointer border-none bg-transparent p-0 text-[0.72rem] font-bold text-primary-cyan underline-offset-2 hover:underline"
+                    >
+                      미니게임 업적 배지 보기
+                    </button>
                   </div>
                 </div>
                 {clearedGamesToday.length >= 4 && isAuthenticated ? (
