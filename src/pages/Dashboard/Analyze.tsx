@@ -830,7 +830,7 @@ export function Analyze() {
             <path d="M14 14h3v3h-3z" />
             <path d="M17 17h4v4h-4z" />
           </svg>
-          <span>용지 QR 스캔으로 채우기</span>
+          <span>용지·온라인 사진 스캔으로 채우기</span>
         </button>
       </div>
 
@@ -1510,78 +1510,112 @@ export function Analyze() {
                 {(() => {
                   const activeRes =
                     analyzedResults[currentAnalysisIndex] || analyzedResults[0];
-                  if (!activeRes?.numbers || activeRes.numbers.length < 6) {
-                    return null;
-                  }
+                  const hasValidNums = Boolean(
+                    activeRes?.numbers && activeRes.numbers.length >= 6,
+                  );
                   return (
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!isAuthenticated) {
-                            handleCloseResultsModal();
-                            showAlert(
-                              'error',
-                              '이번 주 조합에 담으려면 로그인이 필요합니다.',
-                            );
-                            navigate('/login', {
-                              state: { from: '/portfolio' },
-                            });
-                            return;
-                          }
-                          try {
-                            await addPortfolioItem({
-                              numbers: activeRes.numbers.slice(0, 6),
-                              source: 'ANALYZE',
-                            });
-                            showAlert(
-                              'success',
-                              '이번 주 내 조합에 담았습니다.',
-                            );
-                          } catch (err) {
-                            showAlert('error', (err as Error).message);
-                          }
-                        }}
-                        className="btn-neon btn-cyan flex-1 py-2 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
-                      >
-                        <span>이번 주 조합에 담기</span>
-                      </button>
+                    <div
+                      className={`grid grid-cols-1 gap-2 ${
+                        hasValidNums ? 'sm:grid-cols-3' : 'sm:grid-cols-1'
+                      }`}
+                    >
+                      {hasValidNums && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!isAuthenticated) {
+                                handleCloseResultsModal();
+                                showAlert(
+                                  'error',
+                                  '가계부에 조합을 담으려면 로그인이 필요합니다.',
+                                );
+                                navigate('/login', {
+                                  state: { from: '/ledger' },
+                                });
+                                return;
+                              }
+                              try {
+                                await addPortfolioItem({
+                                  numbers: activeRes.numbers.slice(0, 6),
+                                  source: 'ANALYZE',
+                                });
+                                showAlert(
+                                  'success',
+                                  '로또 가계부에 조합을 담았습니다.',
+                                );
+                              } catch (err) {
+                                showAlert('error', (err as Error).message);
+                              }
+                            }}
+                            className="h-10 rounded-xl border border-primary-cyan/40 bg-primary-cyan/10 hover:bg-primary-cyan/18 text-primary-cyan text-xs sm:text-[0.82rem] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+                            </svg>
+                            <span>가계부에 담기</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nums = activeRes.numbers.slice(0, 6);
+                              handleCloseResultsModal();
+                              navigate('/backtest', {
+                                state: { numbers: nums },
+                              });
+                            }}
+                            className="h-10 rounded-xl border border-glass-border bg-surface hover:border-primary-cyan/45 hover:bg-surface-hover text-main text-xs sm:text-[0.82rem] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                              <path d="M3 3v5h5" />
+                              <path d="M12 7v5l3 2" />
+                            </svg>
+                            <span>역대 백테스트</span>
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
-                          const nums = activeRes.numbers.slice(0, 6);
                           handleCloseResultsModal();
-                          navigate('/backtest', {
-                            state: { numbers: nums },
-                          });
+                          navigate('/history');
                         }}
-                        className="btn-neon btn-outline flex-1 py-2 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                        className="h-10 rounded-xl border border-glass-border bg-surface hover:border-primary-cyan/45 hover:bg-surface-hover text-main text-xs sm:text-[0.82rem] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
                       >
-                        <span>역대 회차 백테스트</span>
+                        <ArchiveBoxIcon size={14} />
+                        <span>보관함 이동</span>
                       </button>
                     </div>
                   );
                 })()}
-                <div className="flex flex-col sm:flex-row gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleCloseResultsModal();
-                      navigate('/history');
-                    }}
-                    className="btn-neon btn-outline flex-1 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
-                  >
-                    <ArchiveBoxIcon size={15} />
-                    <span>보관함으로 이동</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCloseResultsModal}
-                    className="btn-neon btn-cyan flex-1 py-2.5 text-xs sm:text-sm font-bold cursor-pointer"
-                  >
-                    확인
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseResultsModal}
+                  className="btn-neon btn-cyan w-full h-11 text-sm font-bold rounded-xl cursor-pointer"
+                >
+                  확인
+                </button>
               </div>
             </div>
           </div>,

@@ -354,27 +354,22 @@ export const BoardToolbar: React.FC<BoardToolbarProps> = ({
                   e.preventDefault();
                   onSubmitSearch();
                 }}
-                className="flex items-center flex-1 sm:flex-initial sm:w-[270px] h-9 rounded-xl border border-glass-border bg-surface/60 focus-within:border-primary-cyan/60 focus-within:bg-card transition-colors overflow-hidden"
+                className="flex items-center flex-1 sm:flex-initial sm:w-[280px] h-9 rounded-xl border border-glass-border bg-surface/60 focus-within:border-primary-cyan/60 focus-within:bg-card transition-colors"
               >
-                <select
-                  aria-label="검색 대상"
+                <CustomSelect
                   value={searchTarget}
-                  onChange={(e) => onChangeSearchTarget(e.target.value)}
-                  className="h-full bg-transparent border-none pl-2.5 pr-1 text-xs font-semibold text-muted focus:outline-none cursor-pointer shrink-0"
-                >
-                  <option value="all" className="bg-card text-main">
-                    전체
-                  </option>
-                  <option value="title" className="bg-card text-main">
-                    제목
-                  </option>
-                  <option value="content" className="bg-card text-main">
-                    내용
-                  </option>
-                  <option value="author" className="bg-card text-main">
-                    작성자
-                  </option>
-                </select>
+                  onChange={onChangeSearchTarget}
+                  options={[
+                    { value: 'all', label: '전체' },
+                    { value: 'title', label: '제목' },
+                    { value: 'content', label: '내용' },
+                    { value: 'author', label: '작성자' },
+                  ]}
+                  className="h-full shrink-0"
+                  buttonClassName="!h-full !border-none !bg-transparent !rounded-l-xl !rounded-r-none !pl-2.5 !pr-1.5 !py-0 !text-xs !font-semibold !text-muted hover:!text-main"
+                  menuClassName="!min-w-[110px]"
+                  align="left"
+                />
                 <span className="h-3.5 w-px bg-glass-border shrink-0" />
                 <input
                   type="text"

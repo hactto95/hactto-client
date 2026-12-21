@@ -18,11 +18,20 @@ import {
   type UserProfileStatsData,
 } from './profile/types';
 import { ChatBubbleIcon } from './Lounge/LoungeIcons';
+import {
+  dispatchLiveLoungePrefChanged,
+  LIVE_LOUNGE_STORAGE_KEY,
+} from './Lounge/liveLoungeEvents';
 import { BadgeEmblemIcon, EquippedBadgeChip } from './Workspace/BadgeEmblem';
-import { TIER_ORDER, TIER_STYLES } from './Workspace/badgeMeta';
+import {
+  GRAND_SLAM_BADGE_KEY,
+  TIER_ORDER,
+  TIER_STYLES,
+} from './Workspace/badgeMeta';
 import {
   equipBadge,
   fetchAchievements,
+  type AchievementCategory,
   type AchievementsOverview,
 } from '../services/workspaceApi';
 
@@ -106,6 +115,7 @@ function renderNotificationContent(content: string) {
 
 interface UserDetailModalProps {
   isOpen: boolean;
+  initialTab?: TabType;
   onClose: () => void;
   openPaymentModal: (target?: 'HON' | 'SUBSCRIPTION') => void;
 }
@@ -139,6 +149,7 @@ interface NotificationItem {
 
 export function UserDetailModal({
   isOpen,
+  initialTab,
   onClose,
   openPaymentModal,
 }: UserDetailModalProps) {
@@ -147,7 +158,82 @@ export function UserDetailModal({
   const nickname = user?.nickname;
   const userId = user?.id;
 
-  const [activeTab, setActiveTab] = useState<TabType>('PROFILE');
+  const [activeTab, setActiveTab] = useState<TabType>(initialTab || 'PROFILE');
+  const [achievementFilter, setAchievementFilter] = useState<
+    'ALL' | AchievementCategory
+  >('ALL');
+  const [showLiveLounge, setShowLiveLounge] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const cached = localStorage.getItem(LIVE_LOUNGE_STORAGE_KEY);
+    return cached === null ? true : cached !== '0';
+  });
+  const [savingLiveLounge, setSavingLiveLounge] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void (async () => {
+      try {
+        const res = await authFetch(
+          `${API_BASE_URL}/user/preferences?t=${Date.now()}`,
+          { cache: 'no-store' },
+        );
+        if (!res.ok || !active) return;
+        const json = await res.json();
+        const rawVal =
+          json?.data?.showLiveLounge ?? json?.data?.data?.showLiveLounge;
+        if (typeof rawVal === 'boolean') {
+          setShowLiveLounge(rawVal);
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  const handleToggleLiveLounge = async () => {
+    if (savingLiveLounge) return;
+    const next = !showLiveLounge;
+    setShowLiveLounge(next);
+    dispatchLiveLoungePrefChanged(next);
+    setSavingLiveLounge(true);
+    try {
+      const res = await authFetch(`${API_BASE_URL}/user/preferences`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ showLiveLounge: next }),
+      });
+      if (!res.ok && res.status !== 404) {
+        throw new Error('설정을 저장하지 못했습니다.');
+      }
+      showAlert(
+        'success',
+        next
+          ? '우측 하단 LIVE 토론방 버튼이 활성화되었습니다.'
+          : '우측 하단 LIVE 토론방 버튼을 숨겼습니다.',
+      );
+    } catch (err) {
+      setShowLiveLounge(!next);
+      dispatchLiveLoungePrefChanged(!next);
+      showAlert(
+        'error',
+        err instanceof Error
+          ? err.message
+          : '설정 변경 중 오류가 발생했습니다.',
+      );
+    } finally {
+      setSavingLiveLounge(false);
+    }
+  };
 
   // Nickname State
   const [nicknameInput, setNicknameInput] = useState('');
@@ -576,11 +662,38 @@ export function UserDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-glass-border/80 shrink-0 flex justify-between items-center gap-2">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-glass-border/80 shrink-0 flex flex-wrap justify-between items-center gap-2">
           <h2 className="m-0 text-[1.15rem] sm:text-[1.3rem] font-extrabold text-main tracking-tight">
             내 프로필
           </h2>
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showLiveLounge}
+              disabled={savingLiveLounge}
+              onClick={handleToggleLiveLounge}
+              title="우측 하단 LIVE 토론방 버튼 표시 ON/OFF"
+              className={`inline-flex items-center gap-1.5 border cursor-pointer text-[0.74rem] sm:text-[0.78rem] px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap shrink-0 transition-colors ${
+                showLiveLounge
+                  ? 'bg-emerald-500/12 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
+                  : 'bg-surface border-glass-border text-muted hover:text-main'
+              }`}
+            >
+              <ChatBubbleIcon className="h-3.5 w-3.5" />
+              <span>토론방</span>
+              <span
+                className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
+                  showLiveLounge ? 'bg-emerald-500' : 'bg-border'
+                }`}
+              >
+                <span
+                  className={`h-3 w-3 rounded-full bg-white shadow-xs transition-transform ${
+                    showLiveLounge ? 'translate-x-3' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => handleQuickNavigate('/history')}
@@ -989,7 +1102,7 @@ export function UserDetailModal({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="m-0 text-sm font-bold text-main">
-                      8대 진화형 활동 업적
+                      10대 진화형 활동 업적
                     </h3>
                     {achievements?.equippedBadgeKey && (
                       <EquippedBadgeChip
@@ -999,7 +1112,7 @@ export function UserDetailModal({
                     )}
                   </div>
                   <p className="mt-1 mb-0 text-xs text-muted">
-                    대표 배지를 장착하면 홈 대시보드·내 복기·로또 토론방에
+                    대표 배지를 장착하면 홈 대시보드·로또 가계부·LIVE 토론방에
                     표시됩니다.
                   </p>
                 </div>
@@ -1016,16 +1129,32 @@ export function UserDetailModal({
                       </div>
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleQuickNavigate('/my-report?tab=achievements')
-                    }
-                    className="shrink-0 whitespace-nowrap cursor-pointer rounded-xl border border-primary-cyan/35 bg-primary-cyan/12 hover:bg-primary-cyan/20 px-3 py-2 text-xs font-bold text-primary-cyan transition-colors"
-                  >
-                    업적 페이지로 이동 →
-                  </button>
                 </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { key: 'ALL', label: '전체' },
+                    { key: 'WEEKLY', label: '가계부·주간' },
+                    { key: 'MINIGAME', label: '미니게임' },
+                    { key: 'EXPLORE', label: '백테스트' },
+                    { key: 'RECAP', label: '당첨 복기' },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setAchievementFilter(cat.key)}
+                    className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                      achievementFilter === cat.key
+                        ? 'border-primary-cyan bg-primary-cyan text-white'
+                        : 'border-glass-border bg-surface text-muted hover:text-main'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
               </div>
 
               {loadingAchievements && !achievements ? (
@@ -1034,136 +1163,163 @@ export function UserDetailModal({
                 </div>
               ) : achievements ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {achievements.items.map((ach) => {
-                    const displayTier =
-                      ach.currentTier === 'LOCKED' ? 'BRONZE' : ach.currentTier;
-                    const style = TIER_STYLES[displayTier];
-                    const pct = Math.min(
-                      100,
-                      Math.round(
-                        (ach.progress / Math.max(1, ach.nextTarget)) * 100,
-                      ),
-                    );
-                    return (
-                      <div
-                        key={ach.key}
-                        className={`p-4 rounded-2xl bg-surface border flex flex-col justify-between gap-3 ${
-                          ach.isUnlocked
-                            ? style.cardClass
-                            : 'border-glass-border opacity-90'
-                        }`}
-                      >
-                        <div className="flex items-start gap-2.5">
-                          <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                              ach.isUnlocked
-                                ? style.circleClass
-                                : 'border-glass-border bg-canvas/60 text-dim'
-                            }`}
-                          >
-                            <BadgeEmblemIcon badgeKey={ach.key} size={19} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1">
-                              <span
-                                className={`text-[0.65rem] font-extrabold uppercase ${
-                                  ach.isUnlocked ? style.text : 'text-dim'
-                                }`}
-                              >
-                                {ach.currentTier === 'LOCKED'
-                                  ? '미달성'
-                                  : `${style.label}`}
-                              </span>
-                              <span className="text-[0.72rem] font-bold text-muted tabular-nums">
-                                {ach.progress} / {ach.nextTarget}
-                                {ach.unitLabel}
-                              </span>
-                            </div>
-                            <div className="mt-0.5 text-[0.84rem] font-bold text-main truncate">
-                              {ach.title}
-                            </div>
-                            <p className="mt-0.5 mb-0 text-[0.72rem] text-muted leading-snug">
-                              {ach.description}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-4 gap-1">
-                          {TIER_ORDER.map((tier) => {
-                            const threshold = ach.tiers[tier];
-                            const reached = ach.progress >= threshold;
-                            const isNext = ach.nextTier === tier;
-                            const tStyle = TIER_STYLES[tier];
-                            return (
-                              <div
-                                key={tier}
-                                className={`rounded-md border px-1 py-1 text-center ${
-                                  reached
-                                    ? tStyle.badgeClass
-                                    : isNext
-                                      ? 'border-primary-cyan/45 bg-primary-cyan/8 text-main'
-                                      : 'border-glass-border bg-canvas/40 text-dim'
-                                }`}
-                              >
-                                <div className="text-[0.58rem] font-extrabold uppercase">
-                                  {tStyle.shortLabel}
-                                </div>
-                                <div className="text-[0.66rem] font-bold tabular-nums">
-                                  {threshold}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        <div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas/70">
+                  {achievements.items
+                    .filter(
+                      (ach) =>
+                        achievementFilter === 'ALL' ||
+                        ach.category === achievementFilter,
+                    )
+                    .map((ach) => {
+                      const displayTier =
+                        ach.currentTier === 'LOCKED'
+                          ? 'BRONZE'
+                          : ach.currentTier;
+                      const style = TIER_STYLES[displayTier];
+                      const isGrandSlam = ach.key === GRAND_SLAM_BADGE_KEY;
+                      const pct = Math.min(
+                        100,
+                        Math.round(
+                          (ach.progress / Math.max(1, ach.nextTarget)) * 100,
+                        ),
+                      );
+                      return (
+                        <div
+                          key={ach.key}
+                          className={`p-4 rounded-2xl bg-surface border flex flex-col justify-between gap-3 ${
+                            isGrandSlam
+                              ? ach.isUnlocked
+                                ? 'border-amber-400/75 bg-linear-to-br from-amber-500/12 via-fuchsia-500/8 to-sky-500/10 ring-1 ring-amber-400/40 shadow-[0_0_20px_rgba(245,158,11,0.18)]'
+                                : 'border-amber-400/40 bg-linear-to-br from-amber-500/5 via-surface to-sky-500/5'
+                              : ach.isUnlocked
+                                ? style.cardClass
+                                : 'border-glass-border opacity-90'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
                             <div
-                              className={`h-full rounded-full ${
-                                ach.isMaxTier
-                                  ? style.progressClass
-                                  : 'bg-linear-to-r from-primary-cyan to-primary-purple'
+                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+                                isGrandSlam && ach.isUnlocked
+                                  ? 'border-amber-400/80 bg-linear-to-br from-amber-400/25 via-fuchsia-500/20 to-sky-400/25 text-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.4)] dark:text-amber-200'
+                                  : ach.isUnlocked
+                                    ? style.circleClass
+                                    : 'border-glass-border bg-canvas/60 text-dim'
                               }`}
-                              style={{ width: `${pct}%` }}
-                            />
+                            >
+                              <BadgeEmblemIcon
+                                badgeKey={ach.key}
+                                size={isGrandSlam ? 22 : 19}
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`text-[0.65rem] font-extrabold uppercase ${
+                                      ach.isUnlocked ? style.text : 'text-dim'
+                                    }`}
+                                  >
+                                    {ach.currentTier === 'LOCKED'
+                                      ? '미달성'
+                                      : `${style.label}`}
+                                  </span>
+                                  {isGrandSlam && (
+                                    <span className="rounded-full bg-amber-500/20 px-1.5 py-0.2 text-[0.58rem] font-black tracking-wider text-amber-600 dark:text-amber-300">
+                                      ALL CLEAR
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[0.72rem] font-bold text-muted tabular-nums">
+                                  {ach.progress} / {ach.nextTarget}
+                                  {ach.unitLabel}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 text-[0.84rem] font-bold text-main truncate">
+                                {ach.title}
+                              </div>
+                              <p className="mt-0.5 mb-0 text-[0.72rem] text-muted leading-snug">
+                                {ach.description}
+                              </p>
+                            </div>
                           </div>
-                          <div className="mt-2.5 flex items-center justify-between gap-2">
-                            {ach.isUnlocked ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleEquipProfileBadge(
-                                    ach.key,
-                                    ach.isEquipped,
-                                  )
-                                }
-                                className={`shrink-0 whitespace-nowrap cursor-pointer rounded-lg border px-2.5 py-1 text-[0.72rem] font-bold ${
-                                  ach.isEquipped
-                                    ? 'border-primary-purple bg-primary-purple text-white'
-                                    : 'border-glass-border bg-canvas/70 text-main hover:bg-surface-hover'
+
+                          <div className="grid grid-cols-4 gap-1">
+                            {TIER_ORDER.map((tier) => {
+                              const threshold = ach.tiers[tier];
+                              const reached = ach.progress >= threshold;
+                              const isNext = ach.nextTier === tier;
+                              const tStyle = TIER_STYLES[tier];
+                              return (
+                                <div
+                                  key={tier}
+                                  className={`rounded-md border px-1 py-1 text-center ${
+                                    reached
+                                      ? tStyle.badgeClass
+                                      : isNext
+                                        ? 'border-primary-cyan/45 bg-primary-cyan/8 text-main'
+                                        : 'border-glass-border bg-canvas/40 text-dim'
+                                  }`}
+                                >
+                                  <div className="text-[0.58rem] font-extrabold uppercase">
+                                    {tStyle.shortLabel}
+                                  </div>
+                                  <div className="text-[0.66rem] font-bold tabular-nums">
+                                    {threshold}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas/70">
+                              <div
+                                className={`h-full rounded-full ${
+                                  ach.isMaxTier
+                                    ? style.progressClass
+                                    : 'bg-linear-to-r from-primary-cyan to-primary-purple'
                                 }`}
-                              >
-                                {ach.isEquipped ? '대표 장착됨' : '대표 장착'}
-                              </button>
-                            ) : (
-                              <span className="text-[0.7rem] text-dim">
-                                진행 중
-                              </span>
-                            )}
-                            {!ach.isMaxTier && (
-                              <button
-                                type="button"
-                                onClick={() => handleQuickNavigate(ach.ctaPath)}
-                                className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-glass-border bg-canvas/70 px-2.5 py-1 text-[0.72rem] font-semibold text-primary-cyan hover:bg-surface-hover"
-                              >
-                                {ach.ctaLabel} →
-                              </button>
-                            )}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <div className="mt-2.5 flex items-center justify-between gap-2">
+                              {ach.isUnlocked ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleEquipProfileBadge(
+                                      ach.key,
+                                      ach.isEquipped,
+                                    )
+                                  }
+                                  className={`shrink-0 whitespace-nowrap cursor-pointer rounded-lg border px-2.5 py-1 text-[0.72rem] font-bold ${
+                                    ach.isEquipped
+                                      ? 'border-primary-purple bg-primary-purple text-white'
+                                      : 'border-glass-border bg-canvas/70 text-main hover:bg-surface-hover'
+                                  }`}
+                                >
+                                  {ach.isEquipped ? '대표 장착됨' : '대표 장착'}
+                                </button>
+                              ) : (
+                                <span className="text-[0.7rem] text-dim">
+                                  진행 중
+                                </span>
+                              )}
+                              {!ach.isMaxTier && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleQuickNavigate(ach.ctaPath)
+                                  }
+                                  className="shrink-0 whitespace-nowrap cursor-pointer rounded-lg border border-glass-border bg-canvas/70 px-2.5 py-1 text-[0.72rem] font-semibold text-primary-cyan hover:bg-surface-hover"
+                                >
+                                  {ach.ctaLabel} →
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
               ) : null}
             </div>

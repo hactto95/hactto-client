@@ -6,6 +6,7 @@ import { LottoBalls } from './LottoBall';
 export interface ScannedLottoResult {
   episode: number | null;
   games: number[][];
+  verificationType?: 'QR' | 'ONLINE_OCR';
 }
 
 interface LottoScanModalProps {
@@ -65,7 +66,7 @@ export function LottoScanModal({
       if (!res.ok) {
         throw new Error(
           json?.message ||
-            'QR 코드를 인식하지 못했습니다. 선명한 용지 사진으로 다시 시도해 주세요.',
+            '로또 번호를 인식하지 못했습니다. 실물 QR 용지 또는 온라인 구매용지 캡처 이미지로 다시 시도해 주세요.',
         );
       }
 
@@ -107,6 +108,7 @@ export function LottoScanModal({
     onScanned({
       episode: result.episode,
       games: filteredGames,
+      verificationType: result.verificationType,
     });
     resetState();
     onClose();
@@ -123,14 +125,14 @@ export function LottoScanModal({
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-cyan/12 px-2.5 py-0.5 text-[0.7rem] font-bold text-primary-cyan">
-              QR 자동 인식
+              QR · 온라인 용지 자동 인식
             </span>
             <h2 className="m-0 mt-1.5 text-lg font-extrabold text-main sm:text-xl">
-              로또 용지 QR 스캔
+              로또 용지 사진 스캔
             </h2>
             <p className="m-0 mt-1 text-xs text-muted">
-              동행복권 로또 용지 사진을 올리거나 카메라로 촬영하면 최대 5게임을
-              자동으로 추출합니다.
+              실물 로또 용지(QR) 사진이나 동행복권 온라인 구매내역 캡처 이미지를
+              올리면 최대 5게임을 자동으로 추출합니다.
             </p>
           </div>
           <button
@@ -147,7 +149,6 @@ export function LottoScanModal({
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          capture="environment"
           onChange={handleFileChange}
           className="hidden"
         />
@@ -164,7 +165,7 @@ export function LottoScanModal({
                 <>
                   <div className="spinner !m-0" />
                   <span className="text-sm font-bold text-main">
-                    용지 QR 코드를 인식하는 중...
+                    로또 용지 번호를 인식하는 중...
                   </span>
                 </>
               ) : (
@@ -188,11 +189,11 @@ export function LottoScanModal({
                     <path d="M21 14v.01" />
                   </svg>
                   <span className="text-sm font-bold text-main">
-                    용지 사진 선택 또는 카메라 촬영
+                    실물 용지 또는 온라인 구매내역 이미지 선택
                   </span>
                   <span className="text-xs text-dim">
-                    우측 상단 QR 코드가 잘 보이도록 밝은 곳에서 촬영해 주세요
-                    (JPG/PNG, 최대 10MB)
+                    종이 용지(QR 코드) · 동행복권 온라인 구매내역 캡처 모두
+                    인식됩니다 (JPG/PNG, 최대 10MB)
                   </span>
                 </>
               )}

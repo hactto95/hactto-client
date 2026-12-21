@@ -9,7 +9,11 @@ export const BADGE_META_MAP: Record<string, { title: string }> = {
   BACKTEST_HIGH_RANK: { title: '역대 상위 등수 발굴가' },
   REAL_WIN_RECAP: { title: '실전 당첨 복기왕' },
   NEAR_MISS_COLLECTOR: { title: '아차상 컬렉터' },
+  MINIGAME_DAILY_ONE: { title: '일일 미니게임 도전자' },
+  MINIGAME_ALL_CLEAR: { title: '데일리 4종 그랜드슬램' },
 };
+
+export const GRAND_SLAM_BADGE_KEY = 'MINIGAME_ALL_CLEAR';
 
 export const TIER_ORDER: AchievementTier[] = [
   'BRONZE',

@@ -3,7 +3,11 @@ import {
   ACHIEVEMENTS_UNLOCKED_EVENT,
   type AchievementDefinition,
 } from '../../services/workspaceApi';
-import { parseEquippedBadge, TIER_STYLES } from './badgeMeta';
+import {
+  GRAND_SLAM_BADGE_KEY,
+  parseEquippedBadge,
+  TIER_STYLES,
+} from './badgeMeta';
 
 export function BadgeEmblemIcon({
   badgeKey,
@@ -147,6 +151,53 @@ export function BadgeEmblemIcon({
           <circle cx="12" cy="12" r="2" />
         </svg>
       );
+    case 'MINIGAME_DAILY_ONE':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="2" y="6" width="20" height="12" rx="4" />
+          <path d="M6 12h4" />
+          <path d="M8 10v4" />
+          <circle cx="15.5" cy="11" r="1" />
+          <circle cx="17.5" cy="13" r="1" />
+        </svg>
+      );
+    case 'MINIGAME_ALL_CLEAR':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {/* Crown */}
+          <path d="m7 7 2-3.5 3 2.5 3-2.5L17 7" />
+          {/* Laurel wreath left & right */}
+          <path d="M5 10c-1.8 2.2-1.8 5.8 0 8 1 1.2 2.4 2 4 2.4" />
+          <path d="M19 10c1.8 2.2 1.8 5.8 0 8-1 1.2-2.4 2-4 2.4" />
+          <path d="M3.5 13.5h2" />
+          <path d="M18.5 13.5h2" />
+          {/* 4 Grand Slam diamonds representing the 4 daily minigames */}
+          <polygon points="12,8.5 13.8,10.5 12,12.5 10.2,10.5" />
+          <polygon points="8.2,12.5 9.8,14.2 8.2,16 6.6,14.2" />
+          <polygon points="15.8,12.5 17.4,14.2 15.8,16 14.2,14.2" />
+          <polygon points="12,15.5 13.8,17.5 12,19.5 10.2,17.5" />
+        </svg>
+      );
     default:
       return (
         <svg
@@ -176,16 +227,27 @@ export function EquippedBadgeChip({
   const parsed = parseEquippedBadge(badgeKey);
   if (!parsed) return null;
   const style = TIER_STYLES[parsed.tier];
+  const isGrandSlam = parsed.key === GRAND_SLAM_BADGE_KEY;
 
   return (
     <span
       title={`${parsed.title} (${style.label})`}
-      className={`inline-flex items-center gap-1 rounded-full border font-bold ${style.badgeClass} ${
-        compact ? 'px-2 py-0.5 text-[0.68rem]' : 'px-2.5 py-1 text-xs'
-      }`}
+      className={`inline-flex items-center gap-1 rounded-full border font-bold ${
+        isGrandSlam
+          ? 'border-amber-400/75 bg-linear-to-r from-amber-500/20 via-fuchsia-500/18 to-sky-500/20 text-amber-700 shadow-[0_0_14px_rgba(245,158,11,0.35)] ring-1 ring-amber-300/50 dark:text-amber-200'
+          : style.badgeClass
+      } ${compact ? 'px-2 py-0.5 text-[0.68rem]' : 'px-2.5 py-1 text-xs'}`}
     >
-      <BadgeEmblemIcon badgeKey={parsed.key} size={compact ? 12 : 14} />
+      <BadgeEmblemIcon
+        badgeKey={parsed.key}
+        size={compact ? (isGrandSlam ? 14 : 12) : isGrandSlam ? 16 : 14}
+      />
       <span>{parsed.title}</span>
+      {isGrandSlam && !compact && (
+        <span className="rounded-full bg-amber-500/25 px-1.5 py-0.2 text-[0.58rem] font-black tracking-wider text-amber-800 dark:text-amber-200">
+          ALL CLEAR
+        </span>
+      )}
       <span className="text-[0.62rem] opacity-85">· {style.label}</span>
     </span>
   );
@@ -200,18 +262,24 @@ export function EquippedBadgeIconOnly({
   if (!parsed) return null;
   const style = TIER_STYLES[parsed.tier];
   const isPlatinum = parsed.tier === 'PLATINUM';
+  const isGrandSlam = parsed.key === GRAND_SLAM_BADGE_KEY;
 
   return (
     <span
       title={`${parsed.title} (${style.label})`}
       aria-label={`${parsed.title} (${style.label}) 배지`}
       className={
-        isPlatinum
-          ? 'ultra-premium-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-1 ring-white/60 shadow-[0_0_12px_rgba(192,132,252,0.65),0_0_5px_rgba(56,189,248,0.5)]'
-          : `inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${style.circleClass}`
+        isGrandSlam
+          ? 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-amber-400/80 bg-linear-to-br from-amber-400/30 via-fuchsia-500/25 to-sky-400/30 text-amber-600 ring-2 ring-amber-400/35 shadow-[0_0_12px_rgba(245,158,11,0.55)] dark:text-amber-200'
+          : isPlatinum
+            ? 'ultra-premium-badge inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-1 ring-white/60 shadow-[0_0_12px_rgba(192,132,252,0.65),0_0_5px_rgba(56,189,248,0.5)]'
+            : `inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${style.circleClass}`
       }
     >
-      <BadgeEmblemIcon badgeKey={parsed.key} size={isPlatinum ? 12 : 11} />
+      <BadgeEmblemIcon
+        badgeKey={parsed.key}
+        size={isGrandSlam || isPlatinum ? 13 : 11}
+      />
     </span>
   );
 }
@@ -248,7 +316,7 @@ export function AchievementToast() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 w-[min(92vw,340px)] animate-fade-in"
+      className="fixed bottom-24 right-5 z-50 w-[min(92vw,340px)] animate-fade-in"
     >
       <div
         className={`flex items-center gap-3 rounded-2xl border bg-card/95 p-4 shadow-xl backdrop-blur-xl ${style.cardClass}`}

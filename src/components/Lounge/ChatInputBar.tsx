@@ -16,6 +16,7 @@ interface ChatInputBarProps {
   activeSanction?: UserChatSanction | null;
   disabled?: boolean;
   sending?: boolean;
+  compact?: boolean;
   onSendText: (content: string) => Promise<void>;
   onSendLottoShare: (
     numbers: number[],
@@ -42,6 +43,7 @@ export function ChatInputBar({
   activeSanction = null,
   disabled = false,
   sending = false,
+  compact = false,
   onSendText,
   onSendLottoShare,
 }: ChatInputBarProps) {
@@ -351,7 +353,7 @@ export function ChatInputBar({
           <span>번호 공유</span>
         </button>
 
-        <div className="flex min-h-10 flex-1 items-end gap-2 rounded-xl border border-glass-border bg-input px-3.5 py-2 transition-colors focus-within:border-primary-cyan">
+        <div className="flex min-h-10 flex-1 items-center gap-2 rounded-xl border border-glass-border bg-input px-3 py-2 transition-colors focus-within:border-primary-cyan">
           <textarea
             ref={textareaRef}
             value={text}
@@ -362,16 +364,24 @@ export function ChatInputBar({
             rows={1}
             disabled={disabled}
             readOnly={sending}
-            placeholder="메시지를 입력하세요 (#7 로또 공 변환)"
-            className="block max-h-[132px] min-h-[22px] w-full flex-1 resize-none overflow-hidden border-none bg-transparent p-0 text-sm leading-[22px] text-main placeholder:text-dim focus:outline-none"
-          />
-          <span
-            className={`shrink-0 pb-0.5 text-[10px] font-mono tabular-nums select-none ${
-              text.length >= MAX_MESSAGE_LENGTH ? 'text-error' : 'text-dim'
+            placeholder={
+              compact
+                ? '메시지 입력 (#7 공 변환)'
+                : '메시지를 입력하세요 (#7 로또 공 변환)'
+            }
+            className={`block max-h-[132px] min-h-[22px] w-full flex-1 resize-none overflow-hidden border-none bg-transparent p-0 leading-[22px] text-main placeholder:text-dim focus:outline-none ${
+              compact ? 'text-xs placeholder:truncate' : 'text-sm'
             }`}
-          >
-            {text.length}/{MAX_MESSAGE_LENGTH}
-          </span>
+          />
+          {(!compact || text.length > 0) && (
+            <span
+              className={`shrink-0 pb-0.5 text-[10px] font-mono tabular-nums select-none ${
+                text.length >= MAX_MESSAGE_LENGTH ? 'text-error' : 'text-dim'
+              }`}
+            >
+              {text.length}/{MAX_MESSAGE_LENGTH}
+            </span>
+          )}
         </div>
 
         <button
