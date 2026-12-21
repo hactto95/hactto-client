@@ -157,7 +157,7 @@ export function Backtest() {
   return (
     <div className="flex flex-col gap-6">
       <SEO
-        title="역대 회차 백테스트 타임머신 | Hactto"
+        title="역대 회차 백테스트 타임머신"
         description="내 로또 번호 6개를 제1회부터 최신 회차까지 대입해 역대 당첨 횟수, 최고 등수, 아까웠던 회차를 즉시 시뮬레이션해 보세요."
         canonical="https://hactto.com/backtest"
       />

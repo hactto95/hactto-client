@@ -235,8 +235,6 @@ function AppContent() {
       <div className="bg-ambient" />
 
       <Routes key={recoveryKey}>
-        <Route path="/" element={<Navigate to="/home" replace />} />
-
         {/* Auth routes */}
         <Route path="/auth/verify" element={<VerifySignup />} />
         <Route path="/auth/restore" element={<Restore />} />
@@ -251,6 +249,7 @@ function AppContent() {
 
         {/* User Service Dashboard pages wrapped in Modern Full-Screen Layout */}
         <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
           <Route path="/home" element={<Home />} />
           <Route path="/ledger" element={<Ledger />} />
           <Route

@@ -91,7 +91,7 @@ export function MyReport() {
     return (
       <>
         <SEO
-          title="내 당첨 복기 & 업적 배지 | Hactto"
+          title="내 당첨 복기 & 업적 배지"
           description="토요일 추첨 직후 내 조합 자동 채점 복기, ±1 아차상, 전략 선택 히스토리와 활동 업적·배지를 확인하세요."
           canonical="https://hactto.com/my-report"
         />
@@ -181,7 +181,7 @@ export function MyReport() {
   return (
     <div className="flex flex-col gap-6">
       <SEO
-        title="내 당첨 복기 & 업적 배지 | Hactto"
+        title="내 당첨 복기 & 업적 배지"
         description="토요일 추첨 직후 내 조합 자동 채점 복기, ±1 아차상, 전략 선택 히스토리와 활동 업적·배지를 확인하세요."
         canonical="https://hactto.com/my-report"
       />
