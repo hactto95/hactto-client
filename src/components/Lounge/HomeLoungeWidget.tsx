@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { fetchChatDashboardWidget } from '../../services/chatLoungeApi';
 import type { ChatDashboardWidgetData } from '../../types/chatLounge';
 import { trackFunnelEvent } from '../../utils/funnel';
 import { getLottoBallColorClass } from '../../utils/lottoMessageParser';
+import { dispatchOpenLiveLounge } from './liveLoungeEvents';
 
 export const HomeLoungeWidget: React.FC = () => {
-  const navigate = useNavigate();
   const [data, setData] = useState<ChatDashboardWidgetData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -84,15 +84,16 @@ export const HomeLoungeWidget: React.FC = () => {
           </span>
         </div>
 
-        <Link
-          to="/lounge"
-          onClick={() =>
-            trackFunnelEvent('home_cta_click', { target: '/lounge' })
-          }
-          className="btn-submit inline-flex shrink-0 items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold no-underline whitespace-nowrap"
+        <button
+          type="button"
+          onClick={() => {
+            trackFunnelEvent('home_cta_click', { target: '/lounge' });
+            dispatchOpenLiveLounge();
+          }}
+          className="btn-submit inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap"
         >
           로또 토론방 입장하기 →
-        </Link>
+        </button>
       </div>
 
       {/* Body Grid */}
@@ -191,7 +192,7 @@ export const HomeLoungeWidget: React.FC = () => {
                     trackFunnelEvent('home_cta_click', {
                       target: `/lounge?room=${room.id}`,
                     });
-                    navigate(`/lounge?room=${encodeURIComponent(room.id)}`);
+                    dispatchOpenLiveLounge(room.id);
                   }}
                   className="group flex flex-col justify-between rounded-2xl border border-glass-border bg-surface/70 p-3.5 text-left transition-all hover:border-primary-cyan/40 hover:bg-surface cursor-pointer"
                 >

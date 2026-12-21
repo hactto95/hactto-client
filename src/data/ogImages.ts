@@ -2,6 +2,12 @@ export const DEFAULT_OG_IMAGE = 'https://hactto.com/og-image.png';
 
 export const MENU_OG_IMAGE_MAP: Record<string, string> = {
   '/home': 'https://hactto.com/og/og-home.jpg',
+  '/ledger': 'https://hactto.com/og/og-ledger.jpg',
+  '/backtest': 'https://hactto.com/og/og-backtest.jpg',
+  '/algorithms': 'https://hactto.com/og/og-algorithms.jpg',
+  '/guide': 'https://hactto.com/og/og-guide.jpg',
+  '/about': 'https://hactto.com/og/og-about.jpg',
+  '/faq': 'https://hactto.com/og/og-faq.jpg',
   '/search': 'https://hactto.com/og/og-search.jpg',
   '/locations': 'https://hactto.com/og/og-locations.jpg',
   '/ball-analysis': 'https://hactto.com/og/og-ball-analysis.jpg',
@@ -34,7 +40,7 @@ export interface MenuOgPrerenderPage {
 export const MENU_OG_PRERENDER_PAGES: MenuOgPrerenderPage[] = [
   {
     routePath: '/home',
-    canonical: 'https://hactto.com/home',
+    canonical: 'https://hactto.com/',
     title: '최근 당첨번호',
     description:
       '최신 회차 로또 6/45 당첨번호, 당첨금 현황 및 AI 요약 브리핑을 실시간으로 확인하세요.',
@@ -47,14 +53,6 @@ export const MENU_OG_PRERENDER_PAGES: MenuOgPrerenderPage[] = [
     description:
       '역대 로또 6/45 회차별 당첨번호, 보너스 번호 및 상관관계 분석을 빠르게 조회하세요.',
     image: MENU_OG_IMAGE_MAP['/search'],
-  },
-  {
-    routePath: '/locations',
-    canonical: 'https://hactto.com/locations',
-    title: '당첨지점 조회',
-    description:
-      '전국 1등·2등 로또 당첨 명당 판매점 위치와 지역별 배출 통계를 지도로 확인하세요.',
-    image: MENU_OG_IMAGE_MAP['/locations'],
   },
   {
     routePath: '/analysis-charts',

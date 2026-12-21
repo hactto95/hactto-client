@@ -105,6 +105,7 @@ export const LoginPage: React.FC = () => {
         title="로그인"
         description="Hactto에 로그인하고 AI 로또 번호 추천, 맞춤형 패턴 분석, 내 보관함을 이용해 보세요."
         canonical="https://hactto.com/login"
+        noIndex
       />
       {/* Top Bar */}
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between">

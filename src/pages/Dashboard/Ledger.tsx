@@ -26,6 +26,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { SEO } from '../../components/SEO';
 import { GuestPreviewGate } from '../../components/GuestPreviewGate';
+import { TOOL_SEO_BY_PATH } from '../../data/toolSeoMeta';
 import { LottoBall, LottoBalls } from '../../components/LottoBall';
 import {
   LottoScanModal,
@@ -744,39 +745,31 @@ export function Ledger() {
     });
   };
 
+  const ledgerSeo = TOOL_SEO_BY_PATH['/ledger'];
+  const ledgerHighlightBadges = [
+    'D&D 칸반 보드',
+    '실시간 수지 장부',
+    '자동 채점 복기',
+  ];
+
   if (!isAuthenticated) {
     return (
       <>
         <SEO
-          title="로또 가계부 | Hactto"
-          description="이번 주 내 조합을 드래그 앤 드롭으로 관리하고, 주간 예산 한도와 회차별 당첨 수지·복기 장부를 한눈에 확인하세요."
-          canonical="https://hactto.com/ledger"
+          title={ledgerSeo.title}
+          description={ledgerSeo.description}
+          canonical={ledgerSeo.canonical}
         />
         <GuestPreviewGate
           pageKey="ledger"
           badge="통합 로또 가계부"
-          title="조합 관리부터 예산·수지 복기까지 한 권의 장부로"
-          description="후보 조합을 드래그 앤 드롭으로 실제 구매 목록에 옮기면 이번 주 지출과 예산 한도가 실시간 반영되고, 토요일 추첨 직후 자동 채점 복기와 누적 수지 리포트까지 자동으로 기록됩니다."
-          highlights={[
-            {
-              badge: 'D&D 칸반 보드',
-              title: '드래그로 후보 ↔ 구매 관리',
-              description:
-                '준비한 조합을 구매 완료 영역으로 끌어다 놓으면 이번 주 지출액과 예산 게이지가 즉시 반영됩니다.',
-            },
-            {
-              badge: '실시간 수지 장부',
-              title: '주간 예산 한도 & 회수율 시각화',
-              description:
-                '지출과 당첨 수지를 직관적인 상승/하락 컬러로 한눈에 파악하고 계획적으로 로또를 즐기세요.',
-            },
-            {
-              badge: '자동 채점 복기',
-              title: '회차별 수지 내역 & ±1 아차상',
-              description:
-                '토요일 추첨 발표 후 담아둔 조합을 자동 채점해 당첨금과 아차상 번호까지 기록해 드립니다.',
-            },
-          ]}
+          title={ledgerSeo.heading}
+          description={ledgerSeo.description}
+          highlights={ledgerSeo.highlights.map((item, idx) => ({
+            badge: ledgerHighlightBadges[idx] ?? '핵심 기능',
+            title: item.label,
+            description: item.detail,
+          }))}
         />
       </>
     );
@@ -785,9 +778,9 @@ export function Ledger() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 pb-16">
       <SEO
-        title="로또 가계부 | Hactto"
-        description="이번 주 내 조합 칸반 D&D 관리, 주간 예산 한도 설정, 회차별 당첨 수지 및 자동 채점 복기 장부."
-        canonical="https://hactto.com/ledger"
+        title={ledgerSeo.title}
+        description={ledgerSeo.description}
+        canonical={ledgerSeo.canonical}
       />
 
       {/* Ledger Book Top Header */}

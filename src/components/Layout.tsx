@@ -287,8 +287,12 @@ export function Layout() {
   const hideAds = shouldHideAdsForSubscriber(isYearlySubscribed);
 
   // Active sub-items for current group (for quick pill sub-navigation when group has >1 item)
+  const isMenuPathActive = (targetPath: string) =>
+    location.pathname === targetPath ||
+    (targetPath === '/home' && location.pathname === '/');
+
   const activeGroup = MENU_GROUPS.find((g) =>
-    g.items.some((item) => item.path === location.pathname),
+    g.items.some((item) => isMenuPathActive(item.path)),
   );
   const hasSubNav = Boolean(activeGroup && activeGroup.items.length > 1);
   const adStickyStyle = {
@@ -306,7 +310,7 @@ export function Layout() {
           <div className="flex shrink-0 items-center gap-4 sm:gap-8">
             <button
               type="button"
-              onClick={() => handleSafeNavigate('/home')}
+              onClick={() => handleSafeNavigate('/')}
               className="group flex shrink-0 cursor-pointer items-center gap-1.5 sm:gap-2.5 border-none bg-transparent p-0 focus:outline-none"
             >
               <HacttoLogo
@@ -337,8 +341,8 @@ export function Layout() {
 
                   if (filteredItems.length === 0) return null;
 
-                  const isActive = filteredItems.some(
-                    (item) => location.pathname === item.path,
+                  const isActive = filteredItems.some((item) =>
+                    isMenuPathActive(item.path),
                   );
 
                   // Single-item group: direct NavLink
@@ -396,7 +400,7 @@ export function Layout() {
                             to={item.path}
                             onClick={(e) => handleTabClick(e, item.path)}
                             className={({ isActive }) =>
-                              `dropdown-item flex items-center justify-between gap-2 ${isActive ? 'active-item' : ''}`
+                              `dropdown-item flex items-center justify-between gap-2 ${isActive || isMenuPathActive(item.path) ? 'active-item' : ''}`
                             }
                           >
                             <span>{item.label}</span>
@@ -630,7 +634,7 @@ export function Layout() {
                   onClick={(e) => handleTabClick(e, sub.path)}
                   className={({ isActive }) =>
                     `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-[0.82rem] font-semibold no-underline transition-all ${
-                      isActive
+                      isActive || isMenuPathActive(sub.path)
                         ? 'bg-card text-primary-cyan shadow-xs ring-1 ring-glass-border'
                         : 'text-muted hover:text-main'
                     }`
