@@ -83,7 +83,7 @@ export function Portfolio() {
     return (
       <>
         <SEO
-          title="이번 주 내 조합 포트폴리오 | Hactto"
+          title="이번 주 내 조합 포트폴리오"
           description="이번 회차에 준비한 로또 번호 조합의 1~45 커버리지, 중복 과열, 균형 점수를 진단하고 구매 체크를 관리하세요."
           canonical="https://hactto.com/portfolio"
         />
@@ -195,7 +195,7 @@ export function Portfolio() {
   return (
     <div className="flex flex-col gap-6">
       <SEO
-        title="이번 주 내 조합 포트폴리오 | Hactto"
+        title="이번 주 내 조합 포트폴리오"
         description="이번 회차에 준비한 로또 번호 조합의 1~45 커버리지, 중복 과열, 균형 점수를 진단하고 구매 체크를 관리하세요."
         canonical="https://hactto.com/portfolio"
       />
