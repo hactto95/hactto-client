@@ -14,6 +14,7 @@ import { PrivacyModal } from './PrivacyModal';
 import { TermsModal } from './TermsModal';
 import { RefundPolicyModal } from './RefundPolicyModal';
 import { UserDetailModal } from './UserDetailModal';
+import { FloatingLoungeWidget } from './Lounge/FloatingLoungeWidget';
 import { ThemeToggle } from './ThemeToggle';
 import { HacttoLogo } from './HacttoLogo';
 import { UltraBadgeIcon } from './Archive/ArchiveIcons';
@@ -21,14 +22,16 @@ import { UltraBadgeIcon } from './Archive/ArchiveIcons';
 import { API_BASE_URL } from '../utils';
 import { trackFunnelEvent } from '../utils/funnel';
 
-const MENU_GROUPS = [
+const MENU_GROUPS: Array<{
+  title: string;
+  items: Array<{ path: string; label: string; isLive?: boolean }>;
+}> = [
   {
-    title: '내 이번 주 로또',
+    title: '나의 로또',
     items: [
       { path: '/home', label: '대시보드' },
-      { path: '/portfolio', label: '이번 주 내 조합' },
+      { path: '/ledger', label: '로또 가계부' },
       { path: '/backtest', label: '역대 회차 백테스트' },
-      { path: '/my-report', label: '내 당첨 복기·업적' },
     ],
   },
   {
@@ -37,6 +40,7 @@ const MENU_GROUPS = [
       { path: '/generate', label: '예측번호 생성' },
       { path: '/analyze', label: '예측번호 분석' },
       { path: '/draw', label: '예측번호 추첨기' },
+      { path: '/history', label: '내 보관함' },
     ],
   },
   {
@@ -57,17 +61,10 @@ const MENU_GROUPS = [
     ],
   },
   {
-    title: '보관함 · 게임',
-    items: [
-      { path: '/history', label: '내 당첨이력' },
-      { path: '/minigame', label: '일일 로또 미니게임' },
-    ],
-  },
-  {
     title: '커뮤니티',
     items: [
-      { path: '/lounge', label: '로또 토론방', isLive: true },
       { path: '/board', label: '게시판' },
+      { path: '/minigame', label: '일일 로또 미니게임' },
       { path: '/support', label: '1:1 문의' },
     ],
   },
@@ -105,6 +102,29 @@ export function Layout() {
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [showUserDetailModal, setShowUserDetailModal] = useState(false);
+  const [profileInitialTab, setProfileInitialTab] = useState<
+    'PROFILE' | 'ACHIEVEMENTS' | 'VISIBILITY' | 'HISTORY' | 'NOTIFICATIONS'
+  >('PROFILE');
+
+  useEffect(() => {
+    const handleOpenAchievements = () => {
+      if (!isAuthenticated) {
+        navigate('/login');
+        return;
+      }
+      setProfileInitialTab('ACHIEVEMENTS');
+      setShowUserDetailModal(true);
+    };
+    window.addEventListener(
+      'hactto:open-profile-achievements',
+      handleOpenAchievements,
+    );
+    return () =>
+      window.removeEventListener(
+        'hactto:open-profile-achievements',
+        handleOpenAchievements,
+      );
+  }, [isAuthenticated, navigate]);
 
   const [unreadNotiCount, setUnreadNotiCount] = useState(0);
 
@@ -900,12 +920,19 @@ export function Layout() {
       />
       <UserDetailModal
         isOpen={showUserDetailModal}
-        onClose={() => setShowUserDetailModal(false)}
+        initialTab={profileInitialTab}
+        onClose={() => {
+          setShowUserDetailModal(false);
+          setProfileInitialTab('PROFILE');
+        }}
         openPaymentModal={(target) => {
           setPaymentTarget(target);
           setShowPaymentModal(true);
         }}
       />
+
+      {/* Global Bottom-Right Floating Live Lounge Radial Widget */}
+      <FloatingLoungeWidget />
     </div>
   );
 }

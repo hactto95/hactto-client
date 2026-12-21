@@ -27,6 +27,7 @@ import { LegalPolicyPage } from './pages/Public/LegalPolicyPage';
 import { AdminAuthModal } from './components/AdminAuthModal';
 import { AuthRequiredModal } from './components/AuthRequiredModal';
 import { AchievementToast } from './components/Workspace/BadgeEmblem';
+import { dispatchOpenLiveLounge } from './components/Lounge/liveLoungeEvents';
 import { VerifySignup } from './pages/Auth/VerifySignup';
 import { Restore } from './pages/Auth/Restore';
 import { WithdrawConfirm } from './pages/Auth/WithdrawConfirm';
@@ -73,18 +74,10 @@ const Minigame = lazyNamed(
   'Minigame',
 );
 const Board = lazyNamed(() => import('./pages/Dashboard/Board'), 'Board');
-const Lounge = lazyNamed(() => import('./pages/Dashboard/Lounge'), 'Lounge');
-const Portfolio = lazyNamed(
-  () => import('./pages/Dashboard/Portfolio'),
-  'Portfolio',
-);
+const Ledger = lazyNamed(() => import('./pages/Dashboard/Ledger'), 'Ledger');
 const Backtest = lazyNamed(
   () => import('./pages/Dashboard/Backtest'),
   'Backtest',
-);
-const MyReport = lazyNamed(
-  () => import('./pages/Dashboard/MyReport'),
-  'MyReport',
 );
 const AdminPage = lazyNamed(
   () => import('./pages/Dashboard/AdminPage'),
@@ -104,6 +97,34 @@ const PUBLIC_STATIC_PREFIXES = [
 function isPublicStaticRoute(pathname: string): boolean {
   return PUBLIC_STATIC_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function LegacyLoungeRedirect() {
+  const location = useLocation();
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const roomSlug = params.get('room');
+    window.setTimeout(() => {
+      dispatchOpenLiveLounge(roomSlug);
+    }, 120);
+  }, [location.search]);
+  return <Navigate to="/home" replace />;
+}
+
+function LegacyMyReportRedirect() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const isAchievements = params.get('tab') === 'achievements';
+  useEffect(() => {
+    if (isAchievements) {
+      window.setTimeout(() => {
+        window.dispatchEvent(new Event('hactto:open-profile-achievements'));
+      }, 120);
+    }
+  }, [isAchievements]);
+  return (
+    <Navigate to={isAchievements ? '/home' : '/ledger?tab=recap'} replace />
   );
 }
 
@@ -231,9 +252,13 @@ function AppContent() {
         {/* User Service Dashboard pages wrapped in Modern Full-Screen Layout */}
         <Route element={<Layout />}>
           <Route path="/home" element={<Home />} />
-          <Route path="/portfolio" element={<Portfolio />} />
+          <Route path="/ledger" element={<Ledger />} />
+          <Route
+            path="/portfolio"
+            element={<Navigate to="/ledger" replace />}
+          />
           <Route path="/backtest" element={<Backtest />} />
-          <Route path="/my-report" element={<MyReport />} />
+          <Route path="/my-report" element={<LegacyMyReportRedirect />} />
           <Route path="/search" element={<Search />} />
           <Route path="/locations" element={<Locations />} />
           <Route path="/ball-analysis" element={<BallAnalysis />} />
@@ -246,7 +271,7 @@ function AppContent() {
           <Route path="/draw" element={<LotteryDraw />} />
           <Route path="/minigame" element={<Minigame />} />
           <Route path="/history" element={<History />} />
-          <Route path="/lounge" element={<Lounge />} />
+          <Route path="/lounge" element={<LegacyLoungeRedirect />} />
           <Route path="/board" element={<Board />} />
           <Route path="/support" element={<Support />} />
           <Route

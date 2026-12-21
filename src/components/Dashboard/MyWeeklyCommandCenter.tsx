@@ -147,7 +147,7 @@ export function MyWeeklyCommandCenter() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/portfolio')}
+                onClick={() => navigate('/ledger')}
                 className="btn-outline cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold"
               >
                 직접 조합 입력
@@ -201,10 +201,10 @@ export function MyWeeklyCommandCenter() {
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex flex-wrap gap-2">
                 <Link
-                  to="/portfolio"
+                  to="/ledger"
                   className="btn-neon btn-cyan rounded-xl px-3.5 py-2 text-xs font-bold no-underline"
                 >
-                  조합 점검 & 구매 체크 →
+                  가계부 조합 관리 →
                 </Link>
                 <Link
                   to="/backtest"
@@ -265,10 +265,10 @@ export function MyWeeklyCommandCenter() {
           )}
 
           <Link
-            to="/my-report"
+            to="/ledger?tab=recap"
             className="mt-3 inline-flex items-center text-xs font-bold text-primary-cyan no-underline hover:underline"
           >
-            복기 리포트 & 배지 보기 →
+            가계부 복기 장부 보기 →
           </Link>
         </div>
 
