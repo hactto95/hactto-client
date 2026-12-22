@@ -1731,9 +1731,71 @@ body {
   animation: loungeFlameFlicker 1.1s ease-in-out infinite;
 }
 
+/* Floating Live Lounge FAB: asymmetric heartbeat bounce + dual radar ripple */
+@keyframes loungeHeartbeatBounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 8px 26px rgba(6, 182, 212, 0.42);
+  }
+  8% {
+    transform: translateY(-4px) scale(1.06);
+    box-shadow: 0 14px 32px rgba(244, 63, 94, 0.42);
+  }
+  15% {
+    transform: translateY(0) scale(0.985);
+    box-shadow: 0 6px 20px rgba(6, 182, 212, 0.36);
+  }
+  23% {
+    transform: translateY(-2.5px) scale(1.035);
+    box-shadow: 0 12px 28px rgba(244, 63, 94, 0.34);
+  }
+  33% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 8px 26px rgba(6, 182, 212, 0.42);
+  }
+}
+
+@keyframes loungeRadarRipple {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
+
+.lounge-heartbeat-bounce {
+  animation: loungeHeartbeatBounce 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.lounge-heartbeat-bounce:hover {
+  animation-play-state: paused;
+}
+
+.lounge-radar-ring {
+  animation: loungeRadarRipple 3.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.lounge-radar-ring-delayed {
+  animation: loungeRadarRipple 3.8s cubic-bezier(0.16, 1, 0.3, 1) 0.55s infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lounge-flame-aura,
-  .lounge-flame-flicker {
+  .lounge-flame-flicker,
+  .lounge-heartbeat-bounce,
+  .lounge-radar-ring,
+  .lounge-radar-ring-delayed {
     animation: none;
   }
 }

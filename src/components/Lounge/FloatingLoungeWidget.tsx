@@ -1197,6 +1197,18 @@ export function FloatingLoungeWidget() {
         })}
       </div>
 
+      {/* Dual soft radar ripple rings behind main FAB when closed */}
+      {!isChatOpen && !isRadialOpen && (
+        <div
+          aria-hidden="true"
+          style={{ zIndex: 105 }}
+          className="pointer-events-none absolute bottom-0 right-0 h-14 w-14"
+        >
+          <span className="lounge-radar-ring absolute inset-0 rounded-full border-2 border-rose-500/60 dark:border-rose-400/60" />
+          <span className="lounge-radar-ring-delayed absolute inset-0 rounded-full border-2 border-primary-cyan/55" />
+        </div>
+      )}
+
       {/* Main Circular Bottom-Right FAB */}
       <button
         type="button"
@@ -1211,8 +1223,8 @@ export function FloatingLoungeWidget() {
         className={`absolute bottom-0 right-0 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-2 shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 ${
           isChatOpen && activeRing
             ? `bg-card/95 ${activeRing.border} ${activeRing.text} ring-4 ${activeRing.activeRing}`
-            : 'border-primary-cyan/60 bg-linear-to-br from-primary-cyan via-sky-500 to-indigo-600 text-white shadow-[0_8px_28px_rgba(6,182,212,0.42)]'
-        }`}
+            : 'border-white/40 bg-linear-to-br from-primary-cyan via-sky-500 to-indigo-600 text-white shadow-[0_8px_28px_rgba(6,182,212,0.45)]'
+        } ${!isChatOpen && !isRadialOpen ? 'lounge-heartbeat-bounce' : ''}`}
       >
         <ActiveTopicIcon
           className={`h-6 w-6 transition-transform duration-200 ${
@@ -1220,22 +1232,27 @@ export function FloatingLoungeWidget() {
           }`}
         />
 
-        {/* LIVE badge dot on main FAB */}
-        <span
-          className={`absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-card ${
-            hottestRoomId ? 'bg-orange-500' : 'bg-emerald-500'
-          }`}
-        >
-          <span
-            className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-              hottestRoomId ? 'bg-orange-400' : 'bg-emerald-400'
-            }`}
-          />
-        </span>
-
-        {/* Compact LIVE pill at bottom of FAB */}
-        <span className="pointer-events-none absolute -bottom-1.5 rounded-full bg-slate-900 px-1.5 py-0.2 text-[0.55rem] font-black tracking-wider text-white shadow-sm ring-1 ring-white/25">
-          LIVE
+        {/* High-contrast LIVE signal pill with inline broadcast wave SVG */}
+        <span className="pointer-events-none absolute -bottom-2 inline-flex items-center gap-1 rounded-full bg-linear-to-r from-rose-600 via-red-500 to-orange-500 px-2 py-0.5 text-[0.58rem] font-black tracking-wider text-white shadow-[0_2px_10px_rgba(244,63,94,0.65)] ring-2 ring-card">
+          <svg
+            width="9"
+            height="9"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+          </svg>
+          <span>LIVE</span>
         </span>
       </button>
     </div>,

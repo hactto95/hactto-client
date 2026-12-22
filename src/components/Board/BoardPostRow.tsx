@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ArchiveBoxIcon } from '../Archive/ArchiveIcons';
 import { MiniLottoBalls } from './MiniLottoBalls';
 import type { BoardCategoryFilter, BoardPostSummary } from '../../types/board';
@@ -25,7 +25,8 @@ const CATEGORY_META: Record<string, { label: string; className: string }> = {
   },
   WINNING: {
     label: '당첨',
-    className: 'bg-amber-500/12 text-amber-400 border-amber-500/30',
+    className:
+      'bg-amber-500/14 dark:bg-amber-500/12 text-amber-800 dark:text-amber-400 border-amber-500/40 dark:border-amber-500/30',
   },
 };
 
@@ -47,26 +48,6 @@ function formatCompactDate(iso: string): string {
   return `${date.getFullYear() === now.getFullYear() ? '' : `${String(date.getFullYear()).slice(2)}.`}${mm}.${dd}`;
 }
 
-function extractExcerpt(raw?: string): string {
-  if (!raw) return '';
-  const cleaned = raw
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/#{1,6}\s+/g, '')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/^>\s*\[![A-Z]+\]\s*/gim, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned.length > 80 ? `${cleaned.slice(0, 80)}…` : cleaned;
-}
-
 export const BoardPostRow: React.FC<BoardPostRowProps> = ({
   post,
   activeCategory,
@@ -77,8 +58,6 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
   onOpenNicknameMenu,
   previewSlot,
 }) => {
-  const excerpt = useMemo(() => extractExcerpt(post.content), [post.content]);
-
   const thumbnailUrl =
     post.imageUrl ||
     (post.attachments && post.attachments.length > 0
@@ -185,7 +164,7 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
               </h3>
             </div>
 
-            {/* Row 2: Compact Meta (Avatar + Author + Date + Inline Archive Balls OR 1-line Excerpt) */}
+            {/* Row 2: Compact Meta (Avatar + Author + Date + Inline Archive Balls) */}
             <div className="flex items-center gap-2 min-w-0 h-5 text-[11.5px] text-muted">
               <span className="inline-flex items-center gap-1.5 shrink-0">
                 {post.isAi ? (
@@ -271,15 +250,6 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
                   <span className="inline-flex items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2 py-0.5 text-[10px] font-bold text-primary-cyan shrink-0">
                     <ArchiveBoxIcon size={10} />
                     조합 {archiveCount}개
-                  </span>
-                </>
-              ) : excerpt ? (
-                <>
-                  <span className="hidden md:inline text-glass-border-strong shrink-0">
-                    ·
-                  </span>
-                  <span className="hidden md:inline flex-1 min-w-0 truncate text-dim/90">
-                    {excerpt}
                   </span>
                 </>
               ) : null}

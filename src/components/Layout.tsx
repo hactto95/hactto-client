@@ -92,8 +92,32 @@ export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showHelpModal, setShowHelpModal] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [mobileMenuOpenPath, setMobileMenuOpenPath] = useState<string | null>(
+    null,
+  );
+  const isMobileMenuOpen = mobileMenuOpenPath === location.pathname;
+  const setIsMobileMenuOpen = (open: boolean) =>
+    setMobileMenuOpenPath(open ? location.pathname : null);
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    title: string;
+    pathname: string;
+  } | null>(null);
+  const previewGroupTitle =
+    previewState?.pathname === location.pathname ? previewState.title : null;
+  const setPreviewGroupTitle = (
+    updater: string | null | ((prev: string | null) => string | null),
+  ) => {
+    setPreviewState((curr) => {
+      const currentTitle =
+        curr?.pathname === location.pathname ? curr.title : null;
+      const nextTitle =
+        typeof updater === 'function' ? updater(currentTitle) : updater;
+      return nextTitle
+        ? { title: nextTitle, pathname: location.pathname }
+        : null;
+    });
+  };
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<
     'HON' | 'SUBSCRIPTION' | undefined
@@ -128,8 +152,45 @@ export function Layout() {
 
   const [unreadNotiCount, setUnreadNotiCount] = useState(0);
 
+  const headerRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
+
+  // Close desktop submenu preview on outside click or Escape
+  useEffect(() => {
+    if (!previewGroupTitle) return;
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(event.target as Node)
+      ) {
+        setPreviewState(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPreviewState(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [previewGroupTitle]);
+
+  // Lock body scroll while mobile menu drawer is open
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isMobileMenuOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
@@ -140,7 +201,7 @@ export function Layout() {
         hamburgerRef.current &&
         !hamburgerRef.current.contains(event.target as Node)
       ) {
-        setIsMobileMenuOpen(false);
+        setMobileMenuOpenPath(null);
       }
     };
 
@@ -228,6 +289,7 @@ export function Layout() {
     e: React.MouseEvent<HTMLAnchorElement>,
     path: string,
   ) => {
+    setPreviewGroupTitle(null);
     if (isMobileOrTablet) {
       setIsMobileMenuOpen(false);
     }
@@ -286,15 +348,40 @@ export function Layout() {
   );
   const hideAds = shouldHideAdsForSubscriber(isYearlySubscribed);
 
-  // Active sub-items for current group (for quick pill sub-navigation when group has >1 item)
+  // Active sub-items for current group (for inline sub-navigation bar)
   const isMenuPathActive = (targetPath: string) =>
     location.pathname === targetPath ||
     (targetPath === '/home' && location.pathname === '/');
 
+  const filterGroupItems = (
+    items: Array<{ path: string; label: string; isLive?: boolean }>,
+  ) =>
+    isAdminMode
+      ? items.filter(
+          (item) =>
+            item.path !== '/generate' &&
+            item.path !== '/minigame' &&
+            item.path !== '/history' &&
+            item.path !== '/support',
+        )
+      : items;
+
   const activeGroup = MENU_GROUPS.find((g) =>
     g.items.some((item) => isMenuPathActive(item.path)),
   );
-  const hasSubNav = Boolean(activeGroup && activeGroup.items.length > 1);
+  const previewGroup = previewGroupTitle
+    ? MENU_GROUPS.find((g) => g.title === previewGroupTitle)
+    : undefined;
+  const displayedGroup = previewGroup ?? activeGroup;
+  const displayedSubItems = displayedGroup
+    ? filterGroupItems(displayedGroup.items)
+    : [];
+  const isPreviewingOtherGroup = Boolean(
+    previewGroup && previewGroup.title !== activeGroup?.title,
+  );
+  const hasSubNav =
+    displayedSubItems.length > 1 ||
+    (isPreviewingOtherGroup && displayedSubItems.length > 0);
   const adStickyStyle = {
     '--ad-sticky-top': hasSubNav ? '132px' : '88px',
   } as React.CSSProperties;
@@ -304,7 +391,10 @@ export function Layout() {
       {/* =====================================================================
           STICKY GLOBAL NAVIGATION BAR (TOSS / LINEAR STYLE)
          ===================================================================== */}
-      <header className="sticky top-0 z-40 w-full border-b border-glass-border bg-card/85 backdrop-blur-xl transition-colors">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 w-full border-b border-glass-border bg-card/85 backdrop-blur-xl transition-colors"
+      >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6 lg:px-8">
           {/* Left: Brand Logo & Desktop Navigation */}
           <div className="flex shrink-0 items-center gap-4 sm:gap-8">
@@ -327,23 +417,17 @@ export function Layout() {
 
             {/* Desktop Horizontal Navigation */}
             {!isMobileOrTablet && (
-              <nav className="flex items-center gap-1">
+              <nav className="flex items-center gap-1" aria-label="주 메뉴">
                 {MENU_GROUPS.map((group) => {
-                  const filteredItems = isAdminMode
-                    ? group.items.filter(
-                        (item) =>
-                          item.path !== '/generate' &&
-                          item.path !== '/minigame' &&
-                          item.path !== '/history' &&
-                          item.path !== '/support',
-                      )
-                    : group.items;
+                  const filteredItems = filterGroupItems(group.items);
 
                   if (filteredItems.length === 0) return null;
 
-                  const isActive = filteredItems.some((item) =>
+                  const isCurrentRouteGroup = filteredItems.some((item) =>
                     isMenuPathActive(item.path),
                   );
+                  const isDisplayedGroup =
+                    displayedGroup?.title === group.title;
 
                   // Single-item group: direct NavLink
                   if (filteredItems.length === 1) {
@@ -354,7 +438,7 @@ export function Layout() {
                         to={single.path}
                         onClick={(e) => handleTabClick(e, single.path)}
                         className={`rounded-xl px-3.5 py-2 text-[0.9rem] font-semibold no-underline transition-all ${
-                          isActive
+                          isCurrentRouteGroup
                             ? 'bg-primary-cyan/10 text-primary-cyan'
                             : 'text-muted hover:bg-surface-hover hover:text-main'
                         }`}
@@ -364,56 +448,45 @@ export function Layout() {
                     );
                   }
 
-                  // Multi-item group: hover dropdown
+                  // Multi-item group: inline sub-nav bar switcher (no dropdown)
                   return (
-                    <div key={group.title} className="dropdown-container">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleSafeNavigate(filteredItems[0].path)
-                        }
-                        className={`flex cursor-pointer items-center gap-1 rounded-xl border-none px-3.5 py-2 text-[0.9rem] font-semibold transition-all ${
-                          isActive
-                            ? 'bg-primary-cyan/10 text-primary-cyan'
+                    <button
+                      key={group.title}
+                      type="button"
+                      aria-expanded={isDisplayedGroup}
+                      onClick={() =>
+                        setPreviewGroupTitle((prev) => {
+                          if (prev === group.title) return null;
+                          if (group.title === activeGroup?.title) return null;
+                          return group.title;
+                        })
+                      }
+                      className={`relative flex cursor-pointer items-center gap-1.5 rounded-xl border-none px-3.5 py-2 text-[0.9rem] font-semibold transition-all ${
+                        isDisplayedGroup && isPreviewingOtherGroup
+                          ? 'bg-cyan-500/14 text-cyan-700 ring-1 ring-cyan-500/45 dark:bg-cyan-400/14 dark:text-cyan-300 dark:ring-cyan-400/45'
+                          : isCurrentRouteGroup
+                            ? 'bg-primary-cyan/12 text-primary-cyan'
                             : 'bg-transparent text-muted hover:bg-surface-hover hover:text-main'
-                        }`}
-                      >
-                        <span>{group.title}</span>
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="opacity-60"
-                        >
-                          <polyline points="6 9 12 15 18 9" />
-                        </svg>
-                      </button>
-                      <div className="dropdown-menu">
-                        {filteredItems.map((item) => (
-                          <NavLink
-                            key={item.path}
-                            to={item.path}
-                            onClick={(e) => handleTabClick(e, item.path)}
-                            className={({ isActive }) =>
-                              `dropdown-item flex items-center justify-between gap-2 ${isActive || isMenuPathActive(item.path) ? 'active-item' : ''}`
-                            }
-                          >
-                            <span>{item.label}</span>
-                            {'isLive' in item && item.isLive && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-emerald-600 dark:text-emerald-400">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                LIVE
-                              </span>
-                            )}
-                          </NavLink>
-                        ))}
-                      </div>
-                    </div>
+                      }`}
+                    >
+                      <span>{group.title}</span>
+                      {isCurrentRouteGroup && isPreviewingOtherGroup && (
+                        <span
+                          aria-label="현재 위치"
+                          className="h-1.5 w-1.5 rounded-full bg-primary-cyan"
+                        />
+                      )}
+                      {isDisplayedGroup && (
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-x-3 -bottom-[11px] h-[2.5px] rounded-full ${
+                            isPreviewingOtherGroup
+                              ? 'bg-cyan-500 dark:bg-cyan-400'
+                              : 'bg-primary-cyan'
+                          }`}
+                        />
+                      )}
+                    </button>
                   );
                 })}
 
@@ -470,11 +543,11 @@ export function Layout() {
                     const badgeClass = isSubActive
                       ? isYearly
                         ? 'ultra-premium-badge hover:brightness-105'
-                        : 'bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-500/20 text-amber-400 border-amber-400/40 shadow-xs hover:border-amber-400/70 hover:from-amber-500/30 hover:to-amber-500/30'
+                        : 'bg-gradient-to-r from-amber-500/18 via-yellow-400/18 to-amber-500/18 text-amber-800 dark:text-amber-400 border-amber-500/45 dark:border-amber-400/40 shadow-xs hover:border-amber-500/75 dark:hover:border-amber-400/70 hover:from-amber-500/28 hover:to-amber-500/28'
                       : isSubCancelScheduled
                         ? isYearly
                           ? 'ultra-premium-badge border-dashed opacity-90 hover:brightness-105'
-                          : 'border-dashed bg-gradient-to-r from-amber-500/15 via-yellow-400/15 to-amber-500/15 text-amber-400/90 border-amber-400/45 hover:border-amber-400/75'
+                          : 'border-dashed bg-gradient-to-r from-amber-500/15 via-yellow-400/15 to-amber-500/15 text-amber-800/90 dark:text-amber-400/90 border-amber-500/45 dark:border-amber-400/45 hover:border-amber-500/75 dark:hover:border-amber-400/75'
                         : 'border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan hover:bg-primary-cyan/20';
 
                     return (
@@ -504,7 +577,7 @@ export function Layout() {
                                 height="12"
                                 viewBox="0 0 24 24"
                                 fill="currentColor"
-                                className="text-amber-400 shrink-0"
+                                className="text-amber-600 dark:text-amber-400 shrink-0"
                                 aria-hidden="true"
                               >
                                 <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
@@ -623,26 +696,37 @@ export function Layout() {
           </div>
         </div>
 
-        {/* Sub-navigation Pill Bar when current group has multiple sub-pages */}
-        {activeGroup && activeGroup.items.length > 1 && (
-          <div className="border-t border-glass-border bg-surface/60">
+        {/* Sub-navigation Pill Bar (inline submenu line below top nav) */}
+        {hasSubNav && displayedGroup && (
+          <div
+            className={`border-t transition-colors ${
+              isPreviewingOtherGroup
+                ? 'border-cyan-500/30 bg-cyan-500/[0.06] dark:border-cyan-400/25 dark:bg-cyan-400/[0.06]'
+                : 'border-glass-border bg-surface/60'
+            }`}
+          >
             <div className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
-              {activeGroup.items.map((sub) => (
+              {displayedSubItems.map((sub) => (
                 <NavLink
                   key={sub.path}
                   to={sub.path}
                   onClick={(e) => handleTabClick(e, sub.path)}
-                  className={({ isActive }) =>
-                    `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-[0.82rem] font-semibold no-underline transition-all ${
-                      isActive || isMenuPathActive(sub.path)
+                  className={({ isActive }) => {
+                    const showSelected =
+                      !isPreviewingOtherGroup &&
+                      (isActive || isMenuPathActive(sub.path));
+                    return `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-[0.82rem] font-semibold no-underline transition-all ${
+                      showSelected
                         ? 'bg-card text-primary-cyan shadow-xs ring-1 ring-glass-border'
-                        : 'text-muted hover:text-main'
-                    }`
-                  }
+                        : isPreviewingOtherGroup
+                          ? 'text-muted hover:bg-cyan-500/12 hover:text-cyan-700 dark:hover:bg-cyan-400/12 dark:hover:text-cyan-300'
+                          : 'text-muted hover:bg-card/70 hover:text-main'
+                    }`;
+                  }}
                 >
                   <span>{sub.label}</span>
                   {'isLive' in sub && sub.isLive && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-emerald-600 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-emerald-700 dark:text-emerald-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                       LIVE
                     </span>
@@ -653,11 +737,11 @@ export function Layout() {
           </div>
         )}
 
-        {/* Mobile / Tablet Slide-Down Drawer */}
+        {/* Mobile / Tablet Slide-Down Drawer (scrollable within viewport) */}
         {isMobileOrTablet && isMobileMenuOpen && (
           <div
             ref={menuRef}
-            className="border-t border-glass-border bg-card px-4 py-4 shadow-xl"
+            className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-glass-border bg-card px-4 py-4 pb-8 shadow-xl"
           >
             <div className="mx-auto flex max-w-7xl flex-col gap-2">
               {MENU_GROUPS.map((group) => {
