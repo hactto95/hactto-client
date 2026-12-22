@@ -629,7 +629,7 @@ export function AnomalyDetection() {
                   <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-main">
                     <span>P(이상 | 직전 이상)</span>
                     {report.markov.currentState === 'ANOMALY' && (
-                      <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[0.6rem] font-bold text-rose-300">
+                      <span className="rounded bg-rose-500/15 dark:bg-rose-500/20 px-1.5 py-0.5 text-[0.6rem] font-bold text-rose-700 dark:text-rose-300">
                         현재
                       </span>
                     )}
@@ -705,7 +705,7 @@ export function AnomalyDetection() {
                   <span className="font-mono text-2xl font-extrabold text-amber-400 tabular-nums">
                     {formatPct(currentHazardBin.ci.rate, 1)}
                   </span>
-                  <span className="shrink-0 whitespace-nowrap rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[0.68rem] font-bold text-amber-300">
+                  <span className="shrink-0 whitespace-nowrap rounded-md border border-amber-500/40 dark:border-amber-500/30 bg-amber-500/12 dark:bg-amber-500/10 px-2 py-0.5 font-mono text-[0.68rem] font-bold text-amber-800 dark:text-amber-300">
                     {currentHazardBin.label} 구간
                   </span>
                 </div>
@@ -1153,7 +1153,7 @@ export function AnomalyDetection() {
                   setActiveTagFilter(null);
                   setVisibleCount(20);
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/25"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/12 dark:bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-700 dark:text-rose-300 transition-colors hover:bg-rose-500/20 dark:hover:bg-rose-500/25"
               >
                 <span>{ANOMALY_TAG_META[activeTagFilter].shortLabel}</span>
                 <span>✕</span>
