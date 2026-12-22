@@ -161,7 +161,8 @@ export const ANOMALY_TAG_META: Record<AnomalyTagCode, AnomalyTagMeta> = {
     shortLabel: '고합계',
     description: '당첨번호 6개의 합계가 평균(138) 대비 크게 높은 회차',
     criteria: '총합 ≥ 180',
-    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    badgeClass:
+      'bg-rose-500/12 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 dark:border-rose-500/30',
     theoreticalRate: 9.2,
   },
   LOW_SUM: {
@@ -170,7 +171,8 @@ export const ANOMALY_TAG_META: Record<AnomalyTagCode, AnomalyTagMeta> = {
     shortLabel: '저합계',
     description: '당첨번호 6개의 합계가 평균(138) 대비 크게 낮은 회차',
     criteria: '총합 ≤ 95',
-    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+    badgeClass:
+      'bg-sky-500/12 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/35 dark:border-sky-500/30',
     theoreticalRate: 9.2,
   },
   DECADE_CLUSTER: {
@@ -179,7 +181,8 @@ export const ANOMALY_TAG_META: Record<AnomalyTagCode, AnomalyTagMeta> = {
     shortLabel: '구간편중',
     description: '특정 10번대 구간에 번호가 집중되거나 빈 구간이 과도한 회차',
     criteria: '단일 구간 ≥ 4개 또는 빈 구간 ≥ 2 & 최대 ≥ 3',
-    badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    badgeClass:
+      'bg-amber-500/15 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40 dark:border-amber-500/30',
     theoreticalRate: 13.8,
   },
   EXTREME_HIGH_LOW: {
@@ -188,7 +191,8 @@ export const ANOMALY_TAG_META: Record<AnomalyTagCode, AnomalyTagMeta> = {
     shortLabel: '극단고저',
     description: '저번호(1~22) 또는 고번호(23~45)로 6개 모두 쏠린 회차',
     criteria: '고저비 6:0 또는 0:6',
-    badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+    badgeClass:
+      'bg-orange-500/14 dark:bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/40 dark:border-orange-500/30',
     theoreticalRate: 2.9,
   },
   EXTREME_ODD_EVEN: {
@@ -197,7 +201,8 @@ export const ANOMALY_TAG_META: Record<AnomalyTagCode, AnomalyTagMeta> = {
     shortLabel: '극단홀짝',
     description: '홀수 또는 짝수로 6개 번호가 모두 통일된 회차',
     criteria: '홀짝비 6:0 또는 0:6',
-    badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+    badgeClass:
+      'bg-purple-500/12 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/35 dark:border-purple-500/30',
     theoreticalRate: 2.7,
   },
   LOW_AC: {
@@ -206,7 +211,8 @@ export const ANOMALY_TAG_META: Record<AnomalyTagCode, AnomalyTagMeta> = {
     shortLabel: '저AC',
     description: '번호 간 간격 패턴이 단순하게 반복되는 낮은 AC값 회차',
     criteria: 'AC ≤ 4',
-    badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    badgeClass:
+      'bg-cyan-500/12 dark:bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-500/40 dark:border-cyan-500/30',
     theoreticalRate: 6.8,
   },
   CONSECUTIVE_CLUSTER: {
@@ -215,7 +221,8 @@ export const ANOMALY_TAG_META: Record<AnomalyTagCode, AnomalyTagMeta> = {
     shortLabel: '연번밀집',
     description: '3연번 이상이 출현하거나 2연번 이상 쌍이 2개 이상 발생한 회차',
     criteria: '3연번 이상 또는 연번쌍 ≥ 2개',
-    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    badgeClass:
+      'bg-emerald-500/12 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/40 dark:border-emerald-500/30',
     theoreticalRate: 6.9,
   },
 };

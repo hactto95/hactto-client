@@ -161,7 +161,7 @@ const MetricTooltipPill: React.FC<MetricTooltipPillProps> = ({
               </span>
             </div>
             <p className="m-0 text-muted whitespace-normal">{description}</p>
-            <div className="mt-2 rounded-lg bg-amber-500/10 border border-amber-400/25 px-2.5 py-1.5 text-[0.7rem] font-semibold text-amber-300 leading-snug">
+            <div className="mt-2 rounded-lg bg-amber-500/12 dark:bg-amber-500/10 border border-amber-500/35 dark:border-amber-400/25 px-2.5 py-1.5 text-[0.7rem] font-semibold text-amber-800 dark:text-amber-300 leading-snug">
               해석 기준: {guide}
             </div>
           </div>,
