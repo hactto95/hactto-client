@@ -41,6 +41,11 @@ import { BoardSidebar } from '../../components/Board/BoardSidebar';
 import { BoardPagination } from '../../components/Board/BoardPagination';
 import { ArchiveBoxIcon } from '../../components/Archive/ArchiveIcons';
 import { AdSenseBanner } from '../../components/AdSenseBanner';
+import {
+  EquippedBadgeChip,
+  EquippedBadgeIconOnly,
+} from '../../components/Workspace/BadgeEmblem';
+import { EQUIPPED_BADGE_CHANGED_EVENT } from '../../services/workspaceApi';
 
 const BoardRichEditor = React.lazy(
   () => import('../../components/Board/BoardRichEditor'),
@@ -52,7 +57,12 @@ interface PostComment {
   userId: string;
   content: string;
   createdAt: string;
-  user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
+  user?: {
+    id?: string;
+    nickname?: string | null;
+    avatarUrl?: string | null;
+    equippedBadgeKey?: string | null;
+  };
   _count?: { likes: number };
   isLiked?: boolean;
   isAdmin?: boolean;
@@ -80,7 +90,12 @@ interface Post {
   }[];
   viewCount?: number;
   createdAt: string;
-  user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
+  user?: {
+    id?: string;
+    nickname?: string | null;
+    avatarUrl?: string | null;
+    equippedBadgeKey?: string | null;
+  };
   _count?: { likes: number; comments: number; archiveLinks?: number };
   isLiked?: boolean;
   isAdmin?: boolean;
@@ -304,6 +319,86 @@ export function Board() {
 
   // Detail view state
   const [activePost, setActivePost] = useState<Post | null>(null);
+
+  // Sync own equipped achievement badge live across board list, highlights, detail, and comments
+  useEffect(() => {
+    if (!userId) return;
+    const patchComments = (
+      comments: PostComment[] | undefined,
+      nextBadgeKey: string | null,
+    ): PostComment[] | undefined =>
+      comments?.map((c) => ({
+        ...c,
+        user:
+          c.userId === userId && !c.isAdmin && c.user
+            ? { ...c.user, equippedBadgeKey: nextBadgeKey }
+            : c.user,
+        replies: patchComments(c.replies, nextBadgeKey),
+      }));
+
+    const patchSummaryList = <
+      T extends {
+        userId?: string;
+        isAi?: boolean;
+        isAdmin?: boolean;
+        user?: {
+          id?: string;
+          nickname?: string | null;
+          avatarUrl?: string | null;
+          equippedBadgeKey?: string | null;
+        };
+      },
+    >(
+      list: T[],
+      nextBadgeKey: string | null,
+    ): T[] =>
+      list.map((item) => {
+        const isMine = item.userId === userId || item.user?.id === userId;
+        if (!isMine || item.isAi || item.isAdmin || !item.user) return item;
+        return {
+          ...item,
+          user: { ...item.user, equippedBadgeKey: nextBadgeKey },
+        };
+      });
+
+    const handleBadgeChange = (event: Event) => {
+      const nextBadgeKey = (event as CustomEvent<string | null>).detail ?? null;
+      setPosts((prev) => patchSummaryList(prev, nextBadgeKey));
+      setHighlights((prev) =>
+        prev
+          ? {
+              ...prev,
+              hotPosts: patchSummaryList(prev.hotPosts, nextBadgeKey),
+              latestAiPosts: patchSummaryList(prev.latestAiPosts, nextBadgeKey),
+              recentWinnings: patchSummaryList(
+                prev.recentWinnings,
+                nextBadgeKey,
+              ),
+            }
+          : prev,
+      );
+      setActivePost((prev) => {
+        if (!prev) return prev;
+        const isMine = prev.userId === userId || prev.user?.id === userId;
+        return {
+          ...prev,
+          user:
+            isMine && !prev.isAi && !prev.isAdmin && prev.user
+              ? { ...prev.user, equippedBadgeKey: nextBadgeKey }
+              : prev.user,
+          comments: patchComments(prev.comments, nextBadgeKey),
+        };
+      });
+    };
+
+    window.addEventListener(EQUIPPED_BADGE_CHANGED_EVENT, handleBadgeChange);
+    return () => {
+      window.removeEventListener(
+        EQUIPPED_BADGE_CHANGED_EVENT,
+        handleBadgeChange,
+      );
+    };
+  }, [userId]);
   const [showAttachmentDropdown, setShowAttachmentDropdown] = useState(false);
   const [modalPreviewImage, setModalPreviewImage] = useState<string | null>(
     null,
@@ -2053,9 +2148,9 @@ export function Board() {
                       [M] 관리자
                     </span>
                   ) : (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <div
-                        className="w-6 h-6 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-xs"
+                        className="w-6 h-6 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-xs shrink-0"
                         style={
                           activePost.user?.avatarUrl
                             ? {
@@ -2068,8 +2163,14 @@ export function Board() {
                           (activePost.user?.nickname?.charAt(0) ||
                             activePost.userId.charAt(0))}
                       </div>
-                      {activePost.user?.nickname ||
-                        activePost.userId.substring(0, 8)}
+                      <span>
+                        {activePost.user?.nickname ||
+                          activePost.userId.substring(0, 8)}
+                      </span>
+                      <EquippedBadgeChip
+                        badgeKey={activePost.user?.equippedBadgeKey}
+                        compact
+                      />
                     </div>
                   )}
                 </span>
@@ -2677,7 +2778,7 @@ export function Board() {
                           ) : (
                             <div className="flex items-center gap-1">
                               <div
-                                className="w-5 h-5 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[10px]"
+                                className="w-5 h-5 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[10px] shrink-0"
                                 style={
                                   comment.user?.avatarUrl
                                     ? {
@@ -2690,8 +2791,13 @@ export function Board() {
                                   (comment.user?.nickname?.charAt(0) ||
                                     comment.userId.charAt(0))}
                               </div>
-                              {comment.user?.nickname ||
-                                comment.userId.substring(0, 8)}
+                              <span>
+                                {comment.user?.nickname ||
+                                  comment.userId.substring(0, 8)}
+                              </span>
+                              <EquippedBadgeIconOnly
+                                badgeKey={comment.user?.equippedBadgeKey}
+                              />
                             </div>
                           )}
                         </span>
@@ -2829,7 +2935,7 @@ export function Board() {
                                   ) : (
                                     <div className="flex items-center gap-1">
                                       <div
-                                        className="w-4 h-4 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[9px]"
+                                        className="w-4 h-4 rounded-full bg-cover bg-center bg-gradient-to-br from-primary-cyan/20 to-primary-purple/20 flex items-center justify-center text-[9px] shrink-0"
                                         style={
                                           reply.user?.avatarUrl
                                             ? {
@@ -2842,8 +2948,13 @@ export function Board() {
                                           (reply.user?.nickname?.charAt(0) ||
                                             reply.userId.charAt(0))}
                                       </div>
-                                      {reply.user?.nickname ||
-                                        reply.userId.substring(0, 8)}
+                                      <span>
+                                        {reply.user?.nickname ||
+                                          reply.userId.substring(0, 8)}
+                                      </span>
+                                      <EquippedBadgeIconOnly
+                                        badgeKey={reply.user?.equippedBadgeKey}
+                                      />
                                     </div>
                                   )}
                                 </span>
