@@ -1,4 +1,5 @@
 import React from 'react';
+import { EquippedBadgeIconOnly } from '../Workspace/BadgeEmblem';
 import { MiniLottoBalls } from './MiniLottoBalls';
 import type { BoardPostSummary } from '../../types/board';
 
@@ -94,8 +95,13 @@ export const BoardWinningGalleryCard: React.FC<
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-glass-border/70 text-[11px] text-muted">
-          <span className="truncate font-medium">
-            {post.user?.nickname || '익명'}
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <span className="truncate font-medium">
+              {post.user?.nickname || '익명'}
+            </span>
+            {!post.isAi && !post.isAdmin && (
+              <EquippedBadgeIconOnly badgeKey={post.user?.equippedBadgeKey} />
+            )}
           </span>
           <div className="flex items-center gap-2.5 shrink-0 tabular-nums text-dim">
             <span className="inline-flex items-center gap-1">

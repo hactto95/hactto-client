@@ -44,7 +44,12 @@ export interface BoardPostSummary {
   isAi?: boolean;
   isAdmin?: boolean;
   aiPostType?: 'WEEKLY_KNOWHOW' | 'QUANT_ANALYSIS' | null;
-  user?: { id?: string; nickname?: string | null; avatarUrl?: string | null };
+  user?: {
+    id?: string;
+    nickname?: string | null;
+    avatarUrl?: string | null;
+    equippedBadgeKey?: string | null;
+  };
   _count?: { likes: number; comments: number; archiveLinks?: number };
   attachments?: {
     id: number;
