@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
-import { useAuth } from '../../context/AuthContext';
+import { authFetch, useAuth } from '../../context/AuthContext';
 import { ToolSeoGuide } from '../../components/ToolSeoGuide';
 import { TOOL_SEO_BY_PATH } from '../../data/toolSeoMeta';
 import {
@@ -39,6 +39,118 @@ import {
 } from '../../utils/guestTrial';
 
 const DEFAULT_WEIGHTS = [25, 20, 18, 15, 12, 10];
+const FAVORITE_ALGORITHMS_STORAGE_KEY = 'hactto:favorite-algorithms';
+const MAX_FAVORITE_ALGORITHMS = 50;
+
+function normalizeFavoriteList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= MAX_FAVORITE_ALGORITHMS) break;
+  }
+  return out;
+}
+
+function readLocalFavoriteAlgorithms(): string[] {
+  try {
+    const raw = localStorage.getItem(FAVORITE_ALGORITHMS_STORAGE_KEY);
+    if (!raw) return [];
+    return normalizeFavoriteList(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalFavoriteAlgorithms(favorites: string[]): void {
+  try {
+    localStorage.setItem(
+      FAVORITE_ALGORITHMS_STORAGE_KEY,
+      JSON.stringify(normalizeFavoriteList(favorites)),
+    );
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+}
+
+function getAlgorithmGroupKey(type: string): string {
+  const parts = type.split('_');
+  return parts[parts.length - 1];
+}
+
+function groupAlgorithmsWithFavorites(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  algorithmTypes: any[],
+  favoriteAlgorithms: string[],
+  isAuthenticated: boolean,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Record<string, any[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const algoByType = new Map<string, any>();
+  algorithmTypes.forEach((algo) => {
+    const type = typeof algo === 'object' ? algo.type : algo;
+    algoByType.set(type, algo);
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const favoriteItems: any[] = [];
+  const favoriteSet = new Set<string>();
+  favoriteAlgorithms.forEach((type) => {
+    const algo = algoByType.get(type);
+    if (algo && !favoriteSet.has(type)) {
+      favoriteSet.add(type);
+      favoriteItems.push(algo);
+    }
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rawGroupedAlgorithms: Record<string, any[]> = {};
+  algorithmTypes.forEach((algo) => {
+    const type = typeof algo === 'object' ? algo.type : algo;
+    if (favoriteSet.has(type)) return;
+    const tier = getAlgorithmTier(algo);
+    const groupKey =
+      tier === 'ULTRA_PREMIUM'
+        ? 'ULTRA_PREMIUM'
+        : tier === 'PREMIUM'
+          ? 'PREMIUM'
+          : getAlgorithmGroupKey(type);
+    if (!rawGroupedAlgorithms[groupKey]) {
+      rawGroupedAlgorithms[groupKey] = [];
+    }
+    rawGroupedAlgorithms[groupKey].push(algo);
+  });
+
+  const GROUP_ORDER = isAuthenticated
+    ? ['ULTRA_PREMIUM', 'PREMIUM', 'WEIGHTS', 'FREQUENCY', 'BALANCE']
+    : ['WEIGHTS', 'FREQUENCY', 'BALANCE', 'PREMIUM', 'ULTRA_PREMIUM'];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const groupedAlgorithms: Record<string, any[]> = {};
+  if (favoriteItems.length > 0) {
+    groupedAlgorithms['FAVORITES'] = favoriteItems;
+  }
+  GROUP_ORDER.forEach((key) => {
+    if (rawGroupedAlgorithms[key] && rawGroupedAlgorithms[key].length > 0) {
+      groupedAlgorithms[key] = rawGroupedAlgorithms[key];
+    }
+  });
+  Object.keys(rawGroupedAlgorithms).forEach((key) => {
+    if (
+      !groupedAlgorithms[key] &&
+      rawGroupedAlgorithms[key] &&
+      rawGroupedAlgorithms[key].length > 0
+    ) {
+      groupedAlgorithms[key] = rawGroupedAlgorithms[key];
+    }
+  });
+  return groupedAlgorithms;
+}
 
 export function Generate() {
   const {
@@ -142,44 +254,141 @@ export function Generate() {
     };
   }, [generatedNumbers, showGenerateConfirmModal]);
 
-  // 알고리즘 유형 그룹화를 위한 헬퍼 함수 및 가공
-  const getGroupKey = (type: string) => {
-    const parts = type.split('_');
-    return parts[parts.length - 1]; // 마지막 인덱스 (WEIGHTS, FREQUENCY 등)
-  };
+  // Favorite algorithms state & serialized server sync
+  const [guestFavorites, setGuestFavorites] = useState<string[]>(() =>
+    readLocalFavoriteAlgorithms(),
+  );
+  const [serverFavorites, setServerFavorites] = useState<string[]>([]);
+  const favoriteAlgorithms = isAuthenticated ? serverFavorites : guestFavorites;
+  const favoriteAlgorithmsRef = useRef<string[]>(favoriteAlgorithms);
+  const lastConfirmedFavoritesRef = useRef<string[]>(favoriteAlgorithms);
+  const favoriteSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rawGroupedAlgorithms: Record<string, any[]> = {};
-  algorithmTypes.forEach((algo) => {
-    const type = typeof algo === 'object' ? algo.type : algo;
-    const tier = getAlgorithmTier(algo);
-    const groupKey =
-      tier === 'ULTRA_PREMIUM'
-        ? 'ULTRA_PREMIUM'
-        : tier === 'PREMIUM'
-          ? 'PREMIUM'
-          : getGroupKey(type);
-    if (!rawGroupedAlgorithms[groupKey]) {
-      rawGroupedAlgorithms[groupKey] = [];
-    }
-    rawGroupedAlgorithms[groupKey].push(algo);
-  });
+  useEffect(() => {
+    favoriteAlgorithmsRef.current = favoriteAlgorithms;
+  }, [favoriteAlgorithms]);
 
-  const GROUP_ORDER = isAuthenticated
-    ? ['ULTRA_PREMIUM', 'PREMIUM', 'WEIGHTS', 'FREQUENCY', 'BALANCE']
-    : ['WEIGHTS', 'FREQUENCY', 'BALANCE', 'PREMIUM', 'ULTRA_PREMIUM'];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const groupedAlgorithms: Record<string, any[]> = {};
-  GROUP_ORDER.forEach((key) => {
-    if (rawGroupedAlgorithms[key]) {
-      groupedAlgorithms[key] = rawGroupedAlgorithms[key];
+  useEffect(() => {
+    let cancelled = false;
+    if (!isAuthenticated || !userId) {
+      return;
     }
-  });
-  Object.keys(rawGroupedAlgorithms).forEach((key) => {
-    if (!groupedAlgorithms[key]) {
-      groupedAlgorithms[key] = rawGroupedAlgorithms[key];
-    }
-  });
+
+    const loadServerFavorites = async () => {
+      try {
+        const res = await authFetch(`${API_BASE_URL}/user/preferences`);
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        const remoteFavorites = json?.data?.favoriteAlgorithms as
+          | string[]
+          | null
+          | undefined;
+
+        if (cancelled) return;
+
+        if (Array.isArray(remoteFavorites)) {
+          const normalized = normalizeFavoriteList(remoteFavorites);
+          setServerFavorites(normalized);
+          lastConfirmedFavoritesRef.current = normalized;
+        } else {
+          // Server value is null (never configured): migrate guest localStorage once if present
+          const localFavs = readLocalFavoriteAlgorithms();
+          if (localFavs.length > 0) {
+            setServerFavorites(localFavs);
+            const patchRes = await authFetch(
+              `${API_BASE_URL}/user/preferences`,
+              {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ favoriteAlgorithms: localFavs }),
+              },
+            );
+            if (!cancelled && patchRes.ok) {
+              const patchJson = await patchRes.json();
+              const synced = normalizeFavoriteList(
+                patchJson?.data?.favoriteAlgorithms ?? localFavs,
+              );
+              setServerFavorites(synced);
+              lastConfirmedFavoritesRef.current = synced;
+            }
+          } else {
+            setServerFavorites([]);
+            lastConfirmedFavoritesRef.current = [];
+          }
+        }
+      } catch {
+        // Keep current state on non-blocking preferences load error
+      }
+    };
+
+    loadServerFavorites();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, userId]);
+
+  const toggleFavoriteAlgorithm = useCallback(
+    (algoType: string) => {
+      const current = favoriteAlgorithmsRef.current;
+      const exists = current.includes(algoType);
+      const nextFavorites = exists
+        ? current.filter((t) => t !== algoType)
+        : normalizeFavoriteList([...current, algoType]);
+
+      favoriteAlgorithmsRef.current = nextFavorites;
+
+      if (!isAuthenticated) {
+        setGuestFavorites(nextFavorites);
+        writeLocalFavoriteAlgorithms(nextFavorites);
+        lastConfirmedFavoritesRef.current = nextFavorites;
+        return;
+      }
+
+      setServerFavorites(nextFavorites);
+
+      // Serialize server PATCH calls to prevent out-of-order overwrites on rapid clicks
+      favoriteSyncQueueRef.current = favoriteSyncQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          try {
+            const res = await authFetch(`${API_BASE_URL}/user/preferences`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ favoriteAlgorithms: nextFavorites }),
+            });
+            if (!res.ok) throw new Error('Failed to save favorite algorithms');
+            const json = await res.json();
+            const confirmed = normalizeFavoriteList(
+              json?.data?.favoriteAlgorithms ?? nextFavorites,
+            );
+            lastConfirmedFavoritesRef.current = confirmed;
+          } catch {
+            favoriteAlgorithmsRef.current = lastConfirmedFavoritesRef.current;
+            setServerFavorites(lastConfirmedFavoritesRef.current);
+            showAlert(
+              'error',
+              '즐겨찾기 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+            );
+          }
+        });
+    },
+    [isAuthenticated, showAlert],
+  );
+
+  const favoriteAlgorithmSet = useMemo(
+    () => new Set(favoriteAlgorithms),
+    [favoriteAlgorithms],
+  );
+
+  const groupedAlgorithms = useMemo(
+    () =>
+      groupAlgorithmsWithFavorites(
+        algorithmTypes,
+        favoriteAlgorithms,
+        isAuthenticated,
+      ),
+    [algorithmTypes, favoriteAlgorithms, isAuthenticated],
+  );
 
   // Personal Weight States
   const [weights, setWeights] = useState<number[]>(DEFAULT_WEIGHTS);
@@ -388,8 +597,17 @@ export function Generate() {
   // Click outside to close custom select dropdown
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('.custom-select-container')) {
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+      const clickedInside =
+        path.some(
+          (node) =>
+            node instanceof HTMLElement &&
+            node.classList.contains('custom-select-container'),
+        ) ||
+        Boolean(
+          (e.target as HTMLElement | null)?.closest('.custom-select-container'),
+        );
+      if (!clickedInside) {
         setIsDropdownOpen(false);
       }
     };
@@ -625,14 +843,32 @@ export function Generate() {
                         {/* 그룹 헤더 */}
                         <div
                           className={`pt-1.5 px-3.5 pb-1 text-[0.72rem] font-bold uppercase tracking-[0.05em] border-b border-glass-border mb-1 flex items-center justify-between ${
-                            groupName === 'ULTRA_PREMIUM'
-                              ? 'text-slate-700 dark:text-slate-100'
-                              : groupName === 'PREMIUM'
-                                ? 'text-amber-400'
-                                : 'text-primary-cyan'
+                            groupName === 'FAVORITES'
+                              ? 'text-rose-500 dark:text-rose-400'
+                              : groupName === 'ULTRA_PREMIUM'
+                                ? 'text-slate-700 dark:text-slate-100'
+                                : groupName === 'PREMIUM'
+                                  ? 'text-amber-400'
+                                  : 'text-primary-cyan'
                           }`}
                         >
                           <span className="inline-flex items-center gap-1.5">
+                            {groupName === 'FAVORITES' && (
+                              <svg
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="text-rose-500 dark:text-rose-400 shrink-0"
+                                aria-hidden="true"
+                              >
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                              </svg>
+                            )}
                             {groupName === 'ULTRA_PREMIUM' && (
                               <svg
                                 width="12"
@@ -657,16 +893,23 @@ export function Generate() {
                                 <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
                               </svg>
                             )}
-                            {groupName === 'ULTRA_PREMIUM'
-                              ? 'U · PREMIUM 구독자 전용 초고도화 분석형'
-                              : groupName === 'PREMIUM'
-                                ? 'PREMIUM 고도화 수학·연결성 분석형'
-                                : groupName === 'WEIGHTS'
-                                  ? '가중치 분석형'
-                                  : groupName === 'FREQUENCY'
-                                    ? '빈도 분석형'
-                                    : '균형 분석형'}
+                            {groupName === 'FAVORITES'
+                              ? '즐겨찾기'
+                              : groupName === 'ULTRA_PREMIUM'
+                                ? 'U · PREMIUM 구독자 전용 초고도화 분석형'
+                                : groupName === 'PREMIUM'
+                                  ? 'PREMIUM 고도화 수학·연결성 분석형'
+                                  : groupName === 'WEIGHTS'
+                                    ? '가중치 분석형'
+                                    : groupName === 'FREQUENCY'
+                                      ? '빈도 분석형'
+                                      : '균형 분석형'}
                           </span>
+                          {groupName === 'FAVORITES' && (
+                            <span className="text-[0.65rem] text-rose-500/85 dark:text-rose-400/85 font-semibold">
+                              {types.length}개
+                            </span>
+                          )}
                           {groupName === 'ULTRA_PREMIUM' && (
                             <span className="inline-flex items-center justify-center text-[0.65rem] font-extrabold leading-none px-2 py-1 rounded-full ultra-premium-badge">
                               구독자 전용
@@ -679,85 +922,143 @@ export function Generate() {
                           )}
                         </div>
                         {/* 그룹 내 아이템 */}
-                        {types.map((algo) => {
-                          const type =
-                            typeof algo === 'object' ? algo.type : algo;
-                          const badge = getBadgeDetails(type);
-                          const isSelected = generatingAlgo === type;
-                          const isUltra = isUltraPremiumAlgorithm(algo);
-                          const isPrem = isPremiumAlgorithm(algo);
-                          const isLockedForGuest =
-                            !isAuthenticated && (isUltra || isPrem);
-                          const algoHon = isLockedForGuest
-                            ? '로그인 필요'
-                            : isUltra
-                              ? isSubscriber
-                                ? '구독 전용 · 무료'
-                                : '구독자 전용'
-                              : typeof algo === 'object' && algo.complexity
-                                ? `${algo.complexity} HON`
-                                : badge.text;
-                          return (
-                            <div
-                              key={type}
-                              aria-disabled={isLockedForGuest}
-                              title={
-                                isLockedForGuest
-                                  ? '로그인 후 PREMIUM 이상 알고리즘을 이용할 수 있습니다.'
-                                  : undefined
-                              }
-                              className={`custom-select-option ${isSelected ? 'selected' : ''} px-3.5 py-2.5 rounded-lg transition-all duration-150 flex justify-between items-center text-left border-l-[3px] ${
-                                isLockedForGuest
-                                  ? 'border-l-transparent bg-transparent opacity-50 cursor-not-allowed'
-                                  : isSelected
-                                    ? isUltra
-                                      ? 'border-l-violet-400 bg-violet-400/10 cursor-pointer'
-                                      : 'border-l-yellow-400 bg-yellow-400/10 cursor-pointer'
-                                    : 'border-l-transparent bg-transparent hover:bg-surface-hover hover:border-l-glass-border-strong cursor-pointer'
-                              }`}
-                              onClick={() => {
-                                if (isLockedForGuest) return;
-                                if (hasUnsavedWeights) {
-                                  setUnsavedActionTarget(() => () => {
-                                    setGeneratingAlgo(type);
-                                    setIsDropdownOpen(false);
-                                  });
-                                  setShowUnsavedModal(true);
-                                } else {
-                                  setGeneratingAlgo(type);
-                                  setIsDropdownOpen(false);
-                                }
-                              }}
-                            >
-                              <span
-                                className={`font-semibold text-[0.9rem] flex items-center gap-2 flex-wrap ${
-                                  isSelected
-                                    ? isUltra
-                                      ? 'text-violet-600 dark:text-slate-100'
-                                      : 'text-yellow-600 dark:text-yellow-400'
-                                    : 'text-main'
+                        <ul className="list-none m-0 p-0 flex flex-col gap-0.5">
+                          {types.map((algo) => {
+                            const type =
+                              typeof algo === 'object' ? algo.type : algo;
+                            const algoDisplayName = parseAlgorithmName(algo);
+                            const badge = getBadgeDetails(type);
+                            const isSelected = generatingAlgo === type;
+                            const isUltra = isUltraPremiumAlgorithm(algo);
+                            const isPrem = isPremiumAlgorithm(algo);
+                            const isLockedForGuest =
+                              !isAuthenticated && (isUltra || isPrem);
+                            const isFavorited = favoriteAlgorithmSet.has(type);
+                            const canToggleFavorite =
+                              !isLockedForGuest || isFavorited;
+                            const algoHon = isLockedForGuest
+                              ? '로그인 필요'
+                              : isUltra
+                                ? isSubscriber
+                                  ? '구독 전용 · 무료'
+                                  : '구독자 전용'
+                                : typeof algo === 'object' && algo.complexity
+                                  ? `${algo.complexity} HON`
+                                  : badge.text;
+                            return (
+                              <li
+                                key={type}
+                                className={`custom-select-option ${isSelected ? 'selected' : ''} rounded-lg transition-all duration-150 flex items-center justify-between gap-1 border-l-[3px] ${
+                                  isLockedForGuest
+                                    ? 'border-l-transparent bg-transparent opacity-50'
+                                    : isSelected
+                                      ? isUltra
+                                        ? 'border-l-violet-400 bg-violet-400/10'
+                                        : 'border-l-yellow-400 bg-yellow-400/10'
+                                      : 'border-l-transparent bg-transparent hover:bg-surface-hover hover:border-l-glass-border-strong'
                                 }`}
                               >
-                                {isUltra && (
-                                  <UltraPremiumBadge showTooltip={false} />
+                                <button
+                                  type="button"
+                                  disabled={isLockedForGuest}
+                                  title={
+                                    isLockedForGuest
+                                      ? '로그인 후 PREMIUM 이상 알고리즘을 이용할 수 있습니다.'
+                                      : undefined
+                                  }
+                                  className={`flex-1 min-w-0 bg-transparent border-none px-3.5 py-2.5 flex justify-between items-center gap-2 text-left ${
+                                    isLockedForGuest
+                                      ? 'cursor-not-allowed'
+                                      : 'cursor-pointer'
+                                  }`}
+                                  onClick={() => {
+                                    if (isLockedForGuest) return;
+                                    if (hasUnsavedWeights) {
+                                      setUnsavedActionTarget(() => () => {
+                                        setGeneratingAlgo(type);
+                                        setIsDropdownOpen(false);
+                                      });
+                                      setShowUnsavedModal(true);
+                                    } else {
+                                      setGeneratingAlgo(type);
+                                      setIsDropdownOpen(false);
+                                    }
+                                  }}
+                                >
+                                  <span
+                                    className={`font-semibold text-[0.9rem] flex items-center gap-2 flex-wrap ${
+                                      isSelected
+                                        ? isUltra
+                                          ? 'text-violet-600 dark:text-slate-100'
+                                          : 'text-yellow-600 dark:text-yellow-400'
+                                        : 'text-main'
+                                    }`}
+                                  >
+                                    {isUltra && (
+                                      <UltraPremiumBadge showTooltip={false} />
+                                    )}
+                                    {isPrem && (
+                                      <PremiumBadge showTooltip={false} />
+                                    )}
+                                    {algoDisplayName}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center justify-center text-[0.65rem] font-bold leading-none px-2 py-1 rounded whitespace-nowrap border shrink-0 ${
+                                      isUltra
+                                        ? 'ultra-premium-badge border-slate-300/60'
+                                        : isPrem
+                                          ? 'bg-amber-500/15 text-amber-400 border-amber-400/35'
+                                          : 'bg-surface-hover text-muted border-glass-border-strong'
+                                    }`}
+                                  >
+                                    {algoHon}
+                                  </span>
+                                </button>
+                                {canToggleFavorite && (
+                                  <button
+                                    type="button"
+                                    aria-pressed={isFavorited}
+                                    aria-label={
+                                      isFavorited
+                                        ? `${algoDisplayName} 즐겨찾기 해제`
+                                        : `${algoDisplayName} 즐겨찾기 추가`
+                                    }
+                                    title={
+                                      isFavorited
+                                        ? '즐겨찾기 해제'
+                                        : '즐겨찾기 추가'
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleFavoriteAlgorithm(type);
+                                    }}
+                                    className={`shrink-0 mr-2 inline-flex h-7 w-7 items-center justify-center rounded-md border-none bg-transparent cursor-pointer transition-colors ${
+                                      isFavorited
+                                        ? 'text-rose-500 dark:text-rose-400 hover:bg-rose-400/15'
+                                        : 'text-dim hover:text-rose-400 hover:bg-surface-hover'
+                                    }`}
+                                  >
+                                    <svg
+                                      width="15"
+                                      height="15"
+                                      viewBox="0 0 24 24"
+                                      fill={
+                                        isFavorited ? 'currentColor' : 'none'
+                                      }
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      aria-hidden="true"
+                                    >
+                                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                    </svg>
+                                  </button>
                                 )}
-                                {isPrem && <PremiumBadge showTooltip={false} />}
-                                {parseAlgorithmName(algo)}
-                              </span>
-                              <span
-                                className={`inline-flex items-center justify-center text-[0.65rem] font-bold leading-none px-2 py-1 rounded whitespace-nowrap border ${
-                                  isUltra
-                                    ? 'ultra-premium-badge border-slate-300/60'
-                                    : isPrem
-                                      ? 'bg-amber-500/15 text-amber-400 border-amber-400/35'
-                                      : 'bg-surface-hover text-muted border-glass-border-strong'
-                                }`}
-                              >
-                                {algoHon}
-                              </span>
-                            </div>
-                          );
-                        })}
+                              </li>
+                            );
+                          })}
+                        </ul>
                       </div>
                     ),
                   )}

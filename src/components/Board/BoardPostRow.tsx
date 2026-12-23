@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArchiveBoxIcon } from '../Archive/ArchiveIcons';
+import { EquippedBadgeIconOnly } from '../Workspace/BadgeEmblem';
 import { MiniLottoBalls } from './MiniLottoBalls';
 import type { BoardCategoryFilter, BoardPostSummary } from '../../types/board';
 
@@ -214,6 +215,9 @@ export const BoardPostRow: React.FC<BoardPostRowProps> = ({
                     <span className="font-medium text-muted hover:text-main truncate max-w-[110px]">
                       {authorName}
                     </span>
+                    <EquippedBadgeIconOnly
+                      badgeKey={post.user?.equippedBadgeKey}
+                    />
                   </span>
                 )}
               </span>
