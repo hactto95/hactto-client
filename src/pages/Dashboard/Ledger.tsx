@@ -698,40 +698,52 @@ export function Ledger() {
         : 'QR 용지 등록';
 
     let addedCount = 0;
-    let duplicateCount = 0;
+    let promotedCount = 0;
+    let alreadyPurchasedCount = 0;
 
     for (const numbers of scanned.games) {
       try {
-        await addPortfolioItem({
+        const res = await addPortfolioItem({
           numbers,
           targetEpisode,
           source: 'SCAN',
           isPurchased: true,
+          promoteCandidateIfExists: true,
           memo: memoLabel,
         });
-        addedCount += 1;
+        if (res.promoted) {
+          promotedCount += 1;
+        } else {
+          addedCount += 1;
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : '';
         if (msg.includes('이미 동일한 번호')) {
-          duplicateCount += 1;
+          alreadyPurchasedCount += 1;
         } else {
           showAlert('error', msg || '조합 등록 중 오류가 발생했습니다.');
         }
       }
     }
 
-    if (addedCount > 0) {
-      showAlert(
-        'success',
-        duplicateCount > 0
-          ? `${addedCount}게임을 실제 구매 목록에 자동 등록했습니다. (중복 ${duplicateCount}게임 제외)`
-          : `${addedCount}게임을 실제 구매 목록에 자동 등록했습니다.`,
-      );
+    if (addedCount > 0 || promotedCount > 0) {
+      const parts: string[] = [];
+      if (promotedCount > 0) {
+        parts.push(`후보 조합 ${promotedCount}게임 실제 구매 완료로 이동`);
+      }
+      if (addedCount > 0) {
+        parts.push(`신규 ${addedCount}게임 등록`);
+      }
+      const dupSuffix =
+        alreadyPurchasedCount > 0
+          ? ` (이미 구매 완료된 ${alreadyPurchasedCount}게임 제외)`
+          : '';
+      showAlert('success', `${parts.join(' · ')}했습니다.${dupSuffix}`);
       await loadData();
-    } else if (duplicateCount > 0) {
+    } else if (alreadyPurchasedCount > 0) {
       showAlert(
         'error',
-        '스캔한 모든 조합이 이미 이번 주 가계부에 등록되어 있습니다.',
+        '스캔한 모든 조합이 이미 실제 구매 완료 목록에 등록되어 있습니다.',
       );
     }
   };
