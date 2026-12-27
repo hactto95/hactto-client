@@ -239,8 +239,10 @@ export async function addPortfolioItem(payload: {
   algorithmKey?: string;
   memo?: string;
   isPurchased?: boolean;
+  promoteCandidateIfExists?: boolean;
 }): Promise<{
   item: PortfolioItem;
+  promoted?: boolean;
   newlyUnlockedAchievements: AchievementDefinition[];
 }> {
   const res = await authFetch(`${API_BASE_URL}/workspace/portfolio`, {
@@ -250,6 +252,7 @@ export async function addPortfolioItem(payload: {
   });
   const data = await parseApiResponse<{
     item: PortfolioItem;
+    promoted?: boolean;
     newlyUnlockedAchievements: AchievementDefinition[];
   }>(res);
   dispatchAchievementsUnlocked(data.newlyUnlockedAchievements);
